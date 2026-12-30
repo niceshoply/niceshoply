@@ -1,0 +1,18 @@
+id: UC-XXX-001
+title: 一句话标题
+requirement: [REQ-NICESHOPLY-000]
+system: niceshoply
+priority: P0
+preconditions:
+  - 前置条件（可省略）
+given:
+  - 给定条件（可验证）
+when:
+  - 触发动作
+then:
+  - 可观察的预期结果（每条可测试）
+tests:
+  - path: niceshoply/api/internal/<module>/<pkg>/<file>_test.go
+    name: TestTopLevelFunctionName
+    type: unit
+status: known_failure

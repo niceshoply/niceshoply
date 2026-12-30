@@ -1,0 +1,26 @@
+# niceshoply/deploy/compose.yaml
+# 本产品单独开发时的本地依赖（与仓库根 deploy/compose.yaml 等价的最小集合）。
+# 推荐从仓库根执行 `make dev`；本文件用于 `make -C niceshoply dev` 场景。
+name: niceshoply-local
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: niceshoply
+      POSTGRES_PASSWORD: niceshoply_dev_password
+      POSTGRES_DB: niceshoply
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U niceshoply -d niceshoply"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:8
+    ports: ["127.0.0.1:6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
+volumes:
+  pgdata: {}
+  redisdata: {}

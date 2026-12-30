@@ -1,0 +1,14 @@
+# niceshoply 契约锁（格式见 contracts/CONVENTIONS.md 第 10 节）
+contractsVersion: "0.1.0"
+contractsRevision: "local"
+schemas:
+  niceshoply-public-api: "v1"
+  niceshoply-admin-api: "v1"
+  niceshoply-extension-api: "v1"
+  plugin-api: "v1"
+  theme-api: "v1"
+  connector-protocol: "v1"
+sdks:
+  sdk-ts: "0.1.0"
+  sdk-go: "0.1.0"
+generatedAt: "2026-12-30T16:39:25Z"

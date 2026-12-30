@@ -1,0 +1,14 @@
+# oapi-codegen 配置（由 tools/gen/gen.sh 调用；生成物禁止手改）
+# 用法：oapi-codegen -config oapi-codegen.yaml ../../contracts/openapi/niceshoply-public-v1.yaml
+package: publicapi
+output: internal/gen/contracts/publicapi/server.gen.go
+generate:
+  models: true
+  chi-server: true
+  embedded-spec: true
+  strict-server: true
+output-options:
+  skip-prune: false
+  nullable-type: true
+compatibility:
+  always-prefix-enum-values: true

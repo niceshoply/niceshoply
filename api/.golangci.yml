@@ -1,0 +1,37 @@
+# niceshoply/api/.golangci.yml（语义见 docs/03-AI开发规格包/08-架构约束与自动检查规则.md 第 1.2 节）
+# 精确的跨模块 repo 导入判定由 tools/archcheck 负责；本配置拦截明确的跨产品导入与危险模式。
+version: "2"
+
+linters:
+  enable:
+    - depguard
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - gosec
+  settings:
+    depguard:
+      rules:
+        no-cross-product:
+          list-mode: lax
+          files: ["**/*.go"]
+          deny:
+            - pkg: "niceshoply-market/api"
+              desc: "禁止跨产品导入（NO-001/NO-002）"
+            - pkg: "niceshoply-network/api"
+              desc: "禁止跨产品导入（NO-001/NO-002）"
+            - pkg: "niceshoply-plugin-kit"
+              desc: "禁止跨产品导入（NO-001/NO-002）"
+        no-handler-repo:
+          list-mode: lax
+          files: ["internal/*/http/**/*.go", "cmd/**/*.go"]
+          deny:
+            - pkg: "niceshoply/api/internal/*/repo"
+              desc: "http/cmd 不得直接导入 repo 或写 SQL；通过 app 接口访问（NO-010）"
+formatters:
+  enable:
+    - gofmt
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
