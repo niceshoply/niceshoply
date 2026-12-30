@@ -1,0 +1,19 @@
+id: UC-AUTH-002
+title: 无权限管理员访问后台敏感接口被拒绝并审计
+requirement:
+- REQ-NICESHOPLY-001
+system: niceshoply
+priority: P0
+given:
+- 管理员仅被授予 order:read 权限（无 audit:read、catalog:category.write）
+when:
+- 访问 GET /api/admin/v1/audit-logs 与 POST /api/admin/v1/categories
+then:
+- 返回 403 AUTH_FORBIDDEN
+- platform.audit_logs 写入 security.access_denied（含缺失权限码）
+- 有权限的 GET /api/admin/v1/orders 仍可访问（200）
+tests:
+- path: niceshoply/api/tests/integration/auth_test.go
+  name: TestAdminRBACDeniedAudit
+  type: integration
+status: passing

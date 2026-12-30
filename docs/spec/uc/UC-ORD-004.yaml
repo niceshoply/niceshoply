@@ -1,0 +1,23 @@
+id: UC-ORD-004
+title: 未支付超时订单自动取消：释放预占、写流水、状态可审计
+requirement:
+- REQ-NICESHOPLY-033
+- REQ-NICESHOPLY-036
+system: niceshoply
+priority: P0
+given:
+- 会员已下单 2 件待支付订单，库存已预占
+when:
+- 超时前执行 Worker；将订单创建时间回拨超过 30 分钟 TTL 后再执行 Worker
+then:
+- 超时前订单保持 pending_payment；超时后订单变为 cancelled 并记录 cancelled_at
+- 预占释放（reserved 归零、on_hand 不变），预占记录 released，库存流水写入 release 记录
+- 状态历史记录 payment_timeout（changed_by=system），写入 order.cancelled Outbox 与审计；已取消订单不能再发起支付
+tests:
+- path: niceshoply/api/internal/orders/domain/state_test.go
+  name: TestOrderStateMachine
+  type: unit
+- path: niceshoply/api/tests/integration/orders_test.go
+  name: TestExpiredOrderAutoCancelReleasesStock
+  type: integration
+status: passing

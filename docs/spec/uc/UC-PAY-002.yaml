@@ -1,0 +1,18 @@
+id: UC-PAY-002
+title: 重复回调同一事件幂等处理，不重复入账/扣库存
+requirement:
+- REQ-NICESHOPLY-040
+system: niceshoply
+priority: P0
+given:
+- 支付成功回调已处理一次
+when:
+- 相同事件 ID 重放 3 次；再发送同一支付单不同事件 ID 的成功回调
+then:
+- 重放返回 200 duplicate=true，不产生任何副作用
+- 仅 1 条回调事件记录、1 次库存扣减、1 条 payment.succeeded 与 order.paid 事件、1 条支付成功历史
+tests:
+- path: niceshoply/api/tests/integration/payment_test.go
+  name: TestDuplicateCallbackIdempotent
+  type: integration
+status: passing

@@ -1,0 +1,24 @@
+id: UC-CART-003
+title: 客户端篡改价格/优惠/运费参数被忽略
+requirement:
+- REQ-NICESHOPLY-031
+system: niceshoply
+priority: P0
+given:
+- 商品真实单价 1999，服务端运费配置 standard=500
+when:
+- 加购/报价请求夹带伪造的 unit_price、discount、shipping_total、tax_rate_bps 等字段
+- 报价指定不存在的 shipping_method_id=free-hack
+- PATCH 数量为负数、超上限或 0
+then:
+- 服务端忽略客户端价格字段，购物车与报价金额按 SKU 与配置计算
+- 伪造配送方式返回 422 VALIDATION_UNSUPPORTED_VALUE
+- 非法数量被拒绝，数量 0 表示删除该行；下单金额与报价一致
+tests:
+- path: niceshoply/api/internal/pricing/app/calc_test.go
+  name: TestCalculateRejectsUnsupportedShippingMethod
+  type: unit
+- path: niceshoply/api/tests/integration/cart_test.go
+  name: TestTamperedPriceAndDiscountIgnored
+  type: integration
+status: passing

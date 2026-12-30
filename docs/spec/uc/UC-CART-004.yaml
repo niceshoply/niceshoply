@@ -1,0 +1,27 @@
+id: UC-CART-004
+title: 多币种不混用：购物车拒绝混币种，订单固化结算币种与金额
+requirement:
+- REQ-NICESHOPLY-020
+- REQ-NICESHOPLY-024
+system: niceshoply
+priority: P1
+given:
+- 存在 USD 与 EUR 两个币种的可售 SKU
+when:
+- USD 购物车尝试加入 EUR SKU
+- 独立的 EUR 购物车报价并下单
+then:
+- 混币种加购返回 422，购物车保持单一 USD 不变
+- USD 订单固化 USD 金额；EUR 订单固化 EUR 金额，不做隐式换算
+- 金额一律为最小货币单位整数
+tests:
+- path: niceshoply/api/internal/platform/money/money_test.go
+  name: TestMoneyArithmeticRejectsCurrencyMismatch
+  type: unit
+- path: niceshoply/api/internal/pricing/app/calc_test.go
+  name: TestCalculateRejectsMixedCurrencies
+  type: unit
+- path: niceshoply/api/tests/integration/cart_test.go
+  name: TestMultiCurrencyCartRejectsMixing
+  type: integration
+status: passing

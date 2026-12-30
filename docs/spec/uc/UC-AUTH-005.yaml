@@ -1,0 +1,23 @@
+id: UC-AUTH-005
+title: 登录/回调接口高频失败触发限流且不泄露账号是否存在
+requirement:
+- REQ-NICESHOPLY-002
+system: niceshoply
+priority: P1
+given:
+- 已注册会员与不存在的邮箱
+when:
+- 对存在与不存在的邮箱分别提交错误密码
+- 同一邮箱每分钟内连续失败超过 5 次
+then:
+- 存在与不存在账号的失败响应具有相同的错误码与消息
+- 第 6 次失败返回 429 RATE_LIMITED（含 Retry-After）
+- 限流按 (IP, 邮箱) 维度隔离，不影响其他账号正常登录
+tests:
+- path: niceshoply/api/internal/platform/ratelimit/ratelimit_test.go
+  name: TestLimiterBlocksAfterMaxFailures
+  type: unit
+- path: niceshoply/api/tests/integration/auth_test.go
+  name: TestLoginRateLimitAndNoAccountEnumeration
+  type: integration
+status: passing

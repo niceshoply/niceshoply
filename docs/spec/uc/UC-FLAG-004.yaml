@@ -1,0 +1,21 @@
+id: UC-FLAG-004
+title: 搜索 v2 开关开启后公开搜索按本地化名称排序且不分页（M1-11 示范 UC）
+requirement:
+- REQ-NICESHOPLY-059
+system: niceshoply
+priority: P1
+given:
+- 已登记 flag niceshoply.catalog.search_v2（默认关闭）
+- 存在 3 个名称字母序与创建顺序不同的已上架商品
+when:
+- 关闭开关时调用 GET /api/v1/catalog/search 与 limit=1 分页
+- '管理员开启开关后再次调用搜索（含 Accept-Language: zh-CN 与 limit=1）'
+then:
+- 开关关闭：命中 3 个结果且可游标分页（next_cursor 非空）
+- 开关开启：结果按当前语言的本地化名称升序
+- 开关开启：单页返回且 next_cursor 为空
+tests:
+- path: niceshoply/api/tests/integration/flags_test.go
+  name: TestSearchV2FlagSortsResultsByName
+  type: integration
+status: passing

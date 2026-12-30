@@ -1,0 +1,22 @@
+id: UC-CAT-005
+title: 富文本内容含脚本经服务端净化后输出（防 XSS）
+requirement:
+- REQ-NICESHOPLY-050
+system: niceshoply
+priority: P0
+given:
+- '内容页/博客正文存储了 script、onclick、javascript: 链接、iframe、onerror 等危险内容'
+when:
+- 通过公开内容接口读取该页面与文章
+then:
+- 输出中不包含 script/iframe/javascript:/事件处理器等可执行内容
+- 白名单标签（标题、段落、安全外链等）保留，外链自动带 rel="noopener noreferrer"
+- 净化同时应用于读取路径，未知标签去壳保留文本
+tests:
+- path: niceshoply/api/internal/content/domain/sanitize_test.go
+  name: TestSanitizeRemovesScriptsAndEventHandlers
+  type: unit
+- path: niceshoply/api/tests/integration/catalog_test.go
+  name: TestRichTextContentSanitizedOnRead
+  type: integration
+status: passing

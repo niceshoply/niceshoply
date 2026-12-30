@@ -1,0 +1,19 @@
+id: UC-PAY-005
+title: 重复创建支付意图复用同一支付单，不产生多个有效支付单
+requirement:
+- REQ-NICESHOPLY-040
+system: niceshoply
+priority: P0
+given:
+- 会员有待支付订单
+when:
+- 多次调用 POST /api/v1/orders/{id}/payments（不同与相同 Idempotency-Key）
+- 指定不支持的 provider 或不带 Idempotency-Key
+then:
+- 所有请求返回同一支付单 ID，数据库仅 1 条支付单记录，创建意图不会使其变为 succeeded
+- 不支持的 provider 返回 422，缺失 Idempotency-Key 返回 400
+tests:
+- path: niceshoply/api/tests/integration/payment_test.go
+  name: TestDuplicatePaymentIntentReuse
+  type: integration
+status: passing

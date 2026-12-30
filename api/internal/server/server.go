@@ -1,0 +1,166 @@
+// Package server 组装全部模块的 HTTP 路由、中间件与依赖。cmd/api 与集成测试共用。
+package server
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
+	cartapp "niceshoply/api/internal/cart/app"
+	carthttp "niceshoply/api/internal/cart/http"
+	catalogapp "niceshoply/api/internal/catalog/app"
+	cataloghttp "niceshoply/api/internal/catalog/http"
+	contentapp "niceshoply/api/internal/content/app"
+	contenthttp "niceshoply/api/internal/content/http"
+	customerapp "niceshoply/api/internal/customer/app"
+	customerhttp "niceshoply/api/internal/customer/http"
+	pub "niceshoply/api/internal/gen/contracts/publicapi"
+	identityapp "niceshoply/api/internal/identity/app"
+	identityhttp "niceshoply/api/internal/identity/http"
+	inventoryapp "niceshoply/api/internal/inventory/app"
+	inventoryhttp "niceshoply/api/internal/inventory/http"
+	ordersapp "niceshoply/api/internal/orders/app"
+	ordershttp "niceshoply/api/internal/orders/http"
+	paymentapp "niceshoply/api/internal/payment/app"
+	paymenthttp "niceshoply/api/internal/payment/http"
+	"niceshoply/api/internal/platform/apperr"
+	"niceshoply/api/internal/platform/config"
+	"niceshoply/api/internal/platform/db"
+	"niceshoply/api/internal/platform/flags"
+	"niceshoply/api/internal/platform/httpapi"
+	"niceshoply/api/internal/platform/httpx"
+	"niceshoply/api/internal/platform/metrics"
+	"niceshoply/api/internal/platform/webhook"
+	pricingapp "niceshoply/api/internal/pricing/app"
+)
+
+// Server 聚合各模块服务与 HTTP 处理器。
+type Server struct {
+	Cfg   config.Config
+	DB    *db.DB
+	Log   *slog.Logger
+	Flags *flags.Service
+
+	Identity  *identityapp.Service
+	Catalog   *catalogapp.Service
+	Inventory *inventoryapp.Service
+	Pricing   *pricingapp.Service
+	Cart      *cartapp.Service
+	Orders    *ordersapp.Service
+	Payment   *paymentapp.Service
+	Content   *contentapp.Service
+	Customers *customerapp.Service
+	Webhooks  *webhook.Dispatcher
+	Metrics   *metrics.Metrics
+
+	handler http.Handler
+}
+
+// New 创建并装配服务。
+func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	fl := flags.NewService(d)
+	inv := inventoryapp.New(d)
+	cat := catalogapp.New(d, inv, inv, fl)
+	inv.SKUExists = cat.SKUExists
+	pr := pricingapp.New(d)
+	cart := cartapp.New(d, cat, pr, inv)
+	orders := ordersapp.New(d, inv, cart, pr)
+	pay := paymentapp.New(d, orders, inv, cfg.SandboxSecret, cfg.PublicBaseURL)
+	content := contentapp.New(d)
+	customers := customerapp.New(d)
+	ident := identityapp.New(d, cfg)
+	disp := webhook.NewDispatcher(d)
+
+	s := &Server{
+		Cfg: cfg, DB: d, Log: logger, Flags: fl,
+		Identity: ident, Catalog: cat, Inventory: inv, Pricing: pr, Cart: cart, Orders: orders,
+		Payment: pay, Content: content, Customers: customers, Webhooks: disp, Metrics: metrics.New(),
+	}
+	s.handler = s.buildRouter()
+	return s
+}
+
+// Handler 返回完整 HTTP 处理器。
+func (s *Server) Handler() http.Handler { return s.handler }
+
+func (s *Server) buildRouter() http.Handler {
+	r := chi.NewRouter()
+	// OTel HTTP 追踪（OTLPEndpoint 为空时为 in-process span，不导出）；访问日志携带 trace_id。
+	r.Use(otelhttp.NewMiddleware(s.Cfg.OTELServiceName))
+	r.Use(s.Metrics.Middleware)
+	r.Use(httpx.RequestID(s.Cfg.DefaultTenantID))
+	r.Use(httpx.AccessLog(s.Log))
+	r.Use(httpx.Recover(s.Log))
+	r.Use(httpx.CORS(s.Cfg.AllowedOrigins))
+	r.Use(middleware.GetHead)
+
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteError(w, r, apperr.NotFound("route not found"))
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteError(w, r, apperr.New(apperr.CodeValidationFailed, "method not allowed"))
+	})
+
+	r.Get("/healthz", s.healthz)
+	r.Get("/readyz", s.readyz)
+	r.Get("/metrics", s.Metrics.Handler().ServeHTTP)
+
+	idH := identityhttp.New(s.Identity)
+	catH := cataloghttp.New(s.Catalog)
+	cartH := carthttp.New(s.Cart)
+	ordH := ordershttp.New(s.Orders, s.Cart, s.Pricing, s.Payment)
+	payH := paymenthttp.New(s.Payment)
+	custH := &customerhttp.Handler{Addresses: s.Customers, Identity: s.Identity}
+	contentH := contenthttp.New(s.Content)
+	invH := inventoryhttp.New(s.Inventory)
+	platH := httpapi.New(s.DB, s.Flags, s.Webhooks)
+
+	optionalCustomer := idH.OptionalCustomer
+	requireCustomer := idH.RequireCustomer
+	requireAdmin := idH.RequireAdmin
+
+	// 公开 API
+	idH.RegisterPublicRoutes(r)
+	catH.RegisterPublicRoutes(r)
+	cartH.RegisterPublicRoutes(r, optionalCustomer, requireCustomer)
+	ordH.RegisterPublicRoutes(r, optionalCustomer, requireCustomer)
+	payH.RegisterPublicRoutes(r, optionalCustomer)
+	custH.RegisterPublicRoutes(r, requireCustomer)
+	contentH.RegisterPublicRoutes(r)
+	platH.RegisterPublicRoutes(r)
+
+	// 管理 API
+	idH.RegisterAdminRoutes(r)
+	catH.RegisterAdminRoutes(r, requireAdmin)
+	ordH.RegisterAdminRoutes(r, requireAdmin)
+	invH.RegisterAdminRoutes(r, requireAdmin)
+	platH.RegisterAdminRoutes(r, requireAdmin)
+
+	return r
+}
+
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, http.StatusOK, pub.HealthResponse{Status: pub.Ok})
+}
+
+func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	checks := map[string]string{"database": "ok"}
+	status := pub.Ok
+	code := http.StatusOK
+	if err := s.DB.Ping(ctx); err != nil {
+		checks["database"] = "error"
+		status = pub.Unavailable
+		code = http.StatusServiceUnavailable
+	}
+	httpx.WriteJSON(w, code, pub.HealthResponse{Status: status, Checks: &checks})
+}

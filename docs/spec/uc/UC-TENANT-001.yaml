@@ -1,0 +1,19 @@
+id: UC-TENANT-001
+title: 跨租户按 ID 读取/修改/删除返回 404，不泄露存在性
+requirement:
+- REQ-X-004
+system: niceshoply
+priority: P0
+given:
+- 租户 B 拥有已上架商品与初始库存；默认租户 A 的管理员已登录
+when:
+- 租户 A 以租户 B 的商品 ID/SKU ID 调用管理端读取、修改、上下架、删除 SKU、库存调整
+- 匿名调用公开商品接口与列表搜索
+then:
+- 所有跨租户访问返回 404 NOT_FOUND，错误码统一不泄露存在性
+- 公开列表/搜索不包含租户 B 商品；租户 B 数据与库存保持不变，租户 B 自身可正常读取
+tests:
+- path: niceshoply/api/tests/integration/tenant_test.go
+  name: TestCrossTenantIsolation
+  type: integration
+status: passing

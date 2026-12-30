@@ -1,26 +1,72 @@
-// package main 是 niceshoply-api 的最小可运行入口（M0 健康检查骨架）。
-// M1 起由 TASK-M1-01 起逐步替换为完整路由、配置、可观测与模块装配。
+// Command api 启动 NiceShoply 模块化单体 HTTP 服务（Public API / Admin API / OIDC）。
 package main
 
 import (
-	"encoding/json"
-	"log"
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"niceshoply/api/internal/platform/config"
+	"niceshoply/api/internal/platform/db"
+	"niceshoply/api/internal/platform/telemetry"
+	"niceshoply/api/internal/server"
 )
 
 func main() {
-	addr := os.Getenv("NICESHOPLY_API_ADDR")
-	if addr == "" {
-		addr = "0.0.0.0:8080"
+	cfg := config.Load()
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	slog.SetDefault(logger)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	shutdownTelemetry, err := telemetry.Init(ctx, cfg, logger)
+	if err != nil {
+		logger.Error("telemetry_init_failed", "error", err)
+		os.Exit(1)
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-	})
-	log.Printf("niceshoply-api listening on %s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
-		log.Fatal(err)
+
+	d, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("database_unavailable", "error", err)
+		os.Exit(1)
 	}
+	defer d.Close()
+
+	if os.Getenv("AUTO_MIGRATE") == "true" {
+		if err := db.Migrate(ctx, cfg.DatabaseURL); err != nil {
+			logger.Error("migrate_failed", "error", err)
+			os.Exit(1)
+		}
+	}
+
+	srv := server.New(d, cfg, logger)
+	httpSrv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	go func() {
+		logger.Info("api_listening", "addr", cfg.HTTPAddr, "env", cfg.Env)
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("server_error", "error", err)
+			stop()
+		}
+	}()
+	<-ctx.Done()
+	shCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = httpSrv.Shutdown(shCtx)
+	if err := shutdownTelemetry(shCtx); err != nil {
+		logger.Warn("telemetry_shutdown_failed", "error", err)
+	}
+	logger.Info("api_stopped")
 }

@@ -1,0 +1,25 @@
+id: UC-FLAG-001
+title: flag 缺失/过期时使用代码安全默认值，核心交易不受影响
+requirement:
+- REQ-NICESHOPLY-059
+system: niceshoply
+priority: P0
+given:
+- 已登记开关默认均为关闭；存在一个 enabled=true 但 expires_at 已过期的开关
+when:
+- 评估缺失开关与过期开关，并读取客户端开关端点
+- 在开关过期状态下完成加购、下单与支付
+then:
+- 缺失开关与过期开关均解析为 enabled=false（安全默认）
+- 核心交易链路（下单→支付→库存提交）正常完成，不受开关状态影响
+tests:
+- path: niceshoply/api/internal/platform/flags/flags_test.go
+  name: TestResolveDefaultsAndTenantOverride
+  type: unit
+- path: niceshoply/api/internal/platform/flags/flags_test.go
+  name: TestResolveExpiredFallsBackToDefault
+  type: unit
+- path: niceshoply/api/tests/integration/flags_test.go
+  name: TestFlagExpiredFallsBackToSafeDefault
+  type: integration
+status: passing

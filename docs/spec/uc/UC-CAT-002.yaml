@@ -1,0 +1,23 @@
+id: UC-CAT-002
+title: 修改商品 slug 自动生成单跳 301 并折叠链式跳转
+requirement:
+- REQ-NICESHOPLY-015
+system: niceshoply
+priority: P1
+given:
+- 已上架商品 handle 为 h1
+when:
+- 连续两次修改 handle：h1→h2→h3
+- 分别解析 /products/h1、/products/h2、/products/h3 与不存在的路径
+then:
+- h1 与 h2 均单跳 301 指向 /products/h3（链式折叠，无死链）
+- 当前路径 /products/h3 解析为 found=true、status=200
+- 不存在的路径返回 found=false；每次 slug 变更发出 slug.changed 事件
+tests:
+- path: niceshoply/api/internal/catalog/domain/domain_test.go
+  name: TestValidHandleAndAttributeValue
+  type: unit
+- path: niceshoply/api/tests/integration/catalog_test.go
+  name: TestProductSlugRedirectChainFolded
+  type: integration
+status: passing

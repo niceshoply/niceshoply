@@ -1,0 +1,19 @@
+id: UC-CAT-004
+title: 多语言商品与内容按 Accept-Language 显示且不串语言
+requirement:
+- REQ-NICESHOPLY-014
+system: niceshoply
+priority: P1
+given:
+- 商品与页面同时存在 en 与 zh-CN 翻译
+when:
+- 分别以 zh-CN、en-US、fr-FR 请求商品详情、商品列表与内容页
+then:
+- zh-CN 返回中文名称/描述，en 返回英文
+- 未配置语言（fr-FR）回退英文主语言，不串用其他语言
+- 内容页精确语言匹配 zh-CN，否则回退 en
+tests:
+- path: niceshoply/api/tests/integration/catalog_test.go
+  name: TestLocalizedCatalogAndContent
+  type: integration
+status: passing

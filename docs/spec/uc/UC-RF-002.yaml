@@ -1,0 +1,23 @@
+id: UC-RF-002
+title: 已支付全额退款：退款单/流水/订单状态正确，库存回补，审计完整
+requirement:
+- REQ-NICESHOPLY-037
+system: niceshoply
+priority: P0
+given:
+- 会员已支付订单（2 件，合计含运费 3500）并已完成库存提交
+when:
+- 管理员发起全额退款并勾选 restock
+then:
+- 退款单 succeeded，退款号形如 RFD-…，按订单项分摊金额合计等于退款金额
+- 订单 payment_status=refunded、refund_status=refunded，order_status 保持 paid；写入 refund.succeeded Outbox、refund.succeeded 与 order.refund_applied
+  审计及状态历史
+- 库存按数量回补，写入 restock 流水；已全额退款后再次退款被拒绝（409）
+tests:
+- path: niceshoply/api/internal/orders/domain/state_test.go
+  name: TestPaymentStatusAndRefundSummary
+  type: unit
+- path: niceshoply/api/tests/integration/refund_test.go
+  name: TestFullRefundRestocksAndAudits
+  type: integration
+status: passing

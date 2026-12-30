@@ -1,0 +1,21 @@
+id: UC-ORD-003
+title: 并发抢购最后库存只有一个订单成功，不超卖不缺货
+requirement:
+- REQ-NICESHOPLY-033
+system: niceshoply
+priority: P0
+given:
+- 某 SKU 可用库存为 1；4 个会员各自持有该 SKU 的购物车与有效报价
+when:
+- 4 个下单请求并发提交（不同幂等键）
+then:
+- 恰好 1 个请求返回 201，其余 3 个返回 409 STOCK_UNAVAILABLE
+- 库存 on_hand=1、reserved=1，仅 1 条有效预占与 1 张订单，不出现负库存
+tests:
+- path: niceshoply/api/internal/inventory/domain/domain_test.go
+  name: TestInventoryAvailabilityAndTransitions
+  type: unit
+- path: niceshoply/api/tests/integration/orders_test.go
+  name: TestConcurrentLastStockNoOversell
+  type: integration
+status: passing

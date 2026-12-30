@@ -1,0 +1,20 @@
+id: UC-PAY-004
+title: 回调丢失/延迟由超时补偿任务收敛状态且可审计
+requirement:
+- REQ-NICESHOPLY-040
+- REQ-NICESHOPLY-036
+system: niceshoply
+priority: P1
+given:
+- 待支付订单已创建 pending 支付意图，但支付回调丢失
+when:
+- 超过订单支付 TTL 后运行 Worker（超时补偿任务）
+- 随后收到该支付单的迟到成功回调
+then:
+- Worker 将支付单标记 expired、订单取消并置 payment_status=expired，释放库存，写入 payment.expired 审计与状态历史；重复运行幂等
+- 迟到成功回调被拒绝，不改变已过期支付单/已取消订单/库存，不产生 payment.succeeded
+tests:
+- path: niceshoply/api/tests/integration/payment_test.go
+  name: TestExpiredPaymentTimeoutCompensation
+  type: integration
+status: passing

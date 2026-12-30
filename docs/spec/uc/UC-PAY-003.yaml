@@ -1,0 +1,22 @@
+id: UC-PAY-003
+title: 伪造签名/错误金额/未知订单回调被拒绝并审计，状态不变
+requirement:
+- REQ-NICESHOPLY-040
+system: niceshoply
+priority: P0
+given:
+- 待支付订单与 pending 支付单存在
+when:
+- 发送伪造签名、超窗时间戳、金额/币种/订单不匹配、未知支付单、非法状态的成功回调
+- 发送合法签名的失败回调
+then:
+- 非法回调分别返回 401/422/404 并被拒绝，订单/支付/库存状态均不变，写入 payment.callback.rejected 审计，不产生 payment.succeeded
+- 合法失败回调使支付单 failed、订单 payment_status=failed 且订单仍待支付，可重新创建新的支付意图
+tests:
+- path: niceshoply/api/internal/platform/webhook/sign_test.go
+  name: TestSignatureVerifiesAndRejectsTampered
+  type: unit
+- path: niceshoply/api/tests/integration/payment_test.go
+  name: TestCallbackRejectsForgedAndInvalid
+  type: integration
+status: passing

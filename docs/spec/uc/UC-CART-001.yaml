@@ -1,0 +1,23 @@
+id: UC-CART-001
+title: 游客加购后登录合并购物车（不重复行、不丢数量、幂等）
+requirement:
+- REQ-NICESHOPLY-030
+system: niceshoply
+priority: P0
+given:
+- 游客购物车含同款 2 件与不同自由文本 1 件
+- 会员购物车含同款 1 件与另一 SKU 1 件
+when:
+- 会员调用 POST /api/v1/cart/merge 合并游客车，并重复调用一次
+then:
+- 同 SKU 同选项的行数量相加为 3，不产生重复行；不同自由文本选项保持独立行
+- 合并后会员车共 3 行 5 件
+- 重复合并幂等，不重复累加数量
+tests:
+- path: niceshoply/api/internal/cart/domain/domain_test.go
+  name: TestQuantityMergeAndValidation
+  type: unit
+- path: niceshoply/api/tests/integration/cart_test.go
+  name: TestGuestCartMergeOnLogin
+  type: integration
+status: passing

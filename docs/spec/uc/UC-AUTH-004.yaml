@@ -1,0 +1,23 @@
+id: UC-AUTH-004
+title: 过期或撤销令牌访问 API 返回 401
+requirement:
+- REQ-NICESHOPLY-002
+system: niceshoply
+priority: P0
+given:
+- 会员已注册并登录；存在已过期的 access token 与已登出撤销的 refresh token
+when:
+- 使用过期 access token 或伪造 token 调用 /api/v1/auth/me
+- 登出后使用旧 refresh token 调用 /api/v1/auth/refresh
+then:
+- 过期 access token 返回 401 AUTH_TOKEN_EXPIRED，无效 token 返回 401 AUTH_UNAUTHENTICATED
+- 已撤销 refresh token 刷新返回 401，客户端需重新登录
+- 令牌校验失败使用常量错误码（过期与无效可区分）
+tests:
+- path: niceshoply/api/internal/platform/secure/jwt_test.go
+  name: TestEd25519TokenSignVerifyAndExpiry
+  type: unit
+- path: niceshoply/api/tests/integration/auth_test.go
+  name: TestExpiredAndRevokedTokens
+  type: integration
+status: passing

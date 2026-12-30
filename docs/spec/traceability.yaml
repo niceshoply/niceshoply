@@ -1,2 +1,356 @@
+# UC ↔ 测试追踪表（与 niceshoply/docs/spec/uc/*.yaml 保持一致；由 make traceability 校验）
 version: 1
-entries: []
+entries:
+- uc: UC-AUTH-001
+  requirement:
+  - REQ-NICESHOPLY-003
+  tests:
+  - path: niceshoply/api/internal/platform/secure/jwt_test.go
+    name: TestPKCEVerifyS256
+    type: unit
+  - path: niceshoply/api/tests/integration/auth_test.go
+    name: TestOIDCAuthorizationCodePKCE
+    type: integration
+  status: passing
+- uc: UC-AUTH-002
+  requirement:
+  - REQ-NICESHOPLY-001
+  tests:
+  - path: niceshoply/api/tests/integration/auth_test.go
+    name: TestAdminRBACDeniedAudit
+    type: integration
+  status: passing
+- uc: UC-AUTH-003
+  requirement:
+  - REQ-NICESHOPLY-004
+  tests:
+  - path: niceshoply/api/tests/integration/auth_test.go
+    name: TestIDORCrossCustomerDenied
+    type: integration
+  status: passing
+- uc: UC-AUTH-004
+  requirement:
+  - REQ-NICESHOPLY-002
+  tests:
+  - path: niceshoply/api/internal/platform/secure/jwt_test.go
+    name: TestEd25519TokenSignVerifyAndExpiry
+    type: unit
+  - path: niceshoply/api/tests/integration/auth_test.go
+    name: TestExpiredAndRevokedTokens
+    type: integration
+  status: passing
+- uc: UC-AUTH-005
+  requirement:
+  - REQ-NICESHOPLY-002
+  tests:
+  - path: niceshoply/api/internal/platform/ratelimit/ratelimit_test.go
+    name: TestLimiterBlocksAfterMaxFailures
+    type: unit
+  - path: niceshoply/api/tests/integration/auth_test.go
+    name: TestLoginRateLimitAndNoAccountEnumeration
+    type: integration
+  status: passing
+- uc: UC-CAT-001
+  requirement:
+  - REQ-NICESHOPLY-010
+  - REQ-NICESHOPLY-012
+  - REQ-NICESHOPLY-013
+  tests:
+  - path: niceshoply/api/internal/catalog/domain/domain_test.go
+    name: TestResolveSelectionsSelectAndFreeText
+    type: unit
+  - path: niceshoply/api/internal/catalog/domain/domain_test.go
+    name: TestResolveSKUSelectionsFreeTextOptional
+    type: unit
+  - path: niceshoply/api/tests/integration/catalog_test.go
+    name: TestProductWithOptionsAndOrderSnapshot
+    type: integration
+  status: passing
+- uc: UC-CAT-002
+  requirement:
+  - REQ-NICESHOPLY-015
+  tests:
+  - path: niceshoply/api/internal/catalog/domain/domain_test.go
+    name: TestValidHandleAndAttributeValue
+    type: unit
+  - path: niceshoply/api/tests/integration/catalog_test.go
+    name: TestProductSlugRedirectChainFolded
+    type: integration
+  status: passing
+- uc: UC-CAT-003
+  requirement:
+  - REQ-NICESHOPLY-032
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_test.go
+    name: TestOrderSnapshotImmutableAfterPriceChange
+    type: integration
+  status: passing
+- uc: UC-CAT-004
+  requirement:
+  - REQ-NICESHOPLY-014
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_test.go
+    name: TestLocalizedCatalogAndContent
+    type: integration
+  status: passing
+- uc: UC-CAT-005
+  requirement:
+  - REQ-NICESHOPLY-050
+  tests:
+  - path: niceshoply/api/internal/content/domain/sanitize_test.go
+    name: TestSanitizeRemovesScriptsAndEventHandlers
+    type: unit
+  - path: niceshoply/api/tests/integration/catalog_test.go
+    name: TestRichTextContentSanitizedOnRead
+    type: integration
+  status: passing
+- uc: UC-CART-001
+  requirement:
+  - REQ-NICESHOPLY-030
+  tests:
+  - path: niceshoply/api/internal/cart/domain/domain_test.go
+    name: TestQuantityMergeAndValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/cart_test.go
+    name: TestGuestCartMergeOnLogin
+    type: integration
+  status: passing
+- uc: UC-CART-002
+  requirement:
+  - REQ-NICESHOPLY-031
+  tests:
+  - path: niceshoply/api/internal/pricing/app/calc_test.go
+    name: TestPriceChangedDetectsUnitPriceChange
+    type: unit
+  - path: niceshoply/api/tests/integration/cart_test.go
+    name: TestPriceChangeDetectedAtCheckout
+    type: integration
+  status: passing
+- uc: UC-CART-003
+  requirement:
+  - REQ-NICESHOPLY-031
+  tests:
+  - path: niceshoply/api/internal/pricing/app/calc_test.go
+    name: TestCalculateRejectsUnsupportedShippingMethod
+    type: unit
+  - path: niceshoply/api/tests/integration/cart_test.go
+    name: TestTamperedPriceAndDiscountIgnored
+    type: integration
+  status: passing
+- uc: UC-CART-004
+  requirement:
+  - REQ-NICESHOPLY-020
+  - REQ-NICESHOPLY-024
+  tests:
+  - path: niceshoply/api/internal/platform/money/money_test.go
+    name: TestMoneyArithmeticRejectsCurrencyMismatch
+    type: unit
+  - path: niceshoply/api/internal/pricing/app/calc_test.go
+    name: TestCalculateRejectsMixedCurrencies
+    type: unit
+  - path: niceshoply/api/tests/integration/cart_test.go
+    name: TestMultiCurrencyCartRejectsMixing
+    type: integration
+  status: passing
+- uc: UC-ORD-001
+  requirement:
+  - REQ-NICESHOPLY-032
+  - REQ-NICESHOPLY-033
+  tests:
+  - path: niceshoply/api/tests/integration/orders_test.go
+    name: TestCreateOrderTransactionalWrites
+    type: integration
+  status: passing
+- uc: UC-ORD-002
+  requirement:
+  - REQ-NICESHOPLY-032
+  tests:
+  - path: niceshoply/api/tests/integration/orders_test.go
+    name: TestIdempotentOrderCreateReplay
+    type: integration
+  status: passing
+- uc: UC-ORD-003
+  requirement:
+  - REQ-NICESHOPLY-033
+  tests:
+  - path: niceshoply/api/internal/inventory/domain/domain_test.go
+    name: TestInventoryAvailabilityAndTransitions
+    type: unit
+  - path: niceshoply/api/tests/integration/orders_test.go
+    name: TestConcurrentLastStockNoOversell
+    type: integration
+  status: passing
+- uc: UC-ORD-004
+  requirement:
+  - REQ-NICESHOPLY-033
+  - REQ-NICESHOPLY-036
+  tests:
+  - path: niceshoply/api/internal/orders/domain/state_test.go
+    name: TestOrderStateMachine
+    type: unit
+  - path: niceshoply/api/tests/integration/orders_test.go
+    name: TestExpiredOrderAutoCancelReleasesStock
+    type: integration
+  status: passing
+- uc: UC-ORD-005
+  requirement:
+  - REQ-NICESHOPLY-052
+  tests:
+  - path: niceshoply/api/tests/integration/orders_test.go
+    name: TestOutboxSurvivesWorkerFailureAndRetries
+    type: integration
+  status: passing
+- uc: UC-PAY-001
+  requirement:
+  - REQ-NICESHOPLY-040
+  tests:
+  - path: niceshoply/api/tests/integration/payment_test.go
+    name: TestSandboxCallbackSuccess
+    type: integration
+  status: passing
+- uc: UC-PAY-002
+  requirement:
+  - REQ-NICESHOPLY-040
+  tests:
+  - path: niceshoply/api/tests/integration/payment_test.go
+    name: TestDuplicateCallbackIdempotent
+    type: integration
+  status: passing
+- uc: UC-PAY-003
+  requirement:
+  - REQ-NICESHOPLY-040
+  tests:
+  - path: niceshoply/api/internal/platform/webhook/sign_test.go
+    name: TestSignatureVerifiesAndRejectsTampered
+    type: unit
+  - path: niceshoply/api/tests/integration/payment_test.go
+    name: TestCallbackRejectsForgedAndInvalid
+    type: integration
+  status: passing
+- uc: UC-PAY-004
+  requirement:
+  - REQ-NICESHOPLY-040
+  - REQ-NICESHOPLY-036
+  tests:
+  - path: niceshoply/api/tests/integration/payment_test.go
+    name: TestExpiredPaymentTimeoutCompensation
+    type: integration
+  status: passing
+- uc: UC-PAY-005
+  requirement:
+  - REQ-NICESHOPLY-040
+  tests:
+  - path: niceshoply/api/tests/integration/payment_test.go
+    name: TestDuplicatePaymentIntentReuse
+    type: integration
+  status: passing
+- uc: UC-RF-001
+  requirement:
+  - REQ-NICESHOPLY-036
+  tests:
+  - path: niceshoply/api/tests/integration/refund_test.go
+    name: TestCancelUnpaidOrderReleasesStockWithoutRefund
+    type: integration
+  status: passing
+- uc: UC-RF-002
+  requirement:
+  - REQ-NICESHOPLY-037
+  tests:
+  - path: niceshoply/api/internal/orders/domain/state_test.go
+    name: TestPaymentStatusAndRefundSummary
+    type: unit
+  - path: niceshoply/api/tests/integration/refund_test.go
+    name: TestFullRefundRestocksAndAudits
+    type: integration
+  status: passing
+- uc: UC-RF-003
+  requirement:
+  - REQ-NICESHOPLY-037
+  tests:
+  - path: niceshoply/api/internal/payment/domain/state_test.go
+    name: TestCheckRefundablePreventsOverRefund
+    type: unit
+  - path: niceshoply/api/internal/payment/domain/state_test.go
+    name: TestAllocateRefundProportional
+    type: unit
+  - path: niceshoply/api/tests/integration/refund_test.go
+    name: TestPartialRefundIdempotentNoOverRefund
+    type: integration
+  status: passing
+- uc: UC-RF-004
+  requirement:
+  - REQ-NICESHOPLY-037
+  tests:
+  - path: niceshoply/api/internal/payment/domain/state_test.go
+    name: TestPaymentAndRefundStateMachines
+    type: unit
+  - path: niceshoply/api/tests/integration/refund_test.go
+    name: TestRefundGatewayFailureNotMarkedRefunded
+    type: integration
+  status: passing
+- uc: UC-TENANT-001
+  requirement:
+  - REQ-X-004
+  tests:
+  - path: niceshoply/api/tests/integration/tenant_test.go
+    name: TestCrossTenantIsolation
+    type: integration
+  status: passing
+- uc: UC-TENANT-002
+  requirement:
+  - REQ-X-004
+  tests:
+  - path: niceshoply/api/tests/integration/tenant_test.go
+    name: TestPersistedRowsCarryTenantID
+    type: integration
+  status: passing
+- uc: UC-TENANT-003
+  requirement:
+  - REQ-X-004
+  - REQ-X-003
+  tests:
+  - path: niceshoply/api/tests/integration/tenant_test.go
+    name: TestOutboxAuditIdempotencyTenantID
+    type: integration
+  status: passing
+- uc: UC-FLAG-001
+  requirement:
+  - REQ-NICESHOPLY-059
+  tests:
+  - path: niceshoply/api/internal/platform/flags/flags_test.go
+    name: TestResolveDefaultsAndTenantOverride
+    type: unit
+  - path: niceshoply/api/internal/platform/flags/flags_test.go
+    name: TestResolveExpiredFallsBackToDefault
+    type: unit
+  - path: niceshoply/api/tests/integration/flags_test.go
+    name: TestFlagExpiredFallsBackToSafeDefault
+    type: integration
+  status: passing
+- uc: UC-FLAG-002
+  requirement:
+  - REQ-NICESHOPLY-059
+  tests:
+  - path: niceshoply/api/internal/platform/flags/flags_test.go
+    name: TestResolveDefaultsAndTenantOverride
+    type: unit
+  - path: niceshoply/api/tests/integration/flags_test.go
+    name: TestAdminFlagUpdateAuditCacheAndOverride
+    type: integration
+  status: passing
+- uc: UC-FLAG-003
+  requirement:
+  - REQ-NICESHOPLY-059
+  tests:
+  - path: niceshoply/api/tests/integration/flags_test.go
+    name: TestClientFlagsWhitelistOnly
+    type: integration
+  status: passing
+- uc: UC-FLAG-004
+  requirement:
+  - REQ-NICESHOPLY-059
+  tests:
+  - path: niceshoply/api/tests/integration/flags_test.go
+    name: TestSearchV2FlagSortsResultsByName
+    type: integration
+  status: passing

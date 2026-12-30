@@ -1,0 +1,21 @@
+id: UC-ORD-005
+title: 事务提交后 Worker 故障或 Webhook 失败不丢事件，可重试送达
+requirement:
+- REQ-NICESHOPLY-052
+system: niceshoply
+priority: P0
+given:
+- 订单事务已提交，order.created 事件位于 platform.outbox（pending）
+- 存在一个指向故障接收端的 Webhook 订阅
+when:
+- 运行 Dispatcher 发布事件并首次投递失败
+- 恢复接收端并让重试到期后再次运行 Dispatcher
+then:
+- Outbox 事件持久保留并被标记 published，不因投递失败丢失
+- 投递记录状态 retrying、记录 attempts 与 last_error，随后重试成功变为 delivered
+- 接收端收到带 X-NiceShoply-Signature 的签名请求，签名可验证，信封含 id/type/subject/tenant_id/data
+tests:
+- path: niceshoply/api/tests/integration/orders_test.go
+  name: TestOutboxSurvivesWorkerFailureAndRetries
+  type: integration
+status: passing

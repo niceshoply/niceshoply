@@ -1,0 +1,23 @@
+id: UC-CART-002
+title: 结算前价格变化重新计价并返回变化；下单冲突返回 409 PRICE_CHANGED
+requirement:
+- REQ-NICESHOPLY-031
+system: niceshoply
+priority: P0
+given:
+- 会员已加购并按 1000 报价（携带 pricing_version）
+when:
+- 管理员改价为 1500 后，使用旧 pricing_version 下单
+- 重新报价并再次下单
+then:
+- 旧版本下单返回 409 PRICE_CHANGED，不创建订单、不预占库存
+- 重新报价按 1500 计算并标记 price_changed=true，pricing_version 变化，购物车行标记 price_changed
+- 新版本下单成功，金额为新价格加运费
+tests:
+- path: niceshoply/api/internal/pricing/app/calc_test.go
+  name: TestPriceChangedDetectsUnitPriceChange
+  type: unit
+- path: niceshoply/api/tests/integration/cart_test.go
+  name: TestPriceChangeDetectedAtCheckout
+  type: integration
+status: passing

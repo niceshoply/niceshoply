@@ -1,0 +1,27 @@
+id: UC-RF-003
+title: 部分退款重复请求幂等、不超额、分摊可追溯
+requirement:
+- REQ-NICESHOPLY-037
+system: niceshoply
+priority: P0
+given:
+- 会员已支付订单合计 4500（单一订单项 4000 + 运费 500）
+when:
+- 用同一 Idempotency-Key 两次发起 500 部分退款
+- 发起超过剩余可退金额的退款与非法金额退款
+- 再退剩余 4000
+then:
+- 同键重放返回同一退款单，不重复退款；分摊明细包含 order_item_id 且金额合计等于退款额
+- 超额退款返回 422 VALIDATION_OUT_OF_RANGE 且不创建退款单；0/负数/币种不符被拒绝
+- 订单状态由 partially_refunded 变为 refunded，成功退款合计等于订单总额
+tests:
+- path: niceshoply/api/internal/payment/domain/state_test.go
+  name: TestCheckRefundablePreventsOverRefund
+  type: unit
+- path: niceshoply/api/internal/payment/domain/state_test.go
+  name: TestAllocateRefundProportional
+  type: unit
+- path: niceshoply/api/tests/integration/refund_test.go
+  name: TestPartialRefundIdempotentNoOverRefund
+  type: integration
+status: passing

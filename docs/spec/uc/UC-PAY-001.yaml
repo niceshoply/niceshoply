@@ -1,0 +1,20 @@
+id: UC-PAY-001
+title: 沙箱支付成功回调：验签与金额/订单校验后入账并进入待履约
+requirement:
+- REQ-NICESHOPLY-040
+system: niceshoply
+priority: P0
+given:
+- 会员已创建待支付订单并创建沙箱支付意图（pending）
+when:
+- 发送带合法 HMAC 签名与时间戳的成功回调（金额、币种、订单一致）
+then:
+- 回调返回 200 received=true、duplicate=false
+- 支付单变为 succeeded 并记录外部流水号与 succeeded_at；订单变为 paid、payment_status=succeeded、写入 paid_at
+- 库存预占转为提交（on_hand 减少、reserved 归零），写 commit 流水
+- 写入 payment.succeeded 与 order.paid Outbox、审计与状态历史
+tests:
+- path: niceshoply/api/tests/integration/payment_test.go
+  name: TestSandboxCallbackSuccess
+  type: integration
+status: passing

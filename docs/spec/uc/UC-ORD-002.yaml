@@ -1,0 +1,19 @@
+id: UC-ORD-002
+title: 重复提交同一 Idempotency-Key 返回同一订单且不重复预占
+requirement:
+- REQ-NICESHOPLY-032
+system: niceshoply
+priority: P0
+given:
+- 会员已获取报价并准备提交订单
+when:
+- 使用同一 Idempotency-Key 与相同请求体提交订单两次
+- 使用同一 Idempotency-Key 但不同请求体再次提交
+then:
+- 两次响应返回相同订单 ID 与订单号，仅存在 1 条订单、1 条 order.created 事件，库存只预占一次
+- 同键不同载荷返回 409 CONFLICT_IDEMPOTENCY，不静默返回旧订单
+tests:
+- path: niceshoply/api/tests/integration/orders_test.go
+  name: TestIdempotentOrderCreateReplay
+  type: integration
+status: passing

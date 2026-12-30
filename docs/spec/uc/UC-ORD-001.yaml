@@ -1,0 +1,21 @@
+id: UC-ORD-001
+title: 正常下单：单事务写订单/明细快照/库存预占/Outbox 并返回待支付
+requirement:
+- REQ-NICESHOPLY-032
+- REQ-NICESHOPLY-033
+system: niceshoply
+priority: P0
+given:
+- 会员购物车有 2 件单价 1999 的商品，运费 500，已获取报价 pricing_version
+when:
+- 会员提交 POST /api/v1/orders 并携带 pricing_version
+then:
+- 返回 201，status=pending_payment、payment_status=unpaid、fulfillment_status=unfulfilled、refund_status=none
+- 订单号形如 ORD-YYYYMMDD-NNNN；明细快照含单价/数量/选项
+- 库存 reserved 增加 2（on_hand 不变），写预占记录与库存流水
+- 同事务写入 order.created Outbox 事件、状态历史、审计；购物车标记 converted
+tests:
+- path: niceshoply/api/tests/integration/orders_test.go
+  name: TestCreateOrderTransactionalWrites
+  type: integration
+status: passing

@@ -1,0 +1,19 @@
+id: UC-FLAG-003
+title: 客户端读取 flags 仅返回 client_visible=true 的布尔/变体
+requirement:
+- REQ-NICESHOPLY-059
+system: niceshoply
+priority: P0
+given:
+- 一个开关被标记 client_visible=false（内部开关），其余为 true
+when:
+- 匿名调用 GET /api/v1/meta/flags 并检查响应字段
+then:
+- 仅返回 client_visible=true 的开关，内部开关不出现
+- 每个开关仅包含 enabled（与可选 variant）字段，不泄露 description/owner/updated_by 等内部信息
+- 管理端列表仍可看到全部开关
+tests:
+- path: niceshoply/api/tests/integration/flags_test.go
+  name: TestClientFlagsWhitelistOnly
+  type: integration
+status: passing

@@ -1,0 +1,18 @@
+id: UC-AUTH-003
+title: 用户 A 访问用户 B 的订单/地址/支付资源被拒绝（IDOR）
+requirement:
+- REQ-NICESHOPLY-004
+system: niceshoply
+priority: P0
+given:
+- 会员 A 拥有待支付订单、支付单与地址；会员 B 已登录
+when:
+- B 使用 A 的订单 ID/支付 ID/地址 ID 发起读取、修改、删除、取消与创建支付
+then:
+- 一律返回 404 NOT_FOUND，不泄露资源存在性
+- A 的资源与订单状态保持不变
+tests:
+- path: niceshoply/api/tests/integration/auth_test.go
+  name: TestIDORCrossCustomerDenied
+  type: integration
+status: passing

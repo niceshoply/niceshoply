@@ -1,0 +1,19 @@
+id: UC-CAT-003
+title: 商品改价后已下单订单快照不变，新结算按新价格重算
+requirement:
+- REQ-NICESHOPLY-032
+system: niceshoply
+priority: P0
+given:
+- 会员已按单价 1999 提交订单
+when:
+- 管理员将 SKU 价格改为 2499
+- 新客户重新加购并报价
+then:
+- 已下单订单明细的单价与小计仍为 1999，订单总额不变
+- 新结算购物车与报价按 2499 计算
+tests:
+- path: niceshoply/api/tests/integration/catalog_test.go
+  name: TestOrderSnapshotImmutableAfterPriceChange
+  type: integration
+status: passing

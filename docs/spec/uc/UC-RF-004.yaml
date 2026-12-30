@@ -1,0 +1,22 @@
+id: UC-RF-004
+title: 退款网关失败不误标已退款，可重试成功
+requirement:
+- REQ-NICESHOPLY-037
+system: niceshoply
+priority: P0
+given:
+- 会员已支付订单；沙箱网关对 reason 以 sandbox_fail 开头的退款模拟失败
+when:
+- 管理员发起退款（网关失败），同键重放，再以新幂等键重试成功
+then:
+- 失败的退款单 status=failed 且带 failure_reason，订单 refund_status=failed、payment_status 保持 succeeded
+- 不写 refund.succeeded 事件、不回补库存，写入 refund.failed 审计；失败单同键重放幂等
+- 重试成功后订单变为 partially_refunded，退款单 succeeded
+tests:
+- path: niceshoply/api/internal/payment/domain/state_test.go
+  name: TestPaymentAndRefundStateMachines
+  type: unit
+- path: niceshoply/api/tests/integration/refund_test.go
+  name: TestRefundGatewayFailureNotMarkedRefunded
+  type: integration
+status: passing

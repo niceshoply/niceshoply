@@ -1,0 +1,24 @@
+id: UC-FLAG-002
+title: 管理员修改 flag 需权限、写审计、缓存失效，租户覆盖优先于全局
+requirement:
+- REQ-NICESHOPLY-059
+system: niceshoply
+priority: P0
+given:
+- 平台已登记 flag niceshoply.storefront.new_nav（默认关闭）
+- 存在有/无 platform:flags.write 权限的管理员
+when:
+- 无权限管理员更新开关；有权限管理员更新开关并填写 reason
+- 设置租户覆盖为关闭后再更新全局为开启
+then:
+- 无权限更新返回 403 AUTH_FORBIDDEN；缺少 reason 返回 400
+- 更新成功后缓存立即失效，客户端端点立刻读到新值；写入 feature_flag.updated 审计（resource_id=key）
+- 租户覆盖优先于全局：覆盖为关闭时即使全局开启客户端仍为关闭；移除覆盖后恢复全局值；未登记 key 返回 404
+tests:
+- path: niceshoply/api/internal/platform/flags/flags_test.go
+  name: TestResolveDefaultsAndTenantOverride
+  type: unit
+- path: niceshoply/api/tests/integration/flags_test.go
+  name: TestAdminFlagUpdateAuditCacheAndOverride
+  type: integration
+status: passing

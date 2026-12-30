@@ -1,0 +1,25 @@
+id: UC-AUTH-001
+title: 会员通过 OIDC 授权码 + PKCE 登录
+requirement:
+- REQ-NICESHOPLY-003
+system: niceshoply
+priority: P0
+given:
+- 已注册会员与已登记 OIDC 公开客户端 storefront-web
+- 会员持有由高熵 verifier 生成的 S256 code_challenge
+when:
+- 会员访问 /oauth2/authorize（response_type=code、state、scope）
+- 使用授权码 + code_verifier 调用 /oauth2/token
+- 携 access_token 调用 /oauth2/userinfo 与 /.well-known/openid-configuration、jwks.json
+then:
+- 返回 302 重定向到登记的回调地址并携带 code 与原始 state
+- 换取 access_token、id_token、refresh_token（EdDSA 签名）；userinfo 返回本会员身份
+- 授权码一次性使用，重复兑换或错误 code_verifier 均失败
+tests:
+- path: niceshoply/api/internal/platform/secure/jwt_test.go
+  name: TestPKCEVerifyS256
+  type: unit
+- path: niceshoply/api/tests/integration/auth_test.go
+  name: TestOIDCAuthorizationCodePKCE
+  type: integration
+status: passing

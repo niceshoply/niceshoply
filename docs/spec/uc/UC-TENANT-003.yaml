@@ -1,0 +1,20 @@
+id: UC-TENANT-003
+title: Outbox/审计/幂等键与 Webhook 信封携带 tenant_id
+requirement:
+- REQ-X-004
+- REQ-X-003
+system: niceshoply
+priority: P0
+given:
+- 默认租户下已创建订单（order.created 事件位于 Outbox）并配置 Webhook 订阅
+when:
+- 检查 Outbox、审计、幂等键记录的 tenant_id
+- 运行 Worker 将事件投递到接收端
+then:
+- Outbox、审计、幂等键行 tenant_id 均为默认租户，异常 tenant_id 行数为 0
+- Webhook 信封 JSON 的 tenant_id 与事件租户一致且包含本订单数据
+tests:
+- path: niceshoply/api/tests/integration/tenant_test.go
+  name: TestOutboxAuditIdempotencyTenantID
+  type: integration
+status: passing

@@ -1,0 +1,29 @@
+id: UC-CAT-001
+title: 创建含多 SKU、类型化属性、自由文本选项的商品并上架
+requirement:
+- REQ-NICESHOPLY-010
+- REQ-NICESHOPLY-012
+- REQ-NICESHOPLY-013
+system: niceshoply
+priority: P0
+given:
+- 管理端已定义 select 类型属性定义
+- 商品包含 Color/Size 选择型选项、Embroidery 自由文本选项与 3 个 SKU
+when:
+- 管理端创建并上架商品
+- 前台浏览商品并以自由文本选项加购、下单
+then:
+- 前台展示多 SKU、属性与选项定义，未填自由文本时加购返回 400 校验失败
+- 购物车与订单明细快照均包含选项（含自由文本值）与商品属性快照
+- SKU 仅允许选择型选项的合法组合，自由文本选项对 SKU 可选
+tests:
+- path: niceshoply/api/internal/catalog/domain/domain_test.go
+  name: TestResolveSelectionsSelectAndFreeText
+  type: unit
+- path: niceshoply/api/internal/catalog/domain/domain_test.go
+  name: TestResolveSKUSelectionsFreeTextOptional
+  type: unit
+- path: niceshoply/api/tests/integration/catalog_test.go
+  name: TestProductWithOptionsAndOrderSnapshot
+  type: integration
+status: passing

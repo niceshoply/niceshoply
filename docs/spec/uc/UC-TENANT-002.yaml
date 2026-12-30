@@ -1,0 +1,18 @@
+id: UC-TENANT-002
+title: 业务数据持久化行内 tenant_id 为当前租户，唯一约束首列为 tenant_id
+requirement:
+- REQ-X-004
+system: niceshoply
+priority: P0
+given:
+- 默认租户下创建了商品、购物车、订单、支付与关联记录
+when:
+- 检查目录/库存/购物车/订单/支付/Outbox/审计/幂等键各表记录与数据库约束定义
+then:
+- 所有已创建业务行 tenant_id 均为当前租户（默认租户常量）
+- 所有业务表唯一索引（含主键）首列为 tenant_id（平台级白名单表除外），所有业务表均含 tenant_id 列
+tests:
+- path: niceshoply/api/tests/integration/tenant_test.go
+  name: TestPersistedRowsCarryTenantID
+  type: integration
+status: passing
