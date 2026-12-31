@@ -1,0 +1,40 @@
+id: UC-THEME-002
+title: JSON 模板解析为组件树并安全渲染，失败时回退默认主题不白屏
+requirement:
+- REQ-NICESHOPLY-054
+- REQ-NICESHOPLY-061
+system: niceshoply
+priority: P0
+given:
+- 合法模板按 order/blockOrder 声明 section 与 product-detail 等 blocks
+- 激活主题模板结构损坏，或渲染期组件/未知类型异常
+when:
+- 服务端调用 resolveTemplate/renderPage 并由 ThemeRenderer 渲染
+then:
+- 输出稳定有序的 ResolvedPage，settings 按 registry 默认值、全局 settings_data、模板显式值合并
+- 主主题失败时回退默认主题同名模板，再失败使用最小内置兜底树，并记录可注入错误回调与进程内计数
+- 未知组件安全跳过；主题文本全部 React 转义，richtext 仅支持粗体/换行/安全链接，不使用 dangerouslySetInnerHTML
+- app-block 在 App 未安装或未授权时不渲染任何内容，不执行主题脚本
+tests:
+- path: niceshoply/storefront/tests/render.test.ts
+  name: resolves sections and blocks in order with merged defaults
+  type: unit
+- path: niceshoply/storefront/tests/render.test.ts
+  name: merges global settings_data via the component mapping and lets template settings win
+  type: unit
+- path: niceshoply/storefront/tests/render.test.ts
+  name: falls back to the default theme and records errors for a broken template
+  type: unit
+- path: niceshoply/storefront/tests/render.test.ts
+  name: uses the minimal fallback tree when every theme fails
+  type: unit
+- path: niceshoply/storefront/tests/renderer.test.tsx
+  name: renders theme text as escaped React nodes and skips unknown components
+  type: unit
+- path: niceshoply/storefront/tests/renderer.test.tsx
+  name: never emits raw HTML tags from theme settings strings
+  type: unit
+- path: niceshoply/storefront/tests/renderer.test.tsx
+  name: renders app-block as empty when the app is not installed or granted
+  type: unit
+status: passing

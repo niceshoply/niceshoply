@@ -1,0 +1,35 @@
+id: UC-MEDIA-001
+title: 媒体上传：白名单魔数识别（PNG/JPEG/GIF/WebP）、尺寸解析、SHA-256、租户前缀原子落盘；伪装类型与超限 400；鉴权与权限
+requirement: [REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P1
+given:
+  - 管理员拥有 media:write 权限（super_admin 默认拥有）；另一管理员仅有 order:read 权限
+  - 媒体大小上限 MediaMaxBytes（测试环境 64KiB）
+when:
+  - 管理员 POST /api/admin/v1/media/assets（multipart/form-data 字段 file）上传真实 PNG/JPEG/GIF，文件名含 ../ 路径，客户端伪装 Content-Type
+  - 上传伪装成 image/png 的 HTML/SVG/文本、65KiB 超限数据、空文件
+  - 未携带令牌或无 media:write 权限的管理员上传/列表
+then:
+  - 合法图片返回 201，content_type 按魔数识别为 image/png|jpeg|gif，size_bytes/sha256/width/height/url/created_at 正确
+  - 文件名清洗为展示名（去路径分隔符与控制字符）；文件原子落在 MediaRoot 下 t/{tenant_id}/media/{asset_id}.{ext} 且字节一致
+  - 伪装类型/超限/空文件返回 400 VALIDATION_FAILED（空文件 VALIDATION_REQUIRED_FIELD），不产生 DB 行与磁盘文件
+  - 未鉴权返回 401 AUTH_UNAUTHENTICATED；无权限管理员返回 403 AUTH_FORBIDDEN；上传写入审计 media.asset.uploaded
+  - 单元测试覆盖类型白名单、文件名清洗、大小校验与 jpeg/png/gif 尺寸解码（webp 为 NULL）
+tests:
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestDetectContentTypeWhitelist
+    type: unit
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestSanitizeFilename
+    type: unit
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestValidateSize
+    type: unit
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestImageDimensionsDecode
+    type: unit
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestMediaUploadValidationAndStorage
+    type: integration
+status: passing

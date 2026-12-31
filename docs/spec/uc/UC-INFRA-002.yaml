@@ -1,0 +1,25 @@
+id: UC-INFRA-002
+title: Redis 分布式固定窗口登录限流在多实例间共享计数且窗口过期自动解除
+requirement: [REQ-NICESHOPLY-002]
+system: niceshoply
+priority: P0
+given:
+  - 两个 RedisLimiter 实例（max=3、window=1m）连接同一 Redis 并操作同一租户级限流 key
+  - identity 服务配置了可用 Redis，使用未知邮箱连续登录失败
+when:
+  - 实例 A 连续记录 3 次失败后实例 B 检查 Blocked；随后实例 A 调用 Reset
+  - 以 200ms 短窗口记录 2 次失败后等待 300ms 再检查 Blocked
+  - identity 对同一租户/IP/邮箱连续 5 次错误密码后发起第 6 次登录
+then:
+  - 实例 B Blocked 返回 true 且 retry>0（多实例共享计数）
+  - 实例 A Reset 后实例 B 立即解除阻止
+  - 窗口过期后自动解除阻止；不同 key 互不影响
+  - identity 第 6 次登录返回 429 RATE_LIMITED
+tests:
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisRateLimitSharedAcrossInstances
+    type: integration
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisLoginRateLimitTenantScoped
+    type: integration
+status: passing

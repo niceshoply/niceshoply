@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"niceshoply/api/internal/platform/db"
 	"niceshoply/api/internal/platform/ids"
 	"niceshoply/api/internal/platform/ratelimit"
+	"niceshoply/api/internal/platform/redisx"
 	"niceshoply/api/internal/platform/secure"
 	"niceshoply/api/internal/platform/tenant"
 )
@@ -32,16 +34,24 @@ type Service struct {
 	D            *db.DB
 	Cfg          config.Config
 	Now          func() time.Time
-	loginLimiter *ratelimit.Limiter
+	loginLimiter ratelimit.Store
 	mu           sync.Mutex
 	signers      map[string]*secure.Signer
 }
 
 // New 创建身份服务。
+// 配置了 REDIS_URL（非空且非 "off"）时登录限流使用 Redis 分布式固定窗口（ADR-021 a，DEBT-M1-005），
+// Redis 不可达/超时时自动回退进程内限流；未配置或 URL 非法时保持进程内限流（0.1.0 行为）。
 func New(d *db.DB, cfg config.Config) *Service {
+	var limiter ratelimit.Store = ratelimit.New(5, time.Minute)
+	if rdb, err := redisx.New(cfg.RedisURL, cfg.RedisKeyPrefix); err != nil {
+		slog.Warn("identity: invalid REDIS_URL; login rate limiter stays in-process", "error", err)
+	} else if rdb != nil {
+		limiter = ratelimit.NewRedisLimiter(rdb, 5, time.Minute)
+	}
 	return &Service{
 		D: d, Cfg: cfg, Now: time.Now,
-		loginLimiter: ratelimit.New(5, time.Minute),
+		loginLimiter: limiter,
 		signers:      map[string]*secure.Signer{},
 	}
 }
@@ -253,14 +263,21 @@ func (s *Service) RegisterCustomer(ctx context.Context, email, name, password st
 	return s.issueCustomerTokens(ctx, c, IssueOptions{Scopes: domain.DefaultScopes})
 }
 
-func (s *Service) loginKey(ip, email string) string {
-	return "login:" + ip + ":" + secure.HashToken(email)[:16]
+// loginKey 构造登录限流 key：租户级 key 统一 t:{tenant_id}: 前缀（ADR-012/ADR-021），
+// 进程内回退与 Redis 实现共用同一 key 文本，保证两种路径限流维度一致。
+func (s *Service) loginKey(ctx context.Context, kind, ip, email string) string {
+	tenantID := tenant.FromContext(ctx)
+	hash := secure.HashToken(email)[:16]
+	if key := redisx.Key(tenantID, "ratelimit", "login", kind, ip, hash); key != "" {
+		return key
+	}
+	return kind + ":" + ip + ":" + hash
 }
 
 // LoginCustomer 会员登录；失败统一返回同一错误（不泄露账号是否存在），高频失败触发限流。
 func (s *Service) LoginCustomer(ctx context.Context, ip, email, password string) (*domain.TokenPair, error) {
 	email = NormalizeEmail(email)
-	key := s.loginKey(ip, email)
+	key := s.loginKey(ctx, "customer", ip, email)
 	now := s.now()
 	if blocked, retry := s.loginLimiter.Blocked(key, now); blocked {
 		secs := int(retry.Seconds()) + 1
@@ -479,7 +496,7 @@ func (s *Service) findAdminByEmail(ctx context.Context, email string) (*domain.A
 func (s *Service) AdminLogin(ctx context.Context, ip, email, password string) (*domain.TokenPair, *domain.AdminProfile, error) {
 	tenantID := tenant.FromContext(ctx)
 	email = NormalizeEmail(email)
-	key := "admin:" + ip + ":" + secure.HashToken(email)[:16]
+	key := s.loginKey(ctx, "admin", ip, email)
 	now := s.now()
 	if blocked, retry := s.loginLimiter.Blocked(key, now); blocked {
 		secs := int(retry.Seconds()) + 1

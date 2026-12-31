@@ -1,0 +1,41 @@
+id: UC-EXT-045
+title: 示例 Remote App remote-notify 端到端：真实示例 Manifest 包安装→启用自动订阅→OAuth 授权→Webhook 验签/重放 409 去重/转发→KV/Records 落库→禁用后停止投递
+requirement: [REQ-NICESHOPLY-052, REQ-NICESHOPLY-053, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+preconditions:
+  - 默认租户存在 super_admin 管理员会话
+  - API 配置 EXTENSION_SOURCE_ROOTS 指向临时允许根目录（含改写后的真实示例 plugin.json）
+  - 示例 handler（niceshoply/api/examples/extensions/remote-notify/handler）运行在 httptest.NewTLSServer，PlatformAPIBase 指向集成测试平台 HTTP server，NotifyURL 指向通知接收器
+given:
+  - 真实示例 plugin.json（id=com.example.remote-notify），仅把 runtime.entry/oauth.authorizeUrl/oauth.tokenUrl 改写为测试 TLS server URL，webhooks[0].path 保持 /webhooks/order-paid
+  - 平台已有 order.paid Outbox 事件；扩展 access token scope 为 storage:kv storage:records
+when:
+  - POST /api/admin/v1/extension-packages（source_type=local_dir，path=临时目录）安装示例包 → POST /api/admin/v1/extensions/{id}/enable → 从 DB 读取订阅 secret 注入示例 handler 的 WebhookSecretFunc
+  - 管理员 OAuth authorize（PKCE S256，scope=storage:kv storage:records）→ POST /api/ext/v1/oauth/token 换取 nsat_ access token 注入 handler 的 AccessTokenFunc
+  - 插入 order.paid Outbox 事件并调用 Dispatcher.RunOnce；随后直接向示例 URL 发送篡改 body、超 ±300s 时间戳、缺签名头请求；再以同 event id + 同 delivery id 重放（直接请求 + 重置投递为 pending 后 RunOnce）
+  - KV/Records 检查（扩展 access token GET KV + SQL 查询 extension.kv_entries / extension.records）；禁用扩展后插入新 order.paid 并 RunOnce
+then:
+  - 包安装 201、signature_status=not_required、installation runtime_type=remote/version=1.0.0，存在 1 条 active local_dir 版本行
+  - 启用后自动创建 1 条 source=extension、plugin_id=com.example.remote-notify、event_types={order.paid}、url=<TLS entry>/webhooks/order-paid 的 active 订阅，secret 以 whsec_ 开头
+  - Dispatcher 投递后示例 handler 返回 200 并记录 1 条 SentRecord（event_id/event_type=order.paid/order_id 正确）；下游 NotifyURL 收到 1 次 notification_sent 转发；DB 投递状态 delivered、attempts=1、last_status_code=200
+  - 扩展 KV 存在 processed:<eventID>（event_id/order_id/event_type 正确，extension.kv_entries 恰好 1 行）；extension.records collection=notification_log 恰好 1 行且含 event_id/event_type/order_id/sent_at
+  - 篡改 body 401 invalid_signature；时间戳超窗 401 invalid_signature；缺签名头 401 missing_headers；同 event+delivery 重放 409 duplicate_delivery；Dispatcher 重投同一投递被示例 409 拒绝并记 dead（attempts=2、last_status_code=409、last_error=http 409），不新增通知（Sent 仍 1 条、下游转发仍 1 次）
+  - 禁用后订阅 inactive，新 order.paid 事件不产生该订阅的任何投递，示例 handler 不新增通知与转发
+tests:
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleRemoteNotifyEndToEnd
+    type: integration
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookValidSignatureAccepted
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookReplayRejected
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookPersistsKVAndRecords
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookConcurrentSafety
+    type: unit
+status: passing

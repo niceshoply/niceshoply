@@ -1,0 +1,34 @@
+id: UC-THEME-003
+title: 主题预览、激活、回滚与已发布版本不可变（v0.1 本地状态存储）
+requirement:
+- REQ-NICESHOPLY-054
+system: niceshoply
+priority: P0
+preconditions:
+- THEME_STATE_DIR 指向可读写的本地状态目录（默认 <cwd>/.theme-state）
+given:
+- 已激活主题 v1 且保存 settings_data 快照
+- 商家预览 v2 后激活 v2，或尝试用相同版本号发布不同内容、篡改落盘文件
+when:
+- 调用 previewTheme/activateTheme/rollbackTheme/getActiveState
+then:
+- 预览只写 preview 指针，不改变 active
+- 激活 v2 后回滚恢复 v1 指针及其 settings_data 快照
+- 无上一版本时回滚返回明确错误；同 id@version 内容 checksum 不一致被拒绝；落盘篡改被检测并报错
+tests:
+- path: niceshoply/storefront/tests/state.test.ts
+  name: previews a version without changing the active pointer
+  type: unit
+- path: niceshoply/storefront/tests/state.test.ts
+  name: activates v2 and rolls back to v1 including the settings_data snapshot
+  type: unit
+- path: niceshoply/storefront/tests/state.test.ts
+  name: refuses rollback when no previous version exists
+  type: unit
+- path: niceshoply/storefront/tests/state.test.ts
+  name: rejects republishing the same version with different content
+  type: unit
+- path: niceshoply/storefront/tests/state.test.ts
+  name: detects on-disk tampering of the active version
+  type: unit
+status: passing

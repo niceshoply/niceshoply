@@ -1,3 +1,7 @@
 packages:
   - "admin"
   - "storefront"
+
+# pnpm 10+ 默认阻止依赖的 install 脚本；esbuild（vitest 依赖）需要 postinstall 校验/下载平台二进制。
+allowBuilds:
+  esbuild: true

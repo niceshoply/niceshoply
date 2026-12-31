@@ -1,0 +1,9 @@
+{
+  "brand_name": "NiceShoply Demo Store",
+  "logo": "assets/logo.svg",
+  "accent_color": "#2563eb",
+  "show_announcement": true,
+  "announcement_text": "Free shipping on orders over $50",
+  "footer_text": "Demo store powered by NiceShoply. All data is mock data for preview.",
+  "social_url": "https://example.com/niceshoply"
+}

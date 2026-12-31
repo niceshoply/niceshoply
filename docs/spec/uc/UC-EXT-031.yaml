@@ -1,0 +1,25 @@
+id: UC-EXT-031
+title: 注册发布者公钥后从 ZIP 安装已签名 sidecar 扩展，版本历史 active/verified 且重复安装冲突
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - 管理员已登录并拥有 extensions:install 与 extensions:manage 权限
+  - API 服务配置了包含测试 ZIP 文件的 EXTENSION_SOURCE_ROOTS
+given:
+  - 测试生成 Ed25519 密钥对并 POST /api/admin/v1/extension-publisher-keys 注册公钥
+  - 使用该私钥签名按确定性打包生成的 sidecar Manifest ZIP（含 .sig JSON）
+when:
+  - POST /api/admin/v1/extension-packages（source_type=zip_file、path、signature，携带 Idempotency-Key）
+  - 查询 GET /api/admin/v1/extensions/{installationId}/versions
+  - 使用新幂等键再次安装同一版本 ZIP
+then:
+  - 首次安装返回 201，installation 为 installed、runtime_type=sidecar、source=package:zip_file，capabilities 与 granted_capabilities 正确
+  - 响应 version/checksum（sha256:<hex>）/signature_status=verified/signature_key_id 等于注册公钥 ID
+  - 数据库 extension.installations 的 version/manifest 与 active verified 版本行一致，并写 extension.package.installed 审计
+  - 版本历史仅 1 条 active/verified 记录；重复安装返回 409 CONFLICT_DUPLICATE
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageZipInstallAndSignature
+    type: integration
+status: passing

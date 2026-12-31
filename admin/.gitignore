@@ -1,0 +1,2 @@
+# 单测编译产物（pnpm -C admin test 生成）
+.test-dist/

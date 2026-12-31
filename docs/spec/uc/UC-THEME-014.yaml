@@ -1,0 +1,27 @@
+id: UC-THEME-014
+title: 主题 preview/activate/rollback 状态机与 settings_data 快照
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 独立租户上下文与 themes:manage 管理员，已发布同一主题 1.0.0、1.1.0、2.0.0 三个版本
+given:
+  - 初始 active/previous/preview 三槽位均为 null
+  - preview 请求带 settings_data；activate 请求省略 settings_data；再次 activate 当前 active；rollback 空 body 与带 settings_data 覆盖
+  - 仅发布并激活一个版本的租户
+when:
+  - POST /api/admin/v1/themes/{themeId}/preview 指定版本与 settings_data
+  - POST /api/admin/v1/themes/{themeId}/activate 依次激活 1.0.0、1.1.0、2.0.0 并重复激活 2.0.0
+  - POST /api/admin/v1/themes/rollback（空 body 与 settings_data 覆盖）
+  - 对未知 themeId/version 调用 preview/activate；无 previous 时 rollback
+then:
+  - preview 仅更新 preview 指针，不影响 active/previous；settings_data 缺省为 {}
+  - activate 后 active 为目标版本，settings_data 缺省 {}；旧 active 整行含 settings_data 快照写入 previous 且快照保留（1.0.0 的 red 保留在 previous）
+  - 再次 activate 当前 active 同版本同 checksum 幂等返回，不覆盖 previous、不改变 active settings
+  - rollback 交换 active 与 previous 并恢复 previous 的 settings_data 快照；请求带 settings_data 时覆盖恢复后的 active 配置；preview 不受影响
+  - 未知 theme/version 返回 404 NOT_FOUND；无 previous 返回 409 CONFLICT_NO_PREVIOUS_VERSION 且指针不变；未知字段/非对象 settings_data 返回 400
+tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemeStateMachine
+    type: integration
+status: passing

@@ -1,0 +1,82 @@
+id: UC-THEME-007
+title: 剩余模板路由接入 ThemeRenderer 与公开 API 服务端数据装配
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P1
+preconditions:
+  - 默认主题 themes/default 存在且通过 validateBundle
+  - 公开 API 可达或返回错误，storefront 服务端页面可调用 route-data 装配
+given:
+  - storefront 存在商品/分类/搜索/页面/博客/购物车/订单等路由
+  - 锁定交易与认证路由（checkout/payment/login/register/auth/admin）保持旧实现
+  - 公开 API 响应或出现 404、网络不可达、5xx
+when:
+  - 访问主题路由或调用路由决策、适配器与服务端数据装配纯函数
+  - API 返回商品/分类/搜索/页面/文章/订单 JSON 或失败
+then:
+  - 路由映射到白名单模板，锁定路由返回 locked 且不进入主题渲染，/orders 列表保留 legacy
+  - API JSON 经适配器映射为受限视图，body_html 仅转为纯文本不注入 HTML/JS
+  - API 404 返回 notFound 语义，网络/5xx 降级为错误/空态数据而不抛出 500
+  - 参数与上下文经清洗归一化，非法 handle/uuid/slug 在请求 API 前拒绝
+tests:
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: "normalizes money objects and falls back to USD without finite amount"
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: "htmlToText strips scripts, converts blocks, decodes entities and neutralizes richtext syntax"
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: "adapts product detail images, options, attributes and skus and skips malformed entries"
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: "adapts collections and selects featured collections by handles and limit"
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: "adapts CMS page and article body_html into safe plain text"
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: "adapts orders with items, shipments, address text and totals"
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: "maps theme routes to templates with order lookup before order id"
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: "marks checkout, payment, login, register, auth and admin routes as locked"
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: "keeps orders list and unknown routes on the legacy implementation"
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: "sanitizes params and search params by key, control characters, length and array caps"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "parseCatalogFilters cleans query values and rejects invalid filters"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "buildProductListPath and buildSearchPath encode filters with repeated attributes and clamping"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "serverFetchJson never throws on network failures and surfaces API messages"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assembleProductsData maps product list and collection response"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assembleCollectionData returns notFound for invalid or missing handles and maps success"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assembleSearchData skips fetch for empty query and maps search results"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assembleProductData validates uuid, maps product with recommendations, and degrades on failure"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assemblePageData and assembleArticleData map content and handle 404 or network failures"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assembleBlogData maps posts and returns error state on failure"
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: "assembleHomeData loads collections and products and degrades each block independently"
+    type: unit
+status: passing

@@ -1,6 +1,8 @@
 'use client';
+// spec: UC-EXT-017
 import { useEffect, useState } from 'react';
 import { api, money } from '@/lib/api';
+import { ExtensionSlotHost } from '@/components/ExtensionSlotHost';
 
 interface Order { id: string; order_number: string; email: string; status: string; payment_status: string; fulfillment_status: string; refund_status: string; grand_total: unknown; created_at?: string }
 
@@ -46,6 +48,8 @@ export default function AdminOrdersPage() {
         </table>
         {filtered.length === 0 && !error ? <p className="muted">暂无订单。</p> : null}
       </div>
+
+      <ExtensionSlotHost slot="orders.index.bulk" resourceId="orders" title="扩展批量操作" />
     </div>
   );
 }

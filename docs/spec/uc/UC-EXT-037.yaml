@@ -1,0 +1,22 @@
+id: UC-EXT-037
+title: 扩展回滚（previous↔active 交换、连续回滚交替、无上一版本 409、失败升级原子）
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - 某扩展已升级到 v2（v1 为 previous、v2 为 active）
+given:
+  - 已升级的 installation；仅有 active 无 previous 的 installation；被回滚后再次回滚
+when:
+  - POST /api/admin/v1/extensions/{installationId}/rollback（空 body 与带 granted_capabilities 的可选 body）
+  - 无 previous 时回滚；回滚不合法状态；连续回滚
+then:
+  - 回滚成功返回 200 ExtensionPackageResult：目标 previous 变 active、原 active 变 previous，installation 恢复目标快照（version/name/manifest/capabilities/granted_capabilities）并撤销全部令牌
+  - 连续回滚在两版本间交替；更早的 previous 归档为 archived
+  - 无 previous 返回 409 CONFLICT_NO_PREVIOUS_VERSION；非法状态 409 CONFLICT_STATE；空 body 允许
+  - 失败升级不破坏当前 active/previous 关系（原子回滚）
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageRollbackAndAtomicity
+    type: integration
+status: passing

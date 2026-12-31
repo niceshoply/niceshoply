@@ -1,0 +1,23 @@
+id: UC-EXT-016
+title: Manifest webhooks 与 adminUi 语义校验：仅 remote 可声明，声明时需对应 capability，topic 属于事件白名单且不重复、eventVersion 必须为 1、path 安全，slot 属于契约枚举且 entry 为 HTTPS
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 合法 remote manifest 含 capabilities [webhooks:subscribe, admin:slot]（及其他既有必需能力）、webhooks 条目（topic=order.paid, eventVersion="1", path=/webhooks/order-paid）、adminUi 条目（slot=order.details.card, entry=https://example.com/admin/order-card）
+when:
+  - 调用 ValidateManifest 校验合法 manifest 及一系列非法 manifest
+  - webhooks 非法：未知 topic、eventVersion "2"、path 为 /../etc/passwd、/a//b、/hook?x=1、/hook#frag、/；缺 webhooks:subscribe capability；重复 topic；sidecar 声明 webhooks
+  - adminUi 非法：缺 admin:slot capability、重复 slot、非 https entry、未知 slot；另校验「声明 admin:slot capability 但无 adminUi」与不声明 webhooks/adminUi 的既有 remote manifest
+then:
+  - 合法 manifest 通过校验，并解析出 Webhooks 与 AdminUI 字段
+  - 每个非法 webhooks manifest 返回 400 风格 FieldError，字段指向 webhooks[i].topic / eventVersion / path 或 webhooks；sidecar 声明 webhooks 被拒
+  - 每个非法 adminUi manifest 返回字段指向 adminUi[i].slot / entry 或 adminUi 的 FieldError；仅声明 admin:slot capability 而无 adminUi 合法；未声明 webhooks/adminUi 的既有 manifest 仍合法
+tests:
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestWebhookManifestValidationRules
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestAdminUIManifestValidationRules
+    type: unit
+status: passing

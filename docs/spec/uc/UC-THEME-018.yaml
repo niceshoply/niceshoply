@@ -1,0 +1,24 @@
+id: UC-THEME-018
+title: 主题管理写端点幂等、审计记录与并发串行化
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P1
+preconditions:
+  - 独立租户与 themes:manage 管理员，已发布主题 1.0.0、1.1.0、2.0.0 三个版本
+  - 平台审计表 platform.audit_logs 与幂等表 platform.idempotency_keys 可用
+given:
+  - 发布/预览/激活请求携带同一 Idempotency-Key 重放与同键不同请求体
+  - 当前 active=1.0.0、previous=1.1.0，两个 goroutine 同时激活 1.1.0 与 2.0.0
+when:
+  - 同一 Idempotency-Key 重复 POST /api/admin/v1/themes 与 /preview；同键提交不同内容
+  - 依次执行 preview、activate、rollback 后查询 platform.audit_logs
+  - 两个并发 POST /api/admin/v1/themes/{themeId}/activate 分别激活 1.1.0 与 2.0.0
+then:
+  - "同键同请求回放首次响应（发布 replay 响应头 Idempotency-Replayed: true，版本 id/checksum 一致）；同键不同请求返回 409 CONFLICT_IDEMPOTENCY 且不产生新版本"
+  - 审计表存在 theme.version.published、theme.previewed、theme.activated、theme.rolled_back 记录，发布审计 after_summary 含 theme_key
+  - 并发两个 activate 均返回 200，最终 active/previous 恰为 {1.1.0, 2.0.0} 两个不同版本且指针字段一致、无丢失；theme.activated 审计新增 2 条，active/previous 指针行数为 2
+tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemeIdempotencyAuditAndConcurrency
+    type: integration
+status: passing

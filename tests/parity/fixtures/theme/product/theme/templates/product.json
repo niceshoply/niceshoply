@@ -1,0 +1,22 @@
+{
+  "template": "product",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "main": {
+      "type": "product-detail",
+      "settings": {},
+      "blocks": {
+        "price": { "type": "product-price", "settings": {} },
+        "variants": { "type": "product-variant-picker", "settings": {} },
+        "buy": { "type": "product-buy-button", "settings": {} },
+        "description": { "type": "product-description", "settings": {} },
+        "attributes": { "type": "product-attributes", "settings": {} },
+        "share": { "type": "product-share", "settings": {} }
+      },
+      "blockOrder": ["price", "variants", "buy", "description", "attributes", "share"]
+    },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "main", "footer"]
+}

@@ -1,0 +1,42 @@
+{
+  "template": "cart",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": {
+      "cart": {
+        "cartId": "cart-1",
+        "currency": "CNY",
+        "subtotal": 48700,
+        "discount": 0,
+        "shipping": 0,
+        "total": 48700,
+        "items": [
+          {
+            "itemId": "ci-1",
+            "productId": "p-1",
+            "skuId": "sku-b",
+            "name": "Example T-Shirt",
+            "skuLabel": "Black / M",
+            "image": "",
+            "unitPrice": 19900,
+            "quantity": 2,
+            "lineTotal": 39800
+          },
+          {
+            "itemId": "ci-2",
+            "productId": "p-2",
+            "skuId": "sku-x",
+            "name": "Canvas Tote",
+            "skuLabel": "Natural",
+            "image": "",
+            "unitPrice": 8900,
+            "quantity": 1,
+            "lineTotal": 8900
+          }
+        ]
+      }
+    }
+  }
+}

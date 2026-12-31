@@ -1,0 +1,35 @@
+{
+  "template": "order-lookup",
+  "sections": [
+    {
+      "key": "header",
+      "type": "header",
+      "settings": {
+        "logo": "",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "lookup",
+      "type": "order-lookup-form",
+      "settings": {
+        "instructions": "Enter your order number and email to view status."
+      },
+      "blocks": []
+    },
+    {
+      "key": "footer",
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "",
+        "show_payment_icons": false
+      },
+      "blocks": []
+    }
+  ]
+}

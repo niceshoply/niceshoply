@@ -1,0 +1,22 @@
+id: UC-EXT-015
+title: Admin Slots 查询与扩展 Webhook 摘要 API：GET /api/admin/v1/admin-slots 仅返回已启用、声明该 slot 且已授予 admin:slot 的扩展并现场签发 session token；GET /api/admin/v1/extensions/{id}/webhooks 不返回 secret
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 租户内扩展 A 已启用并声明 adminUi slot order.details.card；扩展 B 已启用并声明 settings.page；扩展 C 已启用、声明 adminUi 但 granted_capabilities 仅含 storage:kv
+  - 管理员 super_admin、仅 order:read 权限管理员、匿名请求
+when:
+  - 管理员 GET /api/admin/v1/admin-slots?slot=order.details.card&resource_id=<orderId>，以及 slot=settings.page
+  - 使用非法 slot、缺失 resource_id、含空白的 resource_id；无权限管理员与匿名调用
+  - 禁用 A 后再次查询 order.details.card；卸载 B 后再次查询 settings.page；调用 GET /api/admin/v1/extensions/{id}/webhooks 查看 A 与不存在的 UUID
+then:
+  - order.details.card 仅返回 A：entry_url 等于 manifest.adminUi.entry，session_token 为现场签发的 nsss_ 令牌（与 DB 中 hash 对应、与之前签发的令牌不同），expires_in=300、expires_at 为约 4~6 分钟后的 RFC3339 时间；不回显 secret
+  - settings.page 仅返回 B；C 不出现在任何列表（未授予 admin:slot）
+  - 非法 slot、缺失参数、含空白 resource_id 返回 400；无 extensions:manage 管理员 403 AUTH_FORBIDDEN；匿名 401
+  - 禁用 A 后列表不再包含 A 且其 slot_sessions 已撤销；卸载 B 后列表不再包含 B；webhooks 摘要返回订阅 id/plugin_id/topics/url/active/created_at/updated_at，不包含 secret；不存在 installation 404 NOT_FOUND
+tests:
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionAdminSlotSession
+    type: integration
+status: passing

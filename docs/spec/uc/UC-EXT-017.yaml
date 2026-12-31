@@ -1,0 +1,51 @@
+id: UC-EXT-017
+title: Admin 扩展 Slot 宿主纯函数：entry URL origin 校验（仅无 userinfo 的 https）、init 消息仅含协议字段不含 entry_url、iframe 消息校验、高度夹取 80..2000、session token 过期判断、fetchAdminSlots 空 resourceId 短路与参数编码/鉴权/401 处理
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - "Admin 扩展 Slot 宿主组件 ExtensionSlotHost 与纯函数层 admin/lib/slots.ts（W16 交付，顶部 spec: UC-EXT-017）"
+  - 后端 GET /api/admin/v1/admin-slots?slot=&resource_id= 返回 AdminSlotList（plugin_id/slot/resource_id/entry_url/session_token/expires_in/expires_at）
+when:
+  - 调用 slotOrigin 解析合法 https 入口与非法入口（http、javascript:、data:、相对路径、带 userinfo、空值、非字符串、无法解析）
+  - 调用 buildInitMessage 构造发往 iframe 的 niceshoply:slot:init 消息
+  - 调用 isSlotMessage 校验 iframe 上报的 ready（可选 height）与 resize（必填 height）消息，含越界/非数字/未知类型/非对象输入
+  - 调用 clampSlotHeight 处理 40、500、9999、小数、NaN、字符串与非法 fallback
+  - 调用 slotExpiresAtMs / isSlotExpired 计算 token 截止时间并判断是否过期（含 expires_in 为 0 或负数）
+  - 调用 fetchAdminSlots：resourceId 为空/纯空白；resourceId 含空格、斜杠、问号与 &；带管理员 token；服务端返回 401 或 403
+then:
+  - slotOrigin 仅返回无 userinfo 的 https 绝对 URL 的 origin，其余一律返回 null
+  - buildInitMessage 仅包含 type/slot/resource_id/plugin_id/session_token/expires_in/expires_at，不包含 entry_url 或入口域名
+  - isSlotMessage 接受合法 ready/resize，拒绝高度越界（<0 或 >2000）、非有限数字、非数字、缺少 height 的 resize、未知 type 与非对象消息
+  - clampSlotHeight 将结果四舍五入并夹取到 80..2000，非法输入回退 fallback（fallback 同样被夹取）
+  - 过期时间 = receivedAtMs + expires_in*1000（非正/非法 expires_in 按 0 计），nowMs >= 过期时间即判定过期，绝不重发旧 token
+  - fetchAdminSlots 空 resourceId 返回 status=0、items=[]、error="缺少 resource_id" 且不调用 fetch；非空时 GET /api/admin/v1/admin-slots 经 URLSearchParams 编码 slot 与 resource_id（不产生额外 query 参数）并携带 Authorization Bearer；401 清除本地 niceshoply.admin_token；非 200 透出后端 message 与状态码
+tests:
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: slotOrigin 仅允许无 userinfo 的 https 绝对 URL
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: buildInitMessage 只包含协议字段不携带 entry_url
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: isSlotMessage 校验 ready 与 resize 消息结构
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: clampSlotHeight 将高度夹取到 80..2000 并处理非法输入
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: slotExpiresAtMs 与 isSlotExpired 判断 session token 过期
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: fetchAdminSlots 空 resourceId 不发请求
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: fetchAdminSlots 编码 slot 与 resource_id 并携带鉴权头
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: fetchAdminSlots 遇到 401 清除本地管理员 token
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: fetchAdminSlots 非 200 响应返回后端错误信息与状态码
+    type: unit
+status: passing

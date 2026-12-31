@@ -1,0 +1,24 @@
+id: UC-EXT-036
+title: 扩展升级（SemVer 递增、旧版本滚动、令牌撤销、能力扩大降级为 installed）
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已通过包管理安装并启用某远程/服务端扩展（active 版本 v1，存在有效扩展令牌）
+  - 租户已注册 Ed25519 发布者公钥
+given:
+  - 同一 plugin_id 的新版本包（v1.1 仅能力不变、v2.0 增加新 capability 且未显式授权、显式 granted_capabilities 的 v2 包）
+  - 相同或更低的 SemVer 包、不同 plugin_id 的包
+when:
+  - POST /api/admin/v1/extensions/{installationId}/upgrade 分别提交上述来源
+then:
+  - 新版本 uploaded/verified 返回 200 ExtensionPackageResult，version 递增；旧 active 变 previous、旧 previous 变 archived
+  - 升级撤销该 installation 全部既有令牌（旧 access token 失效）
+  - 能力扩大且未显式授权时 granted 收窄为旧 granted ∩ 新 capabilities，installation 状态降为 installed（需重新启用）
+  - 显式 granted_capabilities（⊆ 新 capabilities）提升授权并保持状态；相同版本 409 CONFLICT_DUPLICATE；更低版本 400；不同 plugin_id 400；非法状态 409 CONFLICT_STATE
+  - 校验或解包失败不改变现有版本与 installation（原子）
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageUpgradeAndGrantedCapabilities
+    type: integration
+status: passing

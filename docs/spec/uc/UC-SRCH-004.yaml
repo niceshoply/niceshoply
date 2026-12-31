@@ -1,0 +1,30 @@
+id: UC-SRCH-004
+title: 排序与游标分页：newest/price/name/relevance、旧游标兼容、catalog.search_v2 语义
+requirement: [REQ-NICESHOPLY-016]
+system: niceshoply
+priority: P0
+given:
+- 同分类 5 件已上架商品的创建顺序与名称/价格顺序均不相同；另有名称/描述命中同一关键词的相关度样本
+- catalog.search_v2 默认关闭
+when:
+- 分别以默认（不传 sort）、newest、price_asc、price_desc、name_asc 请求列表与搜索，并以 limit=2 逐页翻页
+- 用旧格式游标请求 sort=newest 与其他排序；用 v2 游标请求不同排序
+- 搜索传 sort=relevance 并逐页翻页；开启 catalog.search_v2 后不传 sort 与显式传 sort
+- 传非法 sort，或在列表接口传 relevance
+then:
+- 默认与显式 newest 一致（最新优先）；price_asc/price_desc 按最低 SKU 价；name_asc 按 Accept-Language 本地化名称升序
+- relevance 名称命中排在仅描述命中之前，同分按最新；各排序游标分页无重复、无遗漏
+- 默认 newest 游标保持旧格式，旧游标可用于 newest 但用于其他排序返回 400 VALIDATION_INVALID_FORMAT；v2 游标与排序绑定，不一致返回 400
+- search_v2 开启且未传 sort 时，取最新 limit 条后按本地化名称升序单页返回且 next_cursor 为空；显式传 sort 时以 sort 为准并正常分页
+- 非法 sort 返回 400 VALIDATION_FAILED
+tests:
+- path: niceshoply/api/tests/integration/catalog_search_test.go
+  name: TestCatalogSearchSortAndCursorStability
+  type: integration
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParseSearchSortValidation
+  type: unit
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestSearchCursorV2RoundTripAndLegacyCompat
+  type: unit
+status: passing

@@ -1,0 +1,25 @@
+id: UC-BRAND-003
+title: 商品关联品牌：brand_id 同步 brand 文本、公开商品输出 brand_id/brand_slug、更新/解除关联、非法与跨租户拒绝、旧商品兼容
+requirement: [REQ-NICESHOPLY-011]
+system: niceshoply
+priority: P0
+given:
+  - 租户 A 存在品牌 Acme One 与 Beta Two；租户 B 存在独立品牌
+  - 存在未设置 brand_id 的旧商品（brand 文本为 TestBrand）
+when:
+  - 管理员创建商品时携带 brand_id 与无关的 brand 文本
+  - 上架后读取公开商品；PATCH 商品 brand_id 为另一品牌；品牌隐藏/恢复后再次读取公开商品
+  - PATCH 商品 brand_id 为非法 UUID、不存在的 UUID、其他租户品牌 UUID；创建商品带其他租户品牌
+  - PATCH 商品 brand_id 为空字符串解除关联；品牌重命名后读取已关联商品
+  - 读取未关联 brand_id 的旧商品公开详情
+then:
+  - 创建时 brand_id 同步 brand 文本为品牌名；公开商品返回 brand=branch 名称、brand_id、brand_slug=handle
+  - 更新 brand_id 后 brand 文本与公开 brand_id/brand_slug 同步为新品牌；品牌隐藏时公开商品省略 brand_id/brand_slug 但保留 brand 文本
+  - 非法/未知/跨租户 brand_id 返回 400（VALIDATION_INVALID_FORMAT 或 VALIDATION_FAILED），不产生关联
+  - brand_id 为空字符串时解除关联并保留 brand 文本；品牌重命名同步已关联商品 brand 文本
+  - 旧商品保持原 brand 文本且不返回 brand_id/brand_slug（向后兼容）
+tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestProductBrandAssociationCompatibility
+    type: integration
+status: passing

@@ -1,0 +1,34 @@
+{
+  "schema": {
+    "announcement_text": {
+      "label": "Announcement text",
+      "info": "Shown in the top announcement bar; plain text only."
+    },
+    "announcement_link": { "label": "Announcement link" },
+    "header_logo": {
+      "label": "Header logo",
+      "info": "Header logo image path (for example /theme-assets/logo.svg)."
+    },
+    "header_show_search": { "label": "Show search in header" },
+    "header_show_cart": { "label": "Show cart entry in header" },
+    "header_sticky": { "label": "Sticky header" },
+    "footer_text": { "label": "Footer text" },
+    "footer_show_payment_icons": { "label": "Show payment icons" }
+  },
+  "component": {
+    "product": {
+      "add_to_cart": "Add to cart",
+      "sold_out": "Sold out",
+      "buy_now": "Buy now"
+    },
+    "cart": {
+      "checkout": "Checkout",
+      "empty": "Your cart is empty."
+    },
+    "order": {
+      "lookup": "Lookup order",
+      "number": "Order number",
+      "email": "Email"
+    }
+  }
+}

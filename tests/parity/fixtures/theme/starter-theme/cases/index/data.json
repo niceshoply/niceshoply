@@ -1,0 +1,38 @@
+{
+  "template": "index",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": {
+      "featuredProducts": [
+        {
+          "id": "p-1",
+          "name": "Example T-Shirt",
+          "slug": "example-tshirt",
+          "price": 19900,
+          "currency": "CNY"
+        },
+        {
+          "id": "p-2",
+          "name": "Canvas Tote",
+          "slug": "canvas-tote",
+          "price": 8900,
+          "currency": "CNY"
+        }
+      ],
+      "collections": [
+        {
+          "id": "c-1",
+          "name": "Apparel",
+          "handle": "apparel"
+        },
+        {
+          "id": "c-2",
+          "name": "Home",
+          "handle": "home"
+        }
+      ]
+    }
+  }
+}

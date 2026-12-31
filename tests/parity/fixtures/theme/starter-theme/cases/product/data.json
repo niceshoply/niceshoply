@@ -1,0 +1,65 @@
+{
+  "template": "product",
+  "ctx": {
+    "locale": "en",
+    "params": {
+      "id": "4b8c1f5e-3f6b-4f3e-9a57-1d0d0c9b7a10"
+    },
+    "searchParams": {},
+    "data": {
+      "product": {
+        "id": "p-1",
+        "name": "Example T-Shirt",
+        "slug": "example-tshirt",
+        "description": "Soft cotton tee.",
+        "currency": "CNY",
+        "price": 19900,
+        "compareAtPrice": 25900,
+        "sku": "TS-001",
+        "attributes": [
+          {
+            "name": "Material",
+            "value": "100% cotton"
+          },
+          {
+            "name": "Weight",
+            "value": "220g"
+          }
+        ],
+        "options": [
+          {
+            "name": "Color",
+            "type": "select",
+            "values": [
+              "Black",
+              "White"
+            ],
+            "skus": [
+              {
+                "id": "sku-b",
+                "label": "Black",
+                "price": 19900,
+                "available": true
+              },
+              {
+                "id": "sku-w",
+                "label": "White",
+                "price": 19900,
+                "available": false
+              }
+            ]
+          }
+        ]
+      },
+      "products": [
+        {
+          "id": "p-2",
+          "name": "Canvas Tote",
+          "slug": "canvas-tote",
+          "price": 8900,
+          "currency": "CNY"
+        }
+      ]
+    }
+  }
+}

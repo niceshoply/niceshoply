@@ -1,4 +1,5 @@
 'use client';
+// spec: UC-EXT-017
 import { useCallback, useEffect, useState } from 'react';
 import { api, money } from '@/lib/api';
 
@@ -84,7 +85,7 @@ export default function AdminProductsPage() {
               const en = (p.translations ?? []).find((t) => t.locale === 'en');
               return (
                 <tr key={p.id}>
-                  <td>{en?.name ?? p.id}</td>
+                  <td><a href={`/products/${p.id}`}>{en?.name ?? p.id}</a></td>
                   <td><code>{p.handle}</code></td>
                   <td><span className="badge">{p.status}</span></td>
                   <td>

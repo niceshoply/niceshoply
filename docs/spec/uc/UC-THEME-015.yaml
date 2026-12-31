@@ -1,0 +1,28 @@
+id: UC-THEME-015
+title: 主题完整性校验与对象存储篡改拒绝
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 独立租户已发布主题 1.0.0、1.1.0、2.0.0 三个版本，active=1.0.0、previous=1.1.0 的切换流程可执行
+  - 对象存储为 LocalStore（MediaRoot/objects），可直接篡改本地对象文件
+given:
+  - 已发布版本的文件树与 theme_versions.manifest.files 摘要清单
+  - 篡改 previous（1.0.0）的 assets/logo.svg、当前 active（1.1.0）的 templates/index.json、删除未激活 2.0.0 的 assets/logo.svg
+when:
+  - POST /api/admin/v1/themes/rollback 指向被篡改的 previous 版本
+  - POST /api/admin/v1/themes/{themeId}/activate 激活被篡改/对象缺失的版本
+  - 当前 active 内容被篡改后 GET /api/v1/theme/active
+then:
+  - 激活/回滚返回 409 THEME_CHECKSUM_MISMATCH，且 active/previous 指针与 settings_data 均保持不变
+  - 当前 active 内容被篡改后公开 active 返回 503 THEME_STORAGE_UNAVAILABLE
+  - 未篡改版本仍可正常激活（完整性校验按版本独立执行）
+  - 校验和复算与 theme-kit computeThemeChecksum 字节级一致，manifest 文件摘要不符同样拒绝
+tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemeIntegrityChecksumMismatch
+    type: integration
+  - path: niceshoply/api/internal/theme/domain/bundle_test.go
+    name: TestParseArtifactChecksumAndManifestChecks
+    type: unit
+status: passing

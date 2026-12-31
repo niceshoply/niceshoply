@@ -1,0 +1,24 @@
+id: UC-THEME-012
+title: Starter 主题 11 模板渲染 parity 夹具
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - niceshoply/tests/parity/fixtures/theme/starter-theme/theme 为 vendored Starter 主题
+  - 同目录 cases/<template>/{data.json,expected.json} 覆盖 11 个合法模板与确定性运行时数据
+given:
+  - 11 个模板的确定性 ctx（locale、params、searchParams、data 夹具）与期望渲染树
+when:
+  - 调用 resolveTemplate 与 renderPage 解析并对比期望 JSON 夹具
+then:
+  - 11 个模板均有对应 data.json 与 expected.json，且夹具模板与 registry 合法组件一致
+  - 每个模板的 resolveTemplate 结果与 expected.json 完全一致
+  - renderPage 以 active 源渲染每个模板，无降级、无错误，结果与 expected.json 完全一致
+tests:
+  - path: niceshoply/storefront/tests/starter-parity.test.ts
+    name: "ships deterministic parity cases for all eleven starter templates"
+    type: unit
+  - path: niceshoply/storefront/tests/starter-parity.test.ts
+    name: "resolves every starter theme template to its checked-in expected tree and renders without degradation"
+    type: unit
+status: passing

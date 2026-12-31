@@ -19,6 +19,15 @@ M2 起，每个扩展能力（扩展宿主、OAuth 安装授权、scoped API、W
 5. **契约变更走 RFC**：涉及 `contracts/` 的修改先走 `docs/03-AI开发规格包/06-跨仓库变更流程.md`，再更新本目录规格与 `niceshoply/api/internal/extension/` 实现。
 6. **市场可选**：主商城支持本地/ZIP/Git/自建 Registry 安装扩展，不依赖 `niceshoply-market`（D-005、B-008）。
 
+## 已交付规格文件
+
+- `extension-host.md` — 扩展宿主 v0.1（Manifest / 生命周期 / OAuth 授权 / 扩展数据 API KV/Records），M2-01a。
+- `extension-objects.md` — 扩展对象存储预签名（W11）。
+- `sidecar-supervisor.md` — sidecar Supervisor（W12）。
+- `extension-webhooks-slots.md` — 扩展 Webhook 订阅生命周期与 Admin Slot（`POST /api/ext/v1/slot-session`、`GET /api/admin/v1/admin-slots`、扩展 Webhook 摘要 API），M2-01b。
+- `package-management.md` — 扩展包管理与本地 Registry v0.1（local_dir/ZIP/Git/Registry 来源、确定性打包、摘要与 Ed25519 签名、发布者信任公钥、升级/回滚/版本历史），M2-05（W14）。
+- `example-extensions.md` — 可运行示例扩展 `remote-notify`（Remote App 通知渠道）与 `sidecar-fee`（Sidecar 费用函数）、示例测试矩阵与 M2-06 验收映射，W19。
+
 ## 相关任务（M2，按波次推进）
 
 - M2-01 扩展宿主与安装/Manifest/扩展数据 API（第一波：remote + Manifest + 扩展数据 API；第二波：Admin Slot 与示例扩展；第三波：sidecar Supervisor；第四波：wasm 探针）。

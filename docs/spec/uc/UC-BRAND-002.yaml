@@ -1,0 +1,22 @@
+id: UC-BRAND-002
+title: 公开品牌读取：仅返回可见品牌并支持游标分页，隐藏/不存在 404，租户隔离
+requirement: [REQ-NICESHOPLY-011]
+system: niceshoply
+priority: P0
+given:
+  - 租户 A 存在 active 与 hidden 品牌各若干
+  - 租户 B 拥有同 handle 的独立品牌
+when:
+  - 游客 GET /api/v1/catalog/brands（limit=1 分页）与 GET /api/v1/catalog/brands/{handle}（可见/隐藏/不存在）
+  - 租户 B 的上下文调用公开列表/详情；租户 B 以 handle 读取同 handle 品牌
+  - 租户 B 尝试读取/更新/删除租户 A 的品牌
+then:
+  - 公开列表仅包含 active 品牌，排除 hidden；limit=1 返回 next_cursor，第二页条目与第一页不同
+  - 可见品牌详情返回 id/handle/name/description/logo_url/seo；隐藏与不存在均返回 404 NOT_FOUND
+  - 租户 B 列表不包含租户 A 品牌；按同 handle 读取返回租户 B 自己的品牌
+  - 租户 B 跨租户读取/更新/删除租户 A 品牌返回 404 NOT_FOUND
+tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestBrandPublicReadAndTenantIsolation
+    type: integration
+status: passing

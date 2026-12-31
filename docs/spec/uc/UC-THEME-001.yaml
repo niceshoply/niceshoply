@@ -1,0 +1,71 @@
+id: UC-THEME-001
+title: 非法主题包在加载与校验阶段被拒绝（锁定页/危险文件/越权配置）
+requirement:
+- REQ-NICESHOPLY-054
+system: niceshoply
+priority: P0
+preconditions:
+- storefront 主题运行时已内置 registry v1 32 组件白名单与 11 个允许模板名
+given:
+- 主题包模板引用未知组件、未声明 settings 字段、错误类型值或缺少 header/footer
+- 主题包试图提供 checkout/payment/login 等锁定交易页模板
+- 主题目录包含 .js/.css/.html 文件、隐藏文件、符号链接或未净化 SVG
+when:
+- 主题被加载器读取并执行 validateBundle/validateTemplateOnly
+then:
+- 校验结果 ok=false 且错误信息可定位到具体模板、section 与字段
+- 锁定模板名与危险文件在加载阶段即被拒绝，不进入渲染
+- 合法内置默认主题包校验通过
+tests:
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: accepts the built-in default theme bundle
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects unknown component types
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects undeclared section settings fields
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects templates missing header or footer
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects locked checkout and payment templates
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects HTML tags inside settings strings
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects incomplete blockOrder coverage
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects unknown block types
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects blockOnly components used as top-level sections
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects duplicate and missing order entries
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects missing and empty locale strings
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects disallowed URL protocols
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects unknown token keys and invalid colors
+  type: unit
+- path: niceshoply/storefront/tests/validate.test.ts
+  name: rejects unknown settings_data keys
+  type: unit
+- path: niceshoply/storefront/tests/loader.test.ts
+  name: rejects forbidden script, style and markup file extensions
+  type: unit
+- path: niceshoply/storefront/tests/loader.test.ts
+  name: rejects hidden files and directories
+  type: unit
+- path: niceshoply/storefront/tests/loader.test.ts
+  name: rejects unsanitized SVG assets
+  type: unit
+status: passing

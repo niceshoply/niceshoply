@@ -1,0 +1,27 @@
+id: UC-EXT-012
+title: Remote 扩展 Webhook 订阅生命周期：启用创建/激活订阅并轮换 secret，禁用/卸载停用订阅并取消未完成投递，重新启用复用订阅行，摘要接口不泄露 secret
+requirement: [REQ-NICESHOPLY-052, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 租户 A 的管理员拥有 extensions:install 与 extensions:manage 权限
+  - remote manifest 声明 capabilities 含 orders:read、webhooks:subscribe、admin:slot、storage:kv；webhooks 含一个 topic=order.paid、eventVersion="1"、path=/webhooks/order-paid 的条目；adminUi 含一个 slot=order.details.card、entry=https://<remote>/admin/order-card 的条目；runtime.entry 以斜杠结尾
+when:
+  - 管理员 POST /api/admin/v1/extensions 安装并 POST .../enable 启用；查询 platform.webhook_subscriptions 与 GET /api/admin/v1/extensions/{id}/webhooks
+  - 对已启用扩展重复 enable；签发 slot-session 并插入 pending 投递后 POST .../disable
+  - 在订阅 inactive 时插入 pending 投递并调用 Dispatcher.RunOnce；再 POST .../enable
+  - DELETE 卸载后以同 plugin_id 重新安装并启用
+then:
+  - 安装后无订阅；启用后出现 1 条订阅：source=extension、installation_id/plugin_id 绑定、event_types=[order.paid]、active=true、secret 以 whsec_ 开头且为 64 位 hex、url = TrimRight(runtime.entry,"/") + /webhooks/order-paid
+  - 摘要接口只返回 id/plugin_id/topics/url/active/created_at/updated_at，响应体不含 secret
+  - 重复 enable 409 CONFLICT_STATE 且不轮换 secret；disable 后订阅 active=false、该 installation 订阅下 pending/retrying 投递置 dead(last_error=subscription_disabled)、slot_sessions 置 revoked_at
+  - Dispatcher.RunOnce 跳过 inactive 订阅的 pending 投递（attempts=0、不发送）；重新启用复用同一订阅行 id、active=true、secret 已轮换、被取消投递仍为 dead
+  - 卸载后全部订阅 active=false；重装同 plugin_id 复用 installation 行，启用后仍仅 1 条订阅且 secret 再次轮换
+tests:
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestWebhookURLJoinAndSecret
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionRemoteAppWebhookLifecycle
+    type: integration
+status: passing

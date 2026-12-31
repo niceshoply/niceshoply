@@ -1,0 +1,10 @@
+{
+  "template": "page",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "content": { "type": "page-content", "settings": {} },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "content", "footer"]
+}

@@ -1,0 +1,23 @@
+id: UC-EXT-033
+title: .sig 签名解析、Ed25519 验签与发布者公钥 PEM/指纹解析
+requirement: [REQ-NICESHOPLY-055]
+system: niceshoply
+priority: P0
+given:
+  - 测试生成多组 Ed25519 密钥对与 ZIP 字节摘要
+  - 构造合法 JSON 签名、裸 base64 签名、篡改字节/签名/错误公钥、算法不符、checksum 不符与空签名输入
+when:
+  - 调用签名解析与验签函数处理上述全部输入
+  - 调用公钥 PEM 解析函数处理 Ed25519 PKIX 公钥、私钥 PEM、非 PEM 与错误算法输入
+then:
+  - 合法 JSON/裸 base64 签名解析成功并通过 Ed25519 验签，返回的 checksum 与摘要一致
+  - 篡改、错 key、算法不符、checksum 不符、空/非法输入全部被拒绝
+  - Ed25519 PKIX 公钥 PEM 解析成功且 SHA-256(DER) 指纹稳定；私钥或非法 PEM 被拒绝
+tests:
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestPackageSignatureParseAndVerify
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestParsePublisherKeyPEM
+    type: unit
+status: passing

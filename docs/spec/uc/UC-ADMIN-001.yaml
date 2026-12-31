@@ -1,0 +1,53 @@
+id: UC-ADMIN-001
+title: Admin 后台品牌管理界面：品牌列表/状态筛选/新建/详情编辑（含媒体库选 Logo）/删除二次确认与错误提示
+requirement: [REQ-NICESHOPLY-011]
+system: niceshoply
+priority: P1
+given:
+  - 管理员已登录并拥有 catalog:brand.write 权限（/brands 与 /brands/{id} 页面可访问）
+  - 后端品牌管理端点与 AdminBrandList/AdminBrand/BrandInput/BrandUpdateRequest 契约（RFC-2027-003）已发布
+when:
+  - 管理员在 /brands 查看品牌列表、按状态（active/hidden）筛选、点击「加载更多」翻页
+  - 管理员填写 handle/name/description/logo_url/status/seo_title/seo_description 新建品牌（合法/非法输入/重复 handle）
+  - 管理员在 /brands/{id} 打开详情、修改字段保存（仅提交变更字段，可选文本清空）、从媒体库选择器回填 logo_url
+  - 管理员点击删除并在二次确认后提交（无引用品牌 / 仍被商品引用的品牌）
+  - API 返回 401 或网络错误、列表为空
+then:
+  - 列表展示 Logo 缩略图、名称（链接到详情）、Handle、状态徽标、更新时间与操作；状态筛选与游标加载更多按 next_cursor 拼接并去重
+  - 新建表单前置校验必填/长度/handle 规则与 logo_url 协议；请求发送 POST /api/admin/v1/brands 并携带 Idempotency-Key 与管理员 Bearer
+  - 详情页展示 id/handle/created_at/updated_at/status；保存时 PATCH 仅包含相对原始品牌发生变化的字段，可选文本清空发送空字符串；无变更时提示且不发请求
+  - 「从媒体库选择 Logo」打开发送 GET /api/admin/v1/media/assets 的 MediaPicker，点击缩略图后回填 logo_url 并关闭
+  - 删除经二次确认后发送 DELETE（带 Idempotency-Key），204 时从列表移除；409 等业务错误显示后端 message
+  - 401 清除本地 token 并跳转 /login；空列表显示空态；加载错误显示错误信息与重试按钮
+tests:
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: listBrands 构造游标分页查询串并规范化 next_cursor
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: mergeBrands 游标拼接按 id 去重并保持顺序
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: validateBrandDraft 校验 handle/name/logo_url 与长度上限
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: buildBrandCreatePayload 去空白并省略空可选字段
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: buildBrandPatch 仅提交变更字段并支持空字符串清空
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: createBrand 发送 POST JSON 与 Idempotency-Key 鉴权头
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: updateBrand 发送 PATCH 到品牌详情路径并携带幂等键
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: deleteBrand 处理 204 空响应体并携带幂等键
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: brandErrorMessage 保留后端业务错误并映射 401/403
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: listBrands 遇到 401 清除本地管理员 token
+    type: unit
+status: passing

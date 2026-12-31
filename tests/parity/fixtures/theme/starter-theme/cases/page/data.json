@@ -1,0 +1,18 @@
+{
+  "template": "page",
+  "ctx": {
+    "locale": "en",
+    "params": {
+      "slug": "about"
+    },
+    "searchParams": {},
+    "data": {
+      "page": {
+        "id": "pg-1",
+        "slug": "about",
+        "title": "About us",
+        "bodyText": "NiceShoply is a data-driven storefront."
+      }
+    }
+  }
+}

@@ -179,7 +179,7 @@ func (d *Dispatcher) deliverDue(ctx context.Context) (int, error) {
 	rows, err := d.D.Q(ctx).Query(ctx, `
 		SELECT dl.id::text, dl.subscription_id::text, dl.event_id::text, dl.event_type, dl.url, dl.payload, dl.attempts, s.secret
 		FROM platform.webhook_deliveries dl
-		JOIN platform.webhook_subscriptions s ON s.tenant_id = dl.tenant_id AND s.id = dl.subscription_id
+		JOIN platform.webhook_subscriptions s ON s.tenant_id = dl.tenant_id AND s.id = dl.subscription_id AND s.active = TRUE
 		WHERE dl.tenant_id = $1::uuid AND dl.status IN ('pending', 'retrying') AND (dl.next_attempt_at IS NULL OR dl.next_attempt_at <= now())
 		ORDER BY dl.created_at LIMIT $2`, tenantID, d.Batch)
 	if err != nil {

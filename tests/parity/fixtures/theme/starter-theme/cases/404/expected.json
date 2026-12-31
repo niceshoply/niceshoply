@@ -1,0 +1,38 @@
+{
+  "template": "404",
+  "sections": [
+    {
+      "key": "header",
+      "type": "header",
+      "settings": {
+        "logo": "assets/logo.svg",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "notfound",
+      "type": "not-found",
+      "settings": {
+        "heading": "Page not found",
+        "message": "The page you are looking for does not exist or has been moved.",
+        "button_label": "Back to home",
+        "button_link": "/"
+      },
+      "blocks": []
+    },
+    {
+      "key": "footer",
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "Demo store powered by NiceShoply.",
+        "show_payment_icons": true
+      },
+      "blocks": []
+    }
+  ]
+}

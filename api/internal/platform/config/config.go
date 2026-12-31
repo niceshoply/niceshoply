@@ -29,6 +29,34 @@ type Config struct {
 	OTLPEndpoint     string
 	OTELServiceName  string
 	AllowedOrigins   []string
+	SMTPHost         string
+	SMTPPort         int
+	SMTPUsername     string
+	SMTPPassword     string
+	SMTPFrom         string
+
+	// Redis 基础设施（ADR-021 a/b）。RedisURL 为空或 "off" 时禁用 Redis 适配（回退进程内/DB 行为）。
+	// RedisKeyPrefix 为非租户级 key 的全局命名空间；租户级 key 统一使用 t:{tenant_id}: 前缀（ADR-012/ADR-021）。
+	RedisKeyPrefix string
+
+	// S3 兼容对象存储（ADR-021 c）。S3Bucket 为空或 S3Endpoint 为空时禁用 S3 适配（回退本地存储）。
+	S3Endpoint     string
+	S3Region       string
+	S3Bucket       string
+	S3AccessKey    string
+	S3SecretKey    string
+	S3UsePathStyle bool
+
+	// 媒体库（DEBT-M1-009 / REQ-NICESHOPLY-011、017）：本地存储目录、公开访问基础路径、单文件大小上限（字节）。
+	MediaRoot     string
+	MediaBaseURL  string
+	MediaMaxBytes int64
+
+	// 扩展包管理与本地 Registry（M2-05 / RFC-2027-005）：
+	// Registry 目录（含 index.json）、允许的本地包源根目录（逗号分隔）、是否允许显式安装未签名 sidecar/wasm 包。
+	ExtensionRegistryDir   string
+	ExtensionSourceRoots   []string
+	ExtensionAllowUnsigned bool
 }
 
 func env(key, def string) string {
@@ -57,6 +85,15 @@ func envBool(key string, def bool) bool {
 	return def
 }
 
+func envInt64(key string, def int64) int64 {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
 // Load 读取配置。仅 DATABASE_URL 在非 dev 环境为必填；本地默认值见 .env.example。
 func Load() Config {
 	return Config{
@@ -77,6 +114,25 @@ func Load() Config {
 		OTLPEndpoint:    env("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		OTELServiceName: env("OTEL_SERVICE_NAME", "niceshoply-api"),
 		AllowedOrigins:  splitCSV(env("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:3001")),
+		SMTPHost:        env("SMTP_HOST", ""),
+		SMTPPort:        envInt("SMTP_PORT", 1025),
+		SMTPUsername:    env("SMTP_USERNAME", ""),
+		SMTPPassword:    env("SMTP_PASSWORD", ""),
+		SMTPFrom:        env("SMTP_FROM", "no-reply@niceshoply.local"),
+		RedisKeyPrefix:  env("REDIS_KEY_PREFIX", "niceshoply"),
+		S3Endpoint:      strings.TrimRight(env("S3_ENDPOINT", ""), "/"),
+		S3Region:        env("S3_REGION", "us-east-1"),
+		S3Bucket:        env("S3_BUCKET", ""),
+		S3AccessKey:     env("S3_ACCESS_KEY", ""),
+		S3SecretKey:     env("S3_SECRET_KEY", ""),
+		S3UsePathStyle:  envBool("S3_USE_PATH_STYLE", true),
+		MediaRoot:       env("MEDIA_ROOT", "./data/media"),
+		MediaBaseURL:    strings.TrimRight(env("MEDIA_BASE_URL", "/media"), "/"),
+		MediaMaxBytes:   envInt64("MEDIA_MAX_BYTES", 10<<20),
+
+		ExtensionRegistryDir:   env("EXTENSION_REGISTRY_DIR", ""),
+		ExtensionSourceRoots:   splitCSV(env("EXTENSION_SOURCE_ROOTS", "")),
+		ExtensionAllowUnsigned: envBool("EXTENSION_ALLOW_UNSIGNED", false),
 	}
 }
 

@@ -1,0 +1,41 @@
+{
+  "template": "index",
+  "sections": [
+    {
+      "key": "header",
+      "type": "header",
+      "settings": {
+        "logo": "",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "hero",
+      "type": "hero-banner",
+      "settings": {
+        "heading": "",
+        "subheading": "",
+        "image": "",
+        "button_label": "",
+        "button_link": "",
+        "align": "center",
+        "overlay": 30
+      },
+      "blocks": []
+    },
+    {
+      "key": "footer",
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "",
+        "show_payment_icons": false
+      },
+      "blocks": []
+    }
+  ]
+}

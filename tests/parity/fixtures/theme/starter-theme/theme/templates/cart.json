@@ -1,0 +1,30 @@
+{
+  "template": "cart",
+  "sections": {
+    "header": {
+      "type": "header",
+      "settings": { "logo": "assets/logo.svg", "menu": "main", "show_search": true, "show_cart": true, "sticky": true }
+    },
+    "items": {
+      "type": "cart-items",
+      "settings": { "show_image": true, "show_sku": true, "show_quantity_edit": true }
+    },
+    "summary": {
+      "type": "cart-summary",
+      "settings": { "show_note": true, "show_coupon": true }
+    },
+    "checkout": {
+      "type": "cart-checkout-button",
+      "settings": { "label": "Checkout" }
+    },
+    "recommendations": {
+      "type": "product-recommendations",
+      "settings": { "heading": "You may also like", "limit": 4 }
+    },
+    "footer": {
+      "type": "footer",
+      "settings": { "menu": "footer", "text": "Demo store powered by NiceShoply.", "show_payment_icons": true }
+    }
+  },
+  "order": ["header", "items", "summary", "checkout", "recommendations", "footer"]
+}

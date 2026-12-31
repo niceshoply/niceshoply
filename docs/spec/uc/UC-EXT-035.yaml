@@ -1,0 +1,23 @@
+id: UC-EXT-035
+title: git 来源安装（本地仓库/允许根校验/subdir/ref/超时与不可用）与确定性打包校验
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - API 配置了 EXTENSION_SOURCE_ROOTS 与可用的 git 可执行文件
+  - 租户已注册 Ed25519 发布者公钥
+given:
+  - 允许根下的本地 git 仓库（含 plugin.json 与若干版本标签/分支、子目录包）
+  - 允许根外的 git 仓库路径、带选项注入的 ref（以 - 开头）、逃逸 clone 目录的 subdir
+when:
+  - POST /api/admin/v1/extension-packages 以 source_type=git 提交本地仓库路径/file:// URL、指定 ref 与 subdir
+  - 提交越界路径、非法 ref/subdir、不存在的仓库或未知版本
+then:
+  - 合法 git 来源返回 201 verified，checksum 等于确定性打包 ZIP 摘要（source_type=git），subdir 正确解析
+  - ref 指定分支/标签时检出对应版本；ref 以 - 开头 400；subdir 含 .. 或绝对路径 400
+  - 允许根外路径 400 EXT_PACKAGE_SOURCE_INVALID；clone 失败/仓库不存在/缺少 plugin.json 返回 400 或 503 EXT_PACKAGE_SOURCE_UNAVAILABLE / VALIDATION_FAILED
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageGitSource
+    type: integration
+status: passing

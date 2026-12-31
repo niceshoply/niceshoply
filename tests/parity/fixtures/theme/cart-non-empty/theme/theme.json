@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1",
+  "id": "com.niceshoply.parity.cart",
+  "name": "Parity Cart Fixture",
+  "description": "Minimal parity fixture for cart template (empty/non-empty share the resolved tree).",
+  "vendor": "NiceShoply",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "compatibility": { "themeApi": "1", "niceshoply": ">=1.0.0 <2.0.0" },
+  "locales": ["en"],
+  "tokens": {
+    "color": {
+      "background": "#ffffff", "surface": "#f5f5f5", "text": "#111111",
+      "muted": "#6b7280", "primary": "#2563eb", "onPrimary": "#ffffff", "border": "#e5e7eb"
+    },
+    "typography": { "fontFamily": "system-ui, sans-serif", "baseSize": 16, "headingScale": 1.25 },
+    "radius": { "small": 4, "medium": 8, "large": 16 },
+    "spacing": { "unit": 4, "sectionGap": 48 },
+    "layout": { "pageWidth": 1200 }
+  }
+}

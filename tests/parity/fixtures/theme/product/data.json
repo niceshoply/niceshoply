@@ -1,0 +1,36 @@
+{
+  "template": "product",
+  "ctx": {
+    "locale": "en",
+    "params": { "slug": "example-tshirt" },
+    "searchParams": {},
+    "data": {
+      "product": {
+        "id": "p-1",
+        "name": "Example T-Shirt",
+        "slug": "example-tshirt",
+        "description": "Soft cotton tee.",
+        "currency": "CNY",
+        "price": 19900,
+        "compareAtPrice": 25900,
+        "sku": "TS-001",
+        "attributes": [
+          { "name": "Material", "value": "100% cotton" },
+          { "name": "Weight", "value": "220g" }
+        ],
+        "options": [
+          {
+            "name": "Color",
+            "type": "select",
+            "values": ["Black", "White"],
+            "skus": [
+              { "id": "sku-b", "label": "Black", "price": 19900, "available": true },
+              { "id": "sku-w", "label": "White", "price": 19900, "available": false }
+            ]
+          },
+          { "name": "Gift note", "type": "text", "freeInput": true }
+        ]
+      }
+    }
+  }
+}

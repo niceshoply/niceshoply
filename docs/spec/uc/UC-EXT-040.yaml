@@ -1,0 +1,28 @@
+id: UC-EXT-040
+title: WASM Hook 调用语义与 wasm-fee 探针：费用规则、确定性、guest 错误信封与参数校验
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 宿主 Host 已通过 Compile 加载 testdata/wasm-fee.wasm（plugin-kit wasm-fee 模板构建产物，仅导入 wasi_snapshot_preview1.{environ_get,environ_sizes_get,fd_write,proc_exit}）
+  - 另有来自其它 Host 的模块、超过 256 KiB 的输入与非法 hook 名、非法的 ParseFees 结构
+when:
+  - 以 checkout.fee 调用 subtotalMinor=10000 与 9999，并重复调用相同输入验证确定性
+  - 以 checkout.filter 调用、传入非法 JSON 输入与 nil 输入
+  - 以非法 hook 名、nil 模块、其它 Host 的模块、超长输入调用；校验 HookOptions 夹取与 ParseFees 边界
+then:
+  - subtotalMinor=10000 返回 OK=true、Fees=[{Code:small-order,Label:Small order fee,AmountMinor:0}]、Explanation 含 DETERMINISTIC_FEE；9999 返回 AmountMinor=500
+  - 相同输入重复调用 Output 逐字节一致、Explanation 深度一致；空输入按 null 处理返回费用 500
+  - checkout.filter 返回 *GuestError{Code:INVALID_ARGUMENT} 且 errors.Is(err, ErrGuest)，HookResult.OK=false；非法 JSON 输入同样返回 guest INVALID_ARGUMENT
+  - 非法 hook 返回 ErrInvalidHook；nil 或跨 Host 模块返回 ErrInvalidModule；超长输入返回 ErrInputTooLarge；timeoutMs 夹取 1..2000（默认 50）、memoryMb 夹取 1..256（默认 16）；ParseFees 非法结构返回 ErrInvalidOutput
+tests:
+  - path: niceshoply/api/internal/extension/wasmhost/probe_test.go
+    name: TestWasmFeeProbe
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/probe_test.go
+    name: TestInvokeHookArgumentValidation
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/probe_test.go
+    name: TestHookOptionsClamping
+    type: unit
+status: passing

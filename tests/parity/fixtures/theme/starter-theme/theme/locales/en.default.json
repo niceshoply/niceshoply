@@ -1,0 +1,41 @@
+{
+  "schema": {
+    "brand_name.label": "Brand name",
+    "logo.label": "Logo image",
+    "accent_color.label": "Accent color",
+    "show_announcement.label": "Show announcement bar",
+    "announcement_text.label": "Announcement text",
+    "footer_text.label": "Footer text",
+    "social_url.label": "Social profile URL"
+  },
+  "component": {
+    "product.add_to_cart": "Add to cart",
+    "product.sold_out": "Sold out",
+    "product.quantity": "Quantity",
+    "product.sku": "SKU",
+    "product.attributes": "Attributes",
+    "product.description": "Description",
+    "product.share": "Share",
+    "product.copy_link": "Copy link",
+    "product.recommendations": "You may also like",
+    "cart.checkout": "Checkout",
+    "cart.empty": "Your cart is empty",
+    "cart.subtotal": "Subtotal",
+    "cart.shipping": "Shipping",
+    "cart.total": "Total",
+    "cart.note": "Order note",
+    "cart.coupon": "Coupon code",
+    "search.placeholder": "Search products",
+    "search.submit": "Search",
+    "search.results": "Search results",
+    "newsletter.email": "Email address",
+    "order.lookup.number": "Order number",
+    "order.lookup.email": "Email",
+    "order.lookup.submit": "Look up order",
+    "order.status": "Order status",
+    "footer.payment": "We accept",
+    "nav.home": "Home",
+    "nav.cart": "Cart",
+    "nav.search": "Search"
+  }
+}

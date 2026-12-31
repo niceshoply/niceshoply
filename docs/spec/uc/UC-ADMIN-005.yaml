@@ -1,0 +1,86 @@
+id: UC-ADMIN-005
+title: Admin 后台主题管理界面：三槽位状态卡片（active/previous/preview 与 settings_data 折叠）、主题列表/游标加载更多、发布主题 ZIP（multipart + Idempotency-Key，201/200/400 details/409）、主题详情与版本列表（预览/激活 + settings_data JSON 校验）、回滚二次确认与禁用态、错误码中文提示
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+given:
+  - 管理员已登录并拥有 themes:manage 权限（/themes 与 /themes/{id} 页面可访问）
+  - 后端主题管理端点（列表/发布/详情/状态/预览/激活/回滚）与 ThemeSummary/ThemeVersion/ThemePointer/ThemePointers/ThemeDetail/ThemeList 契约（RFC-2027-006）已发布
+when:
+  - 管理员在 /themes 查看「当前状态」卡片（active / previous / preview 槽位）与主题列表，点击「加载更多」按 next_cursor 翻页
+  - 管理员点击「发布主题版本」选择 .zip 主题包（空文件、非 ZIP、超过 15 MiB、201 新发布、200 幂等返回、400 VALIDATION_FAILED 带 details、409 CONFLICT_DUPLICATE）
+  - 管理员在 /themes 或列表行点击「回滚到上一版本」（有 previous / 无 previous）
+  - 管理员进入 /themes/{id} 查看主题摘要、当前 pointers 与版本列表（active/previous/preview 标记、checksum、file_count、size_bytes、created_at、created_by）
+  - 管理员在版本行打开「预览」或「激活」弹层，填写合法/非法 settings_data JSON（空串、对象、数组、标量、非法 JSON）并提交
+  - API 返回 400/401/403/404/409（CONFLICT_DUPLICATE/CONFLICT_NO_PREVIOUS_VERSION/CONFLICT_IDEMPOTENCY/THEME_CHECKSUM_MISMATCH）/503 THEME_STORAGE_UNAVAILABLE、网络异常或列表为空
+then:
+  - 主题列表 GET /api/admin/v1/themes?limit=&cursor= 由 listThemes 构造查询串并规范化 next_cursor；翻页用 mergeThemes（复用 mergeUniquePage）按 id 去重拼接；空态/错误态/重试可用；401 跳转 /login
+  - 「当前状态」卡片展示 active/previous/preview 三槽位（theme_key@version、checksum 简写、更新时间、settings_data 折叠 JSON）；无 previous 时回滚按钮禁用并提示；回滚二次确认后调用 POST /api/admin/v1/themes/rollback 并刷新状态与列表
+  - 发布主题版本以 multipart/form-data 字段 file 提交（直接 fetch），携带 Authorization Bearer 与 Idempotency-Key，不手动设置 Content-Type；空文件/非 .zip/超过 15 MiB 本地拦截且不发请求；201 提示「已发布 theme_key@version」，200 提示「版本已存在（幂等）」，400 展示 details 字段清单并保留后端 message，409 提示同版本内容不同需提升版本号
+  - 主题详情 GET /api/admin/v1/themes/{themeId} 对路径参数做 URL 编码；状态 GET /api/admin/v1/themes/state 把未设置槽位规范化为 null；版本按 created_at DESC, id DESC 排序且当前 active 行高亮
+  - 每行「预览」弹层 POST …/{themeId}/preview、每行「激活」弹层确认后 POST …/{themeId}/activate，请求体为 {version, settings_data?}（空输入省略 settings_data）并带 Idempotency-Key；成功后刷新详情与状态
+  - parseSettingsDataInput 空串返回 undefined，合法 JSON 对象解析成功，非法 JSON、数组、null 与标量返回中文错误且本地拦截不发请求；设置框占位符为 {"logo":"..."}
+  - themeErrorMessage 把 VALIDATION_FAILED/NOT_FOUND/CONFLICT_DUPLICATE/CONFLICT_NO_PREVIOUS_VERSION/CONFLICT_IDEMPOTENCY/THEME_CHECKSUM_MISMATCH/THEME_STORAGE_UNAVAILABLE/AUTH_* 映射为中文并保留后端 message，VALIDATION_FAILED 把 details 拼成字段清单；themeResultError 从 ApiResult 提取 code/message/details
+  - canRollback/pointerBadge/versionSlotMarks/themeSlotLabel/themeSlotBadgeClass 正确判定可回滚性、槽位展示文本与 active/previous/preview 标记（不同 theme_id 的同版本号不误标）
+tests:
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: listThemes 构造 limit/cursor 查询串并规范化 next_cursor
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: mergeThemes 游标拼接按 id 去重并保持顺序
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: getTheme 与 getThemeState 请求正确路径并规范化空槽位
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: publishTheme 发送 multipart 字段 file、Bearer 与 Idempotency-Key 且不手动设置 Content-Type
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: publishTheme 前置校验拒绝非 ZIP 与超过 15 MiB 文件且不发请求
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: publishTheme 区分 201 新发布与 200 幂等返回并映射 400 details
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: previewTheme 与 activateTheme 发送版本请求体与幂等头到子路径
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: rollbackTheme 空 body 不发送 Content-Type 且提供 settings_data 时发送 JSON
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: 主题 API 遇到 401 清除 token 并（上传发布）跳转 /login
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: parseSettingsDataInput 空串返回 undefined，合法对象解析成功
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: parseSettingsDataInput 拒绝非法 JSON、数组、null 与标量
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: themeErrorMessage 映射主题错误码为中文并保留后端 message
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: themeErrorMessage 在 VALIDATION_FAILED 时把 details 拼成字段清单
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: themeResultError 从错误响应体提取 code/message/details
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: canRollback 与 pointerBadge 依据 previous 槽位判断可回滚性
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: versionSlotMarks 与槽位文案/徽标类标记 active/previous/preview
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: sortThemeVersions 按 created_at 与 id 倒序排列且不修改入参
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: shortChecksum 与 formatSettingsData 生成展示文本
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: validateThemePackageFile 校验空文件、扩展名与 15 MiB 上限
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: publishResultMessage、buildThemeVersionRequest 与 buildThemeRollbackRequest 构造展示与请求体
+    type: unit
+status: passing

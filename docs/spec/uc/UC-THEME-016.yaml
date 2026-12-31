@@ -1,0 +1,26 @@
+id: UC-THEME-016
+title: 主题管理权限控制与多租户隔离
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 租户 A（默认租户）与独立租户 B 各有独立 server 实例与默认租户上下文
+  - super_admin、无 themes:manage 的受限管理员、拥有 themes:manage 的受限管理员均已创建
+given:
+  - 租户 A 已发布并激活主题 A
+  - 租户 B 尚无任何主题与指针
+when:
+  - 未认证调用 GET/POST /api/admin/v1/themes*；无权限管理员调用列表/上传/rollback
+  - 拥有 themes:manage 的受限管理员调用列表/状态/上传
+  - 租户 B 管理员查询/预览/激活租户 A 的 themeId、读取列表与 state、调用公开 GET /api/v1/theme/active
+  - 租户 B 发布并激活自己的主题后双方查询列表与公开 active
+then:
+  - 未认证返回 401 AUTH_UNAUTHENTICATED；无 themes:manage 返回 403 AUTH_FORBIDDEN
+  - 拥有 themes:manage 的管理员可正常读取列表/状态并发布主题
+  - 租户 B 看不到租户 A 的主题、详情与指针（跨租户 404 NOT_FOUND）；公开 active 无主题返回 404 THEME_NOT_ACTIVE
+  - 双方列表与公开 active 严格隔离，租户 A 的公开 active 不泄漏租户 B 主题
+tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemePermissionsAndTenantIsolation
+    type: integration
+status: passing

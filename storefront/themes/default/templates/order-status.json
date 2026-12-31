@@ -1,0 +1,13 @@
+{
+  "template": "order-status",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "status": {
+      "type": "order-status",
+      "settings": { "show_items": true, "show_shipping": true }
+    },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "status", "footer"]
+}

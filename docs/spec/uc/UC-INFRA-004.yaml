@@ -1,0 +1,29 @@
+id: UC-INFRA-004
+title: Redis 不可达时登录限流自动回退进程内实现且不长时间阻塞请求
+requirement: [REQ-NICESHOPLY-002]
+system: niceshoply
+priority: P0
+given:
+  - RedisLimiter 的客户端为 nil，或指向不可达地址 redis://127.0.0.1:1/0（短超时 300ms、1 次重试）
+  - identity.New 配置了不可达 REDIS_URL
+when:
+  - 使用 RedisLimiter 记录失败并检查 Blocked；冷却期结束判定是否重新探测 Redis
+  - identity 连续 5 次错误登录后发起第 6 次登录
+then:
+  - 自动回退进程内固定窗口：达到上限后 Blocked 返回 true 且 retry>0；Reset 清除回退计数
+  - 单次限流判定与连续 6 次登录总耗时 < 2 秒，不长时间阻塞请求
+  - identity 第 6 次返回 RATE_LIMITED；Redis 出错后进入 5s 冷却期，冷却结束后的下一次调用重新尝试 Redis
+tests:
+  - path: niceshoply/api/internal/platform/ratelimit/redis_limiter_test.go
+    name: TestRedisLimiterNilClientUsesProcessLimiter
+    type: unit
+  - path: niceshoply/api/internal/platform/ratelimit/redis_limiter_test.go
+    name: TestRedisLimiterFallbackWhenRedisUnreachable
+    type: unit
+  - path: niceshoply/api/internal/platform/ratelimit/redis_limiter_test.go
+    name: TestRedisLimiterRetriesAfterCooldown
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisLimiterFallbackWhenRedisUnreachable
+    type: integration
+status: passing

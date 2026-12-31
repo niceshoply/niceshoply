@@ -1,0 +1,25 @@
+id: UC-EXT-006
+title: 扩展数据 API Records：Manifest 声明 JSON Schema 校验、创建/游标分页/读取/整体替换 PATCH/删除、未声明 collection 拒绝与配额
+requirement: [REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - 租户已启用 remote 扩展，Manifest data.records 声明 collection notes 及其 JSON Schema（title 必填、qty 为 >=1 整数、禁止多余字段），扩展持 scope=storage:records 令牌
+when:
+  - POST /api/ext/v1/data/records/notes 提交合法与不符合 schema 的 data；对未声明 collection 创建与列表
+  - 创建 3 条记录后 limit=2 分页列出；GET 单条；PATCH 整体替换合法与非法 data；DELETE 两次；缺失 Idempotency-Key
+  - 预置 1000 条后再次创建
+then:
+  - 合法创建 201 并返回 id/collection/data/created_at/updated_at；不符合 schema 或非对象 data 返回 400 VALIDATION_FAILED
+  - 未声明 collection 返回 400 EXT_COLLECTION_UNKNOWN
+  - 列表按 created_at DESC, id DESC 游标分页，末页 next_cursor 为 null；不存在的 record 或非法 UUID 分别 404 NOT_FOUND / 400
+  - PATCH 整体替换 data（旧字段不保留），非法 PATCH 400，不存在 404；DELETE 204 且幂等
+  - 超配额 413 EXT_QUOTA_EXCEEDED；缺失 Idempotency-Key 400 VALIDATION_REQUIRED_FIELD
+tests:
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestRecordJSONSchemaValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionRecordsAPI
+    type: integration
+status: passing

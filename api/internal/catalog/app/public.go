@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 	"strings"
-	"time"
 
 	"niceshoply/api/internal/catalog/domain"
 	"niceshoply/api/internal/platform/apperr"
@@ -13,90 +12,120 @@ import (
 	"niceshoply/api/internal/platform/tenant"
 )
 
-// ListPublicProducts 公开商品列表（仅 published；支持关键字、分类 handle、游标）。
-func (s *Service) ListPublicProducts(ctx context.Context, locale, query, collectionHandle string, limit int, cursor string) ([]domain.Product, string, error) {
-	tenantID := tenant.FromContext(ctx)
-	if limit <= 0 || limit > 100 {
-		limit = 20
-	}
-	var curTime time.Time
-	curID := "00000000-0000-0000-0000-000000000000"
-	if cursor != "" {
-		t, id, err := decodeCursor(cursor)
-		if err != nil {
-			return nil, "", err
-		}
-		curTime, curID = t, id
-	}
-	q := strings.TrimSpace(query)
-	rows, err := s.D.Q(ctx).Query(ctx, `
-		SELECT p.id::text, p.created_at FROM catalog.products p
-		WHERE p.tenant_id = $1::uuid AND p.status = 'published'
-		  AND ($2 = '' OR EXISTS (
-		        SELECT 1 FROM catalog.product_translations t
-		        WHERE t.tenant_id = p.tenant_id AND t.product_id = p.id AND t.name ILIKE '%' || $2 || '%'))
-		  AND ($3 = '' OR EXISTS (
-		        SELECT 1 FROM catalog.product_categories pc
-		        JOIN catalog.categories c ON c.tenant_id = pc.tenant_id AND c.id = pc.category_id
-		        WHERE pc.tenant_id = p.tenant_id AND pc.product_id = p.id AND c.handle = $3 AND c.is_published = TRUE))
-		  AND ($4 = '' OR (p.created_at, p.id) < ($5, $6::uuid))
-		ORDER BY p.created_at DESC, p.id DESC
-		LIMIT $7`, tenantID, q, collectionHandle, cursor, curTime, curID, limit+1)
-	if err != nil {
-		return nil, "", err
-	}
-	type item struct {
-		id        string
-		createdAt time.Time
-	}
-	var items []item
-	for rows.Next() {
-		var it item
-		if err := rows.Scan(&it.id, &it.createdAt); err != nil {
-			rows.Close()
-			return nil, "", err
-		}
-		items = append(items, it)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, "", err
-	}
-	next := ""
-	if len(items) > limit {
-		items = items[:limit]
-		last := items[len(items)-1]
-		next = encodeCursor(last.createdAt, last.id)
-	}
-	out := make([]domain.Product, 0, len(items))
-	for _, it := range items {
-		p, err := s.loadProduct(ctx, it.id)
-		if err != nil {
-			return nil, "", err
-		}
-		out = append(out, *p)
-	}
-	return out, next, nil
+// PublicProductQuery 公开商品列表/搜索的结构化查询（RFC-2027-001）。Attributes 为原始 `key:value` 文本，由应用层解析校验。
+type PublicProductQuery struct {
+	Locale     string
+	Keyword    string // listProducts: query；searchProducts: q（必填）
+	Collection string
+	MinPrice   *int64
+	MaxPrice   *int64
+	Attributes []string
+	Sort       string // 空 = 默认 newest（search_v2 开启时搜索按本地化名称单页排序）
+	Limit      int
+	Cursor     string
 }
 
-// SearchPublicProducts 商品搜索；catalog.search_v2 开启时按本地化名称排序（特性开关示范）。
-func (s *Service) SearchPublicProducts(ctx context.Context, locale, q string, limit int, cursor string) ([]domain.Product, string, error) {
-	if strings.TrimSpace(q) == "" {
-		return nil, "", apperr.Required("q")
-	}
-	products, next, err := s.ListPublicProducts(ctx, locale, q, "", limit, cursor)
+// ListPublicProducts 公开商品列表（仅 published；支持关键字、分类 handle、游标）。保留旧签名，内部走 SearchPort。
+func (s *Service) ListPublicProducts(ctx context.Context, locale, query, collectionHandle string, limit int, cursor string) ([]domain.Product, string, error) {
+	return s.ListPublicProductsFiltered(ctx, PublicProductQuery{Locale: locale, Keyword: query, Collection: collectionHandle, Limit: limit, Cursor: cursor})
+}
+
+// ListPublicProductsFiltered 公开商品列表：关键字、分类、价格区间、属性/选项过滤与排序（relevance 仅搜索接口可用）。
+func (s *Service) ListPublicProductsFiltered(ctx context.Context, in PublicProductQuery) ([]domain.Product, string, error) {
+	sortMode, err := ParseSearchSort(in.Sort, false, SortNewest)
 	if err != nil {
 		return nil, "", err
 	}
-	if s.Flags != nil && s.Flags.Evaluate(ctx, tenant.FromContext(ctx), flags.CatalogSearchV2).Enabled {
+	return s.searchPublic(ctx, in, sortMode)
+}
+
+// SearchPublicProducts 商品搜索（保留旧签名）。catalog.search_v2 开启时按本地化名称排序（特性开关示范）。
+func (s *Service) SearchPublicProducts(ctx context.Context, locale, q string, limit int, cursor string) ([]domain.Product, string, error) {
+	return s.SearchPublicProductsFiltered(ctx, PublicProductQuery{Locale: locale, Keyword: q, Limit: limit, Cursor: cursor})
+}
+
+// SearchPublicProductsFiltered 商品搜索：q 必填；默认 newest，可按 relevance/价格/名称排序并分页；
+// 当 catalog.search_v2 开启且未显式传 sort 时，按最新取一页后按本地化名称升序单页返回（next_cursor 为空）。
+func (s *Service) SearchPublicProductsFiltered(ctx context.Context, in PublicProductQuery) ([]domain.Product, string, error) {
+	if strings.TrimSpace(in.Keyword) == "" {
+		return nil, "", apperr.Required("q")
+	}
+	sortMode, err := ParseSearchSort(in.Sort, true, SortNewest)
+	if err != nil {
+		return nil, "", err
+	}
+	namePage := strings.TrimSpace(in.Sort) == "" && s.searchV2Enabled(ctx)
+	if namePage {
+		sortMode = SortNamePage
+	}
+	products, next, err := s.searchPublic(ctx, in, sortMode)
+	if err != nil {
+		return nil, "", err
+	}
+	if namePage {
 		sort.SliceStable(products, func(i, j int) bool {
-			ni := domain.PickTranslation(products[i].Translations, locale).Name
-			nj := domain.PickTranslation(products[j].Translations, locale).Name
+			ni := domain.PickTranslation(products[i].Translations, in.Locale).Name
+			nj := domain.PickTranslation(products[j].Translations, in.Locale).Name
 			return strings.ToLower(ni) < strings.ToLower(nj)
 		})
 		next = ""
 	}
 	return products, next, nil
+}
+
+func (s *Service) searchV2Enabled(ctx context.Context) bool {
+	return s.Flags != nil && s.Flags.Evaluate(ctx, tenant.FromContext(ctx), flags.CatalogSearchV2).Enabled
+}
+
+// searchPublic 解析过滤条件后经 SearchPort 检索 published 商品 ID，再逐个加载商品详情。
+func (s *Service) searchPublic(ctx context.Context, in PublicProductQuery, sortMode SearchSort) ([]domain.Product, string, error) {
+	limit := in.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if err := ValidatePriceRange(in.MinPrice, in.MaxPrice); err != nil {
+		return nil, "", err
+	}
+	locale := strings.TrimSpace(in.Locale)
+	if locale == "" {
+		locale = "en"
+	}
+	var filters []AttributeFilter
+	if len(in.Attributes) > 0 {
+		defs, err := s.ListAttributes(ctx)
+		if err != nil {
+			return nil, "", err
+		}
+		if filters, err = ParseAttributeFilters(in.Attributes, defs); err != nil {
+			return nil, "", err
+		}
+	}
+	if s.Search == nil {
+		return nil, "", apperr.New(apperr.CodeInternal, "search port not configured")
+	}
+	page, err := s.Search.Search(ctx, SearchQuery{
+		TenantID: tenant.FromContext(ctx), Locale: locale, Keyword: strings.TrimSpace(in.Keyword),
+		Collection: strings.TrimSpace(in.Collection), MinPrice: in.MinPrice, MaxPrice: in.MaxPrice,
+		Attributes: filters, Sort: sortMode, Limit: limit, Cursor: in.Cursor,
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	out := make([]domain.Product, 0, len(page.IDs))
+	for _, id := range page.IDs {
+		p, err := s.loadProduct(ctx, id)
+		if err != nil {
+			if apperr.As(err) != nil && apperr.As(err).Code == apperr.CodeNotFound {
+				continue // 检索与加载之间被删除/下架的商品跳过
+			}
+			return nil, "", err
+		}
+		if p.Status != "published" {
+			continue
+		}
+		out = append(out, *p)
+	}
+	return out, page.Next, nil
 }
 
 // GetPublicProduct 公开商品详情（仅 published；未发布/不存在统一 404）。

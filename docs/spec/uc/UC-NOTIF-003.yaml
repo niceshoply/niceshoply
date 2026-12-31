@@ -1,0 +1,18 @@
+id: UC-NOTIF-003
+title: 发货发送含运单号的已发货邮件；退款成功发送退款邮件
+requirement: [REQ-NICESHOPLY-051]
+system: niceshoply
+priority: P0
+given:
+- 会员订单已支付；后台已发货（产生 order.fulfillment_shipped Outbox 事件，含 carrier/tracking_number）
+- 后台已发起全额退款成功（产生 refund.succeeded Outbox 事件）
+when:
+- 通知服务 ProcessOnce 消费这两个事件
+then:
+- 已发货邮件正文含运单号，通知记录 template_key=shipment_confirmation、status=sent
+- 退款邮件主题/正文引用订单（回退为 order_id），通知记录 template_key=refund_confirmation、status=sent
+tests:
+- path: niceshoply/api/tests/integration/notification_test.go
+  name: TestNotificationShipmentAndRefundEmails
+  type: integration
+status: passing

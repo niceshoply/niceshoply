@@ -1,0 +1,24 @@
+id: UC-OBJ-002
+title: S3 兼容适配器对象生命周期：Put/Stat/Get/List/Delete 往返一致，不存在返回 ErrNotFound
+requirement: [REQ-NICESHOPLY-017, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - MinIO 测试桶（环境变量 TEST_S3_ENDPOINT/TEST_S3_ACCESS_KEY/TEST_S3_SECRET_KEY/TEST_S3_REGION/TEST_S3_BUCKET 注入，缺失直接失败）与唯一租户前缀 t/{tenant_id}/extensions/com.test.w9/
+  - objstore.New 在 S3Endpoint 与 S3Bucket 均非空时返回 *S3Store
+when:
+  - 乱序 Put 三个对象（text/plain、application/json、application/octet-stream），再 Stat、Get、List 前缀/子前缀/租户前缀
+  - Delete 对象后再次 Stat/Get，并重复 Delete
+then:
+  - Put 返回 key/size/content-type/ETag/LastModified；Stat 与 Get 返回一致的 size/content-type 与字节内容
+  - List 按 key 升序返回且只含匹配前缀的对象
+  - Delete 后 Stat 与 Get 返回 ErrNotFound，重复 Delete 幂等成功，List 不再包含已删对象
+  - objstore.New 在完整 S3 配置下返回 *S3Store
+tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreS3PutStatGetListDelete
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/store_test.go
+    name: TestNewSelectsAdapterByConfig
+    type: unit
+status: passing

@@ -293,6 +293,9 @@ type Product struct {
 	ID           string
 	Handle       string
 	Brand        *string
+	BrandID      *string
+	BrandHandle  *string
+	BrandVisible bool
 	Status       string
 	Version      int64
 	PublishedAt  *time.Time
@@ -372,7 +375,43 @@ const (
 	PermCatalogWrite   = "catalog:product.write"
 	PermCategoryWrite  = "catalog:category.write"
 	PermAttributeWrite = "catalog:attribute.write"
+	PermBrandWrite     = "catalog:brand.write"
 )
+
+// 品牌可见性状态。
+const (
+	BrandStatusActive = "active"
+	BrandStatusHidden = "hidden"
+)
+
+// Brand 品牌实体（租户内 handle 唯一）。
+type Brand struct {
+	ID             string
+	Handle         string
+	Name           string
+	Description    *string
+	LogoURL        *string
+	Status         string
+	SeoTitle       *string
+	SeoDescription *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// ValidBrandStatus 校验品牌状态。
+func ValidBrandStatus(s string) bool { return s == BrandStatusActive || s == BrandStatusHidden }
+
+// ValidBrandName 校验品牌名称（去空白后 1~120 字符）。
+func ValidBrandName(name string) bool {
+	n := len([]rune(strings.TrimSpace(name)))
+	return n >= 1 && n <= 120
+}
+
+// BrandHandleConflict 返回品牌 handle 唯一冲突的应用错误（409 CONFLICT_DUPLICATE）。
+func BrandHandleConflict(handle string) *apperr.Error {
+	return apperr.New(apperr.CodeConflictDuplicate, "brand handle already exists: "+handle,
+		apperr.Detail{Field: "handle", Reason: "duplicate"})
+}
 
 // ResolveSKUSelections 解析 SKU 的选项组合（管理端）：
 //   - select 选项必须命中已定义值（ValueID 或 Value）；

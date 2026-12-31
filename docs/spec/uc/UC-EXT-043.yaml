@@ -1,0 +1,30 @@
+id: UC-EXT-043
+title: WASM 实例隔离与确定性、并发调用安全与 Host/Module Close 幂等（等待在途调用）
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P1
+given:
+  - testdata 夹具：counter.wasm（guest 全局计数器每次调用自增并返回 count）、wasm-fee.wasm、loop.wasm
+when:
+  - 连续调用 counter.wasm 3 次并比较输出；8 个 goroutine 各 4 次并发调用 wasm-fee.wasm（交替 subtotalMinor=10000/9999，TimeoutMs=500、MemoryMb=8）
+  - 关闭模块两次、关闭 Host 两次后再次 Compile/InvokeHook；Host.Close 级联关闭已编译模块；对 nil Host/Module 调用 Close 与 Compile
+  - 在途 loop.wasm 调用（TimeoutMs=150）执行 30ms 后调用 Module.Close
+then:
+  - counter 每次返回 count=1 且输出逐字节一致（每次调用全新实例，guest 全局状态与内存不跨调用残留）
+  - 8 路并发调用全部成功且费用分别正确（无错误、无数据竞争）
+  - Module.Close 与 Host.Close 幂等返回 nil，Closed()=true；Close 后 InvokeHook/Compile 返回 ErrClosed；Host.Close 级联关闭模块；nil 接收者安全
+  - Module.Close 阻塞等待在途调用结束（耗时不少于 50ms），在途调用返回 ErrTimeout
+tests:
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestFreshInstancePerCall
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestConcurrentInvokeHook
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestCloseIdempotentAndAfterClose
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestCloseWaitsForInFlightInvoke
+    type: unit
+status: passing

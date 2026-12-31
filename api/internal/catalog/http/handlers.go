@@ -28,6 +28,8 @@ func (h *Handler) RegisterPublicRoutes(r chi.Router) {
 	r.Get("/api/v1/catalog/search", h.search)
 	r.Get("/api/v1/catalog/collections", h.listCollections)
 	r.Get("/api/v1/catalog/collections/{handle}", h.getCollection)
+	r.Get("/api/v1/catalog/brands", h.listPublicBrands)
+	r.Get("/api/v1/catalog/brands/{handle}", h.getPublicBrand)
 	r.Get("/api/v1/catalog/redirects", h.resolveRedirect)
 }
 
@@ -36,6 +38,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, require func(perm string) fu
 	pw := require(domain.PermCatalogWrite)
 	cw := require(domain.PermCategoryWrite)
 	aw := require(domain.PermAttributeWrite)
+	bw := require(domain.PermBrandWrite)
 	r.With(pw).Get("/api/admin/v1/products", h.adminListProducts)
 	r.With(pw).Post("/api/admin/v1/products", h.adminCreateProduct)
 	r.With(pw).Get("/api/admin/v1/products/{productId}", h.adminGetProduct)
@@ -54,6 +57,12 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, require func(perm string) fu
 
 	r.With(aw).Get("/api/admin/v1/attributes", h.adminListAttributes)
 	r.With(aw).Post("/api/admin/v1/attributes", h.adminCreateAttribute)
+
+	r.With(bw).Get("/api/admin/v1/brands", h.adminListBrands)
+	r.With(bw).Post("/api/admin/v1/brands", h.adminCreateBrand)
+	r.With(bw).Get("/api/admin/v1/brands/{brandId}", h.adminGetBrand)
+	r.With(bw).Patch("/api/admin/v1/brands/{brandId}", h.adminUpdateBrand)
+	r.With(bw).Delete("/api/admin/v1/brands/{brandId}", h.adminDeleteBrand)
 }
 
 // ---------- 公开 ----------
@@ -61,9 +70,12 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, require func(perm string) fu
 func (h *Handler) listPublicProducts(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	locale := localeFrom(r)
-	q := r.URL.Query()
-	limit := httpx.QueryInt(r, "limit", 20)
-	products, next, err := h.Svc.ListPublicProducts(ctx, locale, q.Get("query"), q.Get("collection"), limit, q.Get("cursor"))
+	params, err := searchParamsFromRequest(r, "query", false)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	products, next, err := h.Svc.ListPublicProductsFiltered(ctx, params.toAppQuery(locale))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -107,7 +119,7 @@ func (h *Handler) getPublicProduct(w http.ResponseWriter, r *http.Request) {
 	for _, d := range defs {
 		defMap[d.ID] = d
 	}
-	httpx.WriteJSON(w, http.StatusOK, pubProduct(*p, avail, defMap, locale))
+	httpx.WriteJSON(w, http.StatusOK, pubProductWithBrand(*p, avail, defMap, locale))
 }
 
 func (h *Handler) recommendations(w http.ResponseWriter, r *http.Request) {
@@ -139,8 +151,12 @@ func (h *Handler) recommendations(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	locale := localeFrom(r)
-	q := r.URL.Query()
-	products, next, err := h.Svc.SearchPublicProducts(ctx, locale, q.Get("q"), httpx.QueryInt(r, "limit", 20), q.Get("cursor"))
+	params, err := searchParamsFromRequest(r, "q", true)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	products, next, err := h.Svc.SearchPublicProductsFiltered(ctx, params.toAppQuery(locale))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -241,6 +257,10 @@ func (h *Handler) adminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		Handle: req.Handle, Brand: req.Brand,
 		Translations: translationsFromReq(req.Translations),
 	}
+	if req.BrandId != nil {
+		bid := req.BrandId.String()
+		in.BrandID = &bid
+	}
 	if req.Images != nil {
 		in.Images = imagesFromReq(*req.Images)
 	}
@@ -292,6 +312,10 @@ func (h *Handler) adminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := app.UpdateProductInput{Version: req.Version, Handle: req.Handle, Brand: req.Brand, SetBrand: req.Brand != nil}
+	if req.BrandId != nil {
+		in.SetBrandID = true
+		in.BrandID = req.BrandId
+	}
 	if req.Translations != nil {
 		ts := translationsFromReq(*req.Translations)
 		in.Translations = &ts
@@ -517,4 +541,104 @@ func (h *Handler) adminCreateAttribute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, admAttrDef(*d))
+}
+
+// ---------- 公开品牌 ----------
+
+func (h *Handler) listPublicBrands(w http.ResponseWriter, r *http.Request) {
+	list, next, err := h.Svc.ListPublicBrands(r.Context(), httpx.QueryInt(r, "limit", 20), r.URL.Query().Get("cursor"))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	items := make([]pub.Brand, 0, len(list))
+	for _, b := range list {
+		items = append(items, pubBrand(b))
+	}
+	httpx.WriteJSON(w, http.StatusOK, pub.BrandList{Items: items, NextCursor: next})
+}
+
+func (h *Handler) getPublicBrand(w http.ResponseWriter, r *http.Request) {
+	b, err := h.Svc.GetPublicBrand(r.Context(), chi.URLParam(r, "handle"))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, pubBrand(*b))
+}
+
+// ---------- 管理端品牌 ----------
+
+func (h *Handler) adminListBrands(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	list, next, err := h.Svc.ListBrands(r.Context(), q.Get("status"), httpx.QueryInt(r, "limit", 20), q.Get("cursor"))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	items := make([]adm.AdminBrand, 0, len(list))
+	for _, b := range list {
+		items = append(items, admBrand(b))
+	}
+	httpx.WriteJSON(w, http.StatusOK, adm.AdminBrandList{Items: items, NextCursor: next})
+}
+
+func (h *Handler) adminCreateBrand(w http.ResponseWriter, r *http.Request) {
+	var req adm.BrandInput
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	b, err := h.Svc.CreateBrand(r.Context(), brandInputFromReq(req))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, admBrand(*b))
+}
+
+func (h *Handler) adminGetBrand(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.UUIDParam(r, "brandId")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	b, err := h.Svc.GetBrand(r.Context(), id)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, admBrand(*b))
+}
+
+func (h *Handler) adminUpdateBrand(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.UUIDParam(r, "brandId")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	var req adm.BrandUpdateRequest
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	b, err := h.Svc.UpdateBrand(r.Context(), id, brandUpdateInputFromReq(req))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, admBrand(*b))
+}
+
+func (h *Handler) adminDeleteBrand(w http.ResponseWriter, r *http.Request) {
+	id, err := httpx.UUIDParam(r, "brandId")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if err := h.Svc.DeleteBrand(r.Context(), id); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -1,0 +1,41 @@
+{
+  "schema": {
+    "brand_name.label": "品牌名称",
+    "logo.label": "Logo 图片",
+    "accent_color.label": "强调色",
+    "show_announcement.label": "显示公告栏",
+    "announcement_text.label": "公告文案",
+    "footer_text.label": "页脚文案",
+    "social_url.label": "社交主页链接"
+  },
+  "component": {
+    "product.add_to_cart": "加入购物车",
+    "product.sold_out": "已售罄",
+    "product.quantity": "数量",
+    "product.sku": "SKU",
+    "product.attributes": "商品属性",
+    "product.description": "商品描述",
+    "product.share": "分享",
+    "product.copy_link": "复制链接",
+    "product.recommendations": "猜你喜欢",
+    "cart.checkout": "去结算",
+    "cart.empty": "购物车是空的",
+    "cart.subtotal": "小计",
+    "cart.shipping": "运费",
+    "cart.total": "合计",
+    "cart.note": "订单备注",
+    "cart.coupon": "优惠码",
+    "search.placeholder": "搜索商品",
+    "search.submit": "搜索",
+    "search.results": "搜索结果",
+    "newsletter.email": "邮箱地址",
+    "order.lookup.number": "订单号",
+    "order.lookup.email": "邮箱",
+    "order.lookup.submit": "查询订单",
+    "order.status": "订单状态",
+    "footer.payment": "支持的支付方式",
+    "nav.home": "首页",
+    "nav.cart": "购物车",
+    "nav.search": "搜索"
+  }
+}

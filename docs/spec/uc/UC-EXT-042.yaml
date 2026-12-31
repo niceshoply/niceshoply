@@ -1,0 +1,33 @@
+id: UC-EXT-042
+title: WASM 沙箱限制：死循环超时且宿主可恢复、内存上限、输出上限、trap 与 proc_exit 不退出宿主、非法输出
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - testdata 夹具：loop.wasm（死循环）、mem-bomb.wasm（循环 memory.grow 触达页数上限后 unreachable）、mem-large.wasm（声明 32 页初始内存）、alloc-fail.wasm（alloc 返回 0）、big-output.wasm（返回 70000 字节输出）、trap.wasm（unreachable）、proc-exit.wasm（调用 proc_exit(7)）、bad-output.wasm、missing-output.wasm、bad-pointer.wasm
+  - 手工构造的 4097 页（> 256 MiB）内存声明模块
+when:
+  - 以 TimeoutMs=50 调用 loop.wasm 并测量耗时，连续超时后再用同一 Host 调用 wasm-fee；以负值 TimeoutMs 调用 loop.wasm；取消调用方 ctx 后调用 wasm-fee
+  - 以 memoryMb=2 调用 mem-bomb，以 memoryMb=1 与 memoryMb=16 分别调用 mem-large，调用 alloc-fail，并对 4097 页模块调用 Compile
+  - 调用 big-output、trap、proc-exit，随后调用 wasm-fee；调用 bad-output、missing-output、bad-pointer
+then:
+  - loop 返回同时匹配 ErrTimeout 与 context.DeadlineExceeded 的错误且耗时小于 2s；超时后同一 Host 调用 wasm-fee 成功返回费用 0；负值超时夹取到 1ms 快速超时；取消 ctx 返回匹配 ErrTimeout 与 context.Canceled 的错误
+  - mem-bomb 返回 ErrMemoryLimit（耗尽 32 页上限后 trap 归类）；mem-large 在 memoryMb=1 返回 ErrMemoryLimit（32 页 > 16 页），memoryMb=16 时执行 unreachable 返回 ErrTrap；alloc 空指针返回 ErrMemoryLimit；4097 页模块 Compile 返回 ErrMemoryLimit
+  - big-output 返回 ErrOutputTooLarge（70000 > 65536）；trap 返回 ErrTrap 且消息含 unreachable；proc_exit(7) 不退出宿主进程并返回 ErrTrap 且记录 proc_exit(7)，之后 wasm-fee 仍正常；bad-output/missing-output/bad-pointer 返回 ErrInvalidOutput 且结果为 nil
+tests:
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxTimeoutAndRecovery
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxMemoryLimit
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxOutputTooLarge
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxTrapAndProcExit
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestInvalidOutputHandling
+    type: unit
+status: passing

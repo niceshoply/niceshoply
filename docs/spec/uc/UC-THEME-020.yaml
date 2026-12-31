@@ -1,0 +1,50 @@
+id: UC-THEME-020
+title: 远程 active 主题资产经 /theme-assets 代理（清单校验、304、缓存与本地回退）
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P1
+preconditions:
+  - niceshoply-shared/contracts/openapi/niceshoply-public-v1.yaml 已冻结 GET /api/v1/theme/active/assets/{path} 契约
+  - storefront/lib/theme/assets.ts 保留同步 handleThemeAssetRequest（本地默认主题，UC-THEME-008 不变）
+  - storefront/app/theme-assets/[...path]/route.ts 改用异步 handleThemeAssetRequestAsync
+given:
+  - active 远程主题 assets 清单包含 assets/logo.svg（sha256 与远程字节一致）
+  - 客户端请求 /theme-assets/logo.svg，含 If-None-Match 命中/不命中 active asset sha256 两种情形
+  - 路径穿越与编码变体（%2e%2e、..%2f、%6cogo、logo..svg、theme.json、logo.css、rawSegments 不一致）
+  - 远程资产端点返回 404/503/网络错误、返回字节 sha256 与清单不符、请求资产不在 active 清单
+  - 环境变量 THEME_SOURCE=local 与进程内 60s 资产字节缓存
+when:
+  - 调用 handleThemeAssetRequestAsync 处理 /theme-assets/[...path] 请求
+then:
+  - 仅在路径通过既有安全解析/rawSegments 一致性校验且属于 active 主题 assets 清单时，代理 GET /api/v1/theme/active/assets/<relPath>（Accept、1500ms 超时）
+  - '200 响应返回远程字节与按扩展名的 Content-Type、ETag="<sha256>"、Cache-Control: public, max-age=31536000, immutable、X-Content-Type-Options: nosniff、CSP sandbox'
+  - If-None-Match 命中 active asset sha256 时直接返回 304 且不再拉取资产字节
+  - 穿越/编码变体/非法扩展名在接触主题 API 之前返回 400/404（no-store 纯文本）
+  - API 404/503/网络错误/内容校验和不符/资产不在清单时回退本地默认主题（本地没有则 404）；THEME_SOURCE=local 时完全走本地且不 fetch
+  - 远程资产字节在进程内缓存 60s，TTL 内重复请求不重复回源
+tests:
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "proxies active remote theme assets through /theme-assets with immutable cache headers and ETag"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "returns 304 without refetching when If-None-Match matches the active asset sha256"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "rejects traversal and encoded path variants before contacting the theme API"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "falls back to the local default theme when the remote asset endpoint fails"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "falls back to local default when the requested asset is not in the active theme manifest"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "serves local assets without touching the theme API when THEME_SOURCE=local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "caches proxied remote assets briefly in process memory"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "falls back to local when proxied bytes do not match the manifest sha256"
+    type: unit
+status: passing

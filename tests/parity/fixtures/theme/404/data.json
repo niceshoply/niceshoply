@@ -1,0 +1,9 @@
+{
+  "template": "404",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": { "attemptedPath": "/no-such-page" }
+  }
+}

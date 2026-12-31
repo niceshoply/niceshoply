@@ -354,3 +354,1631 @@ entries:
     name: TestSearchV2FlagSortsResultsByName
     type: integration
   status: passing
+- uc: UC-NOTIF-001
+  requirement:
+  - REQ-NICESHOPLY-051
+  tests:
+  - path: niceshoply/api/tests/integration/notification_test.go
+    name: TestNotificationOrderConfirmationEmail
+    type: integration
+  status: passing
+- uc: UC-NOTIF-002
+  requirement:
+  - REQ-NICESHOPLY-051
+  tests:
+  - path: niceshoply/api/tests/integration/notification_test.go
+    name: TestNotificationPaymentConfirmationIdempotent
+    type: integration
+  status: passing
+- uc: UC-NOTIF-003
+  requirement:
+  - REQ-NICESHOPLY-051
+  tests:
+  - path: niceshoply/api/tests/integration/notification_test.go
+    name: TestNotificationShipmentAndRefundEmails
+    type: integration
+  status: passing
+- uc: UC-NOTIF-004
+  requirement:
+  - REQ-NICESHOPLY-051
+  tests:
+  - path: niceshoply/api/tests/integration/notification_test.go
+    name: TestNotificationRetryAndSkip
+    type: integration
+  - path: niceshoply/api/tests/integration/notification_test.go
+    name: TestNotificationIngestRobustness
+    type: integration
+  status: passing
+- uc: UC-NOTIF-005
+  requirement:
+  - REQ-NICESHOPLY-051
+  tests:
+  - path: niceshoply/api/tests/integration/notification_test.go
+    name: TestNotificationTenantIsolation
+    type: integration
+  status: passing
+- uc: UC-SRCH-001
+  requirement:
+  - REQ-NICESHOPLY-016
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogSearchKeywordFTSAndSubstringFallback
+    type: integration
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestEscapeLike
+    type: unit
+  status: passing
+- uc: UC-SRCH-002
+  requirement:
+  - REQ-NICESHOPLY-016
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogSearchPriceRangeFilter
+    type: integration
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParsePriceBoundValidation
+    type: unit
+  - path: niceshoply/api/internal/catalog/http/search_params_test.go
+    name: TestSearchParamsFromRequestRejectsInvalidValues
+    type: unit
+  status: passing
+- uc: UC-SRCH-003
+  requirement:
+  - REQ-NICESHOPLY-016
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogSearchAttributeAndOptionFilters
+    type: integration
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParseAttributeFiltersExactValues
+    type: unit
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParseAttributeFiltersRanges
+    type: unit
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParseAttributeFiltersMalformed
+    type: unit
+  status: passing
+- uc: UC-SRCH-004
+  requirement:
+  - REQ-NICESHOPLY-016
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogSearchSortAndCursorStability
+    type: integration
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParseSearchSortValidation
+    type: unit
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestSearchCursorV2RoundTripAndLegacyCompat
+    type: unit
+  status: passing
+- uc: UC-SRCH-005
+  requirement:
+  - REQ-NICESHOPLY-016
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogSearchPublishedOnlyAndTenantIsolation
+    type: integration
+  status: passing
+- uc: UC-SRCH-006
+  requirement:
+  - REQ-NICESHOPLY-016
+  tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogSearchRejectsInvalidParams
+    type: integration
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParseSearchSortValidation
+    type: unit
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestParsePriceBoundValidation
+    type: unit
+  - path: niceshoply/api/internal/catalog/app/search_port_test.go
+    name: TestSearchCursorV2RoundTripAndLegacyCompat
+    type: unit
+  - path: niceshoply/api/internal/catalog/http/search_params_test.go
+    name: TestSearchParamsFromRequestRejectsInvalidValues
+    type: unit
+  status: passing
+- uc: UC-THEME-001
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: accepts the built-in default theme bundle
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects unknown component types
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects undeclared section settings fields
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects templates missing header or footer
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects locked checkout and payment templates
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects HTML tags inside settings strings
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects incomplete blockOrder coverage
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects unknown block types
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects blockOnly components used as top-level sections
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects duplicate and missing order entries
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects missing and empty locale strings
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects disallowed URL protocols
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects unknown token keys and invalid colors
+    type: unit
+  - path: niceshoply/storefront/tests/validate.test.ts
+    name: rejects unknown settings_data keys
+    type: unit
+  - path: niceshoply/storefront/tests/loader.test.ts
+    name: rejects forbidden script, style and markup file extensions
+    type: unit
+  - path: niceshoply/storefront/tests/loader.test.ts
+    name: rejects hidden files and directories
+    type: unit
+  - path: niceshoply/storefront/tests/loader.test.ts
+    name: rejects unsanitized SVG assets
+    type: unit
+  status: passing
+- uc: UC-THEME-002
+  requirement:
+  - REQ-NICESHOPLY-054
+  - REQ-NICESHOPLY-061
+  tests:
+  - path: niceshoply/storefront/tests/render.test.ts
+    name: resolves sections and blocks in order with merged defaults
+    type: unit
+  - path: niceshoply/storefront/tests/render.test.ts
+    name: merges global settings_data via the component mapping and lets template settings win
+    type: unit
+  - path: niceshoply/storefront/tests/render.test.ts
+    name: falls back to the default theme and records errors for a broken template
+    type: unit
+  - path: niceshoply/storefront/tests/render.test.ts
+    name: uses the minimal fallback tree when every theme fails
+    type: unit
+  - path: niceshoply/storefront/tests/renderer.test.tsx
+    name: renders theme text as escaped React nodes and skips unknown components
+    type: unit
+  - path: niceshoply/storefront/tests/renderer.test.tsx
+    name: never emits raw HTML tags from theme settings strings
+    type: unit
+  - path: niceshoply/storefront/tests/renderer.test.tsx
+    name: renders app-block as empty when the app is not installed or granted
+    type: unit
+  status: passing
+- uc: UC-THEME-003
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/state.test.ts
+    name: previews a version without changing the active pointer
+    type: unit
+  - path: niceshoply/storefront/tests/state.test.ts
+    name: activates v2 and rolls back to v1 including the settings_data snapshot
+    type: unit
+  - path: niceshoply/storefront/tests/state.test.ts
+    name: refuses rollback when no previous version exists
+    type: unit
+  - path: niceshoply/storefront/tests/state.test.ts
+    name: rejects republishing the same version with different content
+    type: unit
+  - path: niceshoply/storefront/tests/state.test.ts
+    name: detects on-disk tampering of the active version
+    type: unit
+  status: passing
+- uc: UC-THEME-004
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/platform.test.ts
+    name: maps tokens to aligned --ns CSS variables
+    type: unit
+  - path: niceshoply/storefront/tests/platform.test.ts
+    name: flattens nested locale dictionaries and falls back to English
+    type: unit
+  - path: niceshoply/storefront/tests/platform.test.ts
+    name: merges schema defaults with settings_data and reports unknown keys
+    type: unit
+  - path: niceshoply/storefront/tests/platform.test.ts
+    name: restricts richtext to bold, newlines and safe links
+    type: unit
+  - path: niceshoply/storefront/tests/renderer.test.tsx
+    name: "injects --ns-* CSS variables on the theme root"
+    type: unit
+  status: passing
+- uc: UC-THEME-005
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/parity.test.ts
+    name: ships at least six stable resolveTemplate fixtures
+    type: parity
+  - path: niceshoply/storefront/tests/parity.test.ts
+    name: resolves all checked-in theme parity fixtures exactly
+    type: parity
+  status: passing
+- uc: UC-THEME-006
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/registry.test.ts
+    name: implements every one of the 32 registry v1 component types
+    type: unit
+  - path: niceshoply/storefront/tests/registry.test.ts
+    name: exposes blockOnly flags and allowed block lists from the contract
+    type: unit
+  - path: niceshoply/storefront/tests/registry.test.ts
+    name: vendored registry JSON matches shared contract when present
+    type: contract
+  status: passing
+- uc: UC-ADMIN-001
+  requirement:
+  - REQ-NICESHOPLY-011
+  tests:
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "listBrands 构造游标分页查询串并规范化 next_cursor"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "mergeBrands 游标拼接按 id 去重并保持顺序"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "validateBrandDraft 校验 handle/name/logo_url 与长度上限"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "buildBrandCreatePayload 去空白并省略空可选字段"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "buildBrandPatch 仅提交变更字段并支持空字符串清空"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "createBrand 发送 POST JSON 与 Idempotency-Key 鉴权头"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "updateBrand 发送 PATCH 到品牌详情路径并携带幂等键"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "deleteBrand 处理 204 空响应体并携带幂等键"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "brandErrorMessage 保留后端业务错误并映射 401/403"
+    type: unit
+  - path: niceshoply/admin/tests/brands.test.ts
+    name: "listBrands 遇到 401 清除本地管理员 token"
+    type: unit
+  status: passing
+- uc: UC-ADMIN-002
+  requirement:
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "validateMediaFile 校验类型白名单、空文件与大小上限"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "formatBytes 格式化字节大小"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "mergeMediaAssets 游标拼接按 id 去重"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "mapUploadError 将后端错误映射为中文提示"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "uploadMediaAsset 发送 multipart FormData 且不手动设置 Content-Type"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "uploadMediaAsset 客户端前置校验失败时不发请求"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "uploadMediaAsset 遇到 401 清除 token 并跳转 /login"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "uploadMediaAsset 映射 400 服务端校验错误"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "listMediaAssets 携带游标与鉴权头并规范化响应"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "deleteMediaAsset 发送 DELETE 并处理 204 空响应体"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "mediaErrorMessage 映射权限错误并保留后端消息"
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: "getMediaAsset 对路径参数做 URL 编码"
+    type: unit
+  status: passing
+- uc: UC-ADMIN-003
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "listExtensions 构造状态/游标查询串并规范化 next_cursor"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "mergeExtensions 与 mergePublisherKeys 游标拼接按 id 去重并保持顺序"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "installExtension 发送 manifest JSON、鉴权头与 Idempotency-Key"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "getExtension 对路径参数做 URL 编码"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "enableExtension 与 disableExtension 发送 POST 幂等请求"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "uninstallExtension 发送 DELETE 并兼容 200 与 204 响应"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "listExtensionWebhooks 返回摘要列表并调用 webhooks 子路径"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "extensionErrorMessage 映射错误码为中文并保留后端 message"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "extensionResultError 从错误响应体提取 code 与 message"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "availableActions 状态矩阵与标签映射"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "parseManifestText 解析合法 Manifest 并提取能力"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "parseManifestText 拒绝非法 JSON、缺失字段与非法 runtime"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "validateGrantedSelection 与 buildInstallRequest 处理全部/部分/空授权"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "validateOAuthDraft 校验 plugin_id、redirect_uri、scope 与 state"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "base64UrlEncode 与 PKCE S256 测试向量"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "generateCodeVerifier 与 generateOAuthState 生成合规随机值"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "buildOAuthAuthorizeRequest 规范化 scope 并固定 S256"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "authorizeExtensionOAuth 发送 POST JSON 与幂等头到 /api/ext/v1/oauth/authorize"
+    type: unit
+  status: passing
+- uc: UC-ADMIN-004
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "buildPackageRequest 仅包含当前来源允许的字段"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "validatePackageDraft 校验来源必填项、ref、subdir 与 registry id"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "parseCapabilityList 拆分逗号空白并去重保序"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "installExtensionPackage 发送来源 JSON 与 Idempotency-Key"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "uploadExtensionPackage 发送 multipart FormData 且不手动设置 Content-Type"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "uploadExtensionPackage 缺省选项不发送 signature 与 allow_unsigned 字段"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "uploadExtensionPackage 前置校验失败时不发请求"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "uploadExtensionPackage 遇到 401 清除 token 并跳转 /login"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "uploadExtensionPackage 映射 422 签名错误为中文提示并保留后端 message"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "upgradeExtension 发送 POST 请求体与幂等头到 upgrade 路径"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "rollbackExtension 允许空 body 并支持 granted_capabilities"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "listExtensionVersions 构造游标分页查询串并规范化 next_cursor"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "listPublisherKeys 构造游标分页并规范化 next_cursor"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "createPublisherKey 与 revokePublisherKey 发送 POST/DELETE 幂等请求"
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: "validatePublisherKeyDraft 与 buildPublisherKeyRequest 校验 PEM 并拒绝私钥"
+    type: unit
+  status: passing
+- uc: UC-ADMIN-005
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "listThemes 构造 limit/cursor 查询串并规范化 next_cursor"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "mergeThemes 游标拼接按 id 去重并保持顺序"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "getTheme 与 getThemeState 请求正确路径并规范化空槽位"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "publishTheme 发送 multipart 字段 file、Bearer 与 Idempotency-Key 且不手动设置 Content-Type"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "publishTheme 前置校验拒绝非 ZIP 与超过 15 MiB 文件且不发请求"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "publishTheme 区分 201 新发布与 200 幂等返回并映射 400 details"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "previewTheme 与 activateTheme 发送版本请求体与幂等头到子路径"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "rollbackTheme 空 body 不发送 Content-Type 且提供 settings_data 时发送 JSON"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "主题 API 遇到 401 清除 token 并（上传发布）跳转 /login"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "parseSettingsDataInput 空串返回 undefined，合法对象解析成功"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "parseSettingsDataInput 拒绝非法 JSON、数组、null 与标量"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "themeErrorMessage 映射主题错误码为中文并保留后端 message"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "themeErrorMessage 在 VALIDATION_FAILED 时把 details 拼成字段清单"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "themeResultError 从错误响应体提取 code/message/details"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "canRollback 与 pointerBadge 依据 previous 槽位判断可回滚性"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "versionSlotMarks 与槽位文案/徽标类标记 active/previous/preview"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "sortThemeVersions 按 created_at 与 id 倒序排列且不修改入参"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "shortChecksum 与 formatSettingsData 生成展示文本"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "validateThemePackageFile 校验空文件、扩展名与 15 MiB 上限"
+    type: unit
+  - path: niceshoply/admin/tests/themes.test.ts
+    name: "publishResultMessage、buildThemeVersionRequest 与 buildThemeRollbackRequest 构造展示与请求体"
+    type: unit
+  status: passing
+- uc: UC-BRAND-001
+  requirement:
+  - REQ-NICESHOPLY-011
+  tests:
+  - path: niceshoply/api/internal/catalog/domain/brand_test.go
+    name: TestBrandHandleNameStatusValidation
+    type: unit
+  - path: niceshoply/api/internal/catalog/domain/brand_test.go
+    name: TestBrandHandleConflictMapping
+    type: unit
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestBrandCRUDValidationAndPermissions
+    type: integration
+  status: passing
+- uc: UC-BRAND-002
+  requirement:
+  - REQ-NICESHOPLY-011
+  tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestBrandPublicReadAndTenantIsolation
+    type: integration
+  status: passing
+- uc: UC-BRAND-003
+  requirement:
+  - REQ-NICESHOPLY-011
+  tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestProductBrandAssociationCompatibility
+    type: integration
+  status: passing
+- uc: UC-BRAND-004
+  requirement:
+  - REQ-NICESHOPLY-011
+  tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestBrandDeleteReferencedConflict
+    type: integration
+  status: passing
+- uc: UC-EXT-001
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestValidateManifestAcceptsValidRuntimes
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestValidateManifestRejectsInvalid
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestSemVerAndCompatibilityRange
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionInstallAndManifestValidation
+    type: integration
+  status: passing
+- uc: UC-EXT-002
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestCanTransition
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionLifecycleKillSwitchUninstallAudit
+    type: integration
+  status: passing
+- uc: UC-EXT-003
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestPKCES256
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestValidateCodeChallengeOnlyS256
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionOAuthAuthorizationCodeAndRefresh
+    type: integration
+  status: passing
+- uc: UC-EXT-004
+  requirement:
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestParseScopesJoinAndSubset
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionScopeEnforcement
+    type: integration
+  status: passing
+- uc: UC-EXT-005
+  requirement:
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestKVKeyValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionKVAPI
+    type: integration
+  status: passing
+- uc: UC-EXT-006
+  requirement:
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestRecordJSONSchemaValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionRecordsAPI
+    type: integration
+  status: passing
+- uc: UC-EXT-007
+  requirement:
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionTenantAndInstallationIsolation
+    type: integration
+  status: passing
+- uc: UC-EXT-008
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionInstallationReadPermissions
+    type: integration
+  status: passing
+- uc: UC-EXT-009
+  requirement:
+  - REQ-NICESHOPLY-060
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectPresignUpload
+    type: integration
+  - path: niceshoply/api/internal/extension/domain/objects_test.go
+    name: TestObjectKeyValidationAndExtensionPrefix
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/objects_test.go
+    name: TestObjectContentTypeAndSizeRules
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestMapObjectStoreError
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceValidationAndLocalFallback
+    type: unit
+  status: passing
+- uc: UC-EXT-010
+  requirement:
+  - REQ-NICESHOPLY-060
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectPresignDownloadAndDelete
+    type: integration
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceValidationAndLocalFallback
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestMapObjectStoreError
+    type: unit
+  status: passing
+- uc: UC-EXT-011
+  requirement:
+  - REQ-NICESHOPLY-060
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectAuthAndIsolation
+    type: integration
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectLocalFallback
+    type: integration
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceStoreMissing
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceValidationAndLocalFallback
+    type: unit
+  status: passing
+- uc: UC-EXT-012
+  requirement:
+  - REQ-NICESHOPLY-052
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestWebhookURLJoinAndSecret
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionRemoteAppWebhookLifecycle
+    type: integration
+  status: passing
+- uc: UC-EXT-013
+  requirement:
+  - REQ-NICESHOPLY-052
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionRemoteAppEndToEnd
+    type: integration
+  status: passing
+- uc: UC-EXT-014
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestSlotSessionTokenAndValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionAdminSlotSession
+    type: integration
+  status: passing
+- uc: UC-EXT-015
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionAdminSlotSession
+    type: integration
+  status: passing
+- uc: UC-EXT-016
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestWebhookManifestValidationRules
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestAdminUIManifestValidationRules
+    type: unit
+  status: passing
+- uc: UC-EXT-017
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "slotOrigin 仅允许无 userinfo 的 https 绝对 URL"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "buildInitMessage 只包含协议字段不携带 entry_url"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "isSlotMessage 校验 ready 与 resize 消息结构"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "clampSlotHeight 将高度夹取到 80..2000 并处理非法输入"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "slotExpiresAtMs 与 isSlotExpired 判断 session token 过期"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "fetchAdminSlots 空 resourceId 不发请求"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "fetchAdminSlots 编码 slot 与 resource_id 并携带鉴权头"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "fetchAdminSlots 遇到 401 清除本地管理员 token"
+    type: unit
+  - path: niceshoply/admin/tests/slots.test.ts
+    name: "fetchAdminSlots 非 200 响应返回后端错误信息与状态码"
+    type: unit
+  status: passing
+- uc: UC-EXT-020
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestStartHealthyAndHealthRPC
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestStartFailureKillsProcessAndRemovesInstance
+    type: unit
+  status: passing
+- uc: UC-EXT-021
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestInvokeHookSuccessTimeoutAndOnFailure
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestDeliverEventSemantics
+    type: unit
+  status: passing
+- uc: UC-EXT-022
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestInvokeHookConcurrencyLimit
+    type: unit
+  status: passing
+- uc: UC-EXT-023
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/sidecar/resilience_test.go
+    name: TestCrashIsolationAutoRestartAndFailedState
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/resilience_test.go
+    name: TestHealthFailuresTriggerRestart
+    type: unit
+  status: passing
+- uc: UC-EXT-024
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/sidecar/resilience_test.go
+    name: TestCircuitBreakerOpenHalfOpenClose
+    type: unit
+  status: passing
+- uc: UC-EXT-025
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/sidecar/lifecycle_test.go
+    name: TestKillSwitchDisableAndRestart
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/lifecycle_test.go
+    name: TestSupervisorShutdownAllInstances
+    type: unit
+  status: passing
+- uc: UC-EXT-030
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestPackDirectoryPluginKitCompatible
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestPackDirectoryRejectsSymlink
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestValidatePackageRequestAndAllowedPaths
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestExtractZipSafeRejections
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestCompareSemVerAndPublisherKeyName
+    type: unit
+  status: passing
+- uc: UC-EXT-031
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageZipInstallAndSignature
+    type: integration
+  status: passing
+- uc: UC-EXT-032
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageSignaturePolicy
+    type: integration
+  status: passing
+- uc: UC-EXT-033
+  requirement:
+  - REQ-NICESHOPLY-055
+  tests:
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestPackageSignatureParseAndVerify
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestParsePublisherKeyPEM
+    type: unit
+  status: passing
+- uc: UC-EXT-034
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageLocalRegistryUploadSources
+    type: integration
+  status: passing
+- uc: UC-EXT-035
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageGitSource
+    type: integration
+  status: passing
+- uc: UC-EXT-036
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageUpgradeAndGrantedCapabilities
+    type: integration
+  status: passing
+- uc: UC-EXT-037
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageRollbackAndAtomicity
+    type: integration
+  status: passing
+- uc: UC-EXT-038
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackagePublisherKeysIsolationAndReinstall
+    type: integration
+  status: passing
+- uc: UC-EXT-039
+  requirement:
+  - REQ-NICESHOPLY-055
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-052
+  tests:
+  - path: niceshoply/api/tests/integration/extension_packages_webhooks_test.go
+    name: TestExtensionPackageUpgradeRollbackWebhookSlotSync
+    type: integration
+  - path: niceshoply/api/tests/integration/extension_packages_webhooks_test.go
+    name: TestExtensionPackageUpgradeRollbackNoWebhooks
+    type: integration
+  status: passing
+- uc: UC-EXT-040
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/wasmhost/probe_test.go
+    name: TestWasmFeeProbe
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/probe_test.go
+    name: TestInvokeHookArgumentValidation
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/probe_test.go
+    name: TestHookOptionsClamping
+    type: unit
+  status: passing
+- uc: UC-EXT-041
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestCompileAcceptsValidModules
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestCompileRejectsInvalidModules
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestCompileRejectsDeniedImports
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestEnvProbeNoEnvironmentOrArgs
+    type: unit
+  status: passing
+- uc: UC-EXT-042
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxTimeoutAndRecovery
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxMemoryLimit
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxOutputTooLarge
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestSandboxTrapAndProcExit
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/sandbox_test.go
+    name: TestInvalidOutputHandling
+    type: unit
+  status: passing
+- uc: UC-EXT-043
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestFreshInstancePerCall
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestConcurrentInvokeHook
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestCloseIdempotentAndAfterClose
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/lifecycle_test.go
+    name: TestCloseWaitsForInFlightInvoke
+    type: unit
+  status: passing
+- uc: UC-EXT-045
+  requirement:
+  - REQ-NICESHOPLY-052
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleRemoteNotifyEndToEnd
+    type: integration
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookValidSignatureAccepted
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookReplayRejected
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookPersistsKVAndRecords
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookConcurrentSafety
+    type: unit
+  status: passing
+- uc: UC-EXT-046
+  requirement:
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-055
+  tests:
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleSidecarFeeSupervisorIsolation
+    type: integration
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleSidecarPackageSignedInstall
+    type: integration
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCHealthAndAuth
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCInvokeHookCheckoutFee
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCDeliverEventAndShutdown
+    type: unit
+  status: passing
+- uc: UC-EXT-047
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleSidecarFeeSupervisorIsolation
+    type: integration
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestFaultInjectionEnv
+    type: unit
+  status: passing
+- uc: UC-EXT-048
+  requirement:
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/examples/extensions/manifest_test.go
+    name: TestExampleManifestsValid
+    type: unit
+  - path: niceshoply/api/examples/extensions/manifest_test.go
+    name: TestExampleManifestsRejectInvalidMutations
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestHealthz
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookSecretRotationFunc
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCHealthAndAuth
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCInvokeHookCheckoutFee
+    type: unit
+  status: passing
+- uc: UC-INFRA-001
+  requirement:
+  - REQ-NICESHOPLY-059
+  tests:
+  - path: niceshoply/api/internal/platform/flags/flags_redis_test.go
+    name: TestInvalidationMessageScopedCacheClear
+    type: unit
+  - path: niceshoply/api/internal/platform/flags/flags_redis_test.go
+    name: TestInvalidationChannelNaming
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestFlagInvalidationBroadcastAcrossInstances
+    type: integration
+  status: passing
+- uc: UC-INFRA-002
+  requirement:
+  - REQ-NICESHOPLY-002
+  tests:
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisRateLimitSharedAcrossInstances
+    type: integration
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisLoginRateLimitTenantScoped
+    type: integration
+  status: passing
+- uc: UC-INFRA-003
+  requirement:
+  - REQ-NICESHOPLY-002
+  tests:
+  - path: niceshoply/api/internal/platform/redisx/redisx_test.go
+    name: TestNewDisabledAndTimeouts
+    type: unit
+  - path: niceshoply/api/internal/platform/redisx/redisx_test.go
+    name: TestKeyTenantPrefixAndGlobalKey
+    type: unit
+  - path: niceshoply/api/internal/platform/redisx/redisx_test.go
+    name: TestKeyEmptyTenantReturnsEmpty
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisRateLimitKeyPrefixAndTenantIsolation
+    type: integration
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisLoginRateLimitTenantScoped
+    type: integration
+  status: passing
+- uc: UC-INFRA-004
+  requirement:
+  - REQ-NICESHOPLY-002
+  tests:
+  - path: niceshoply/api/internal/platform/ratelimit/redis_limiter_test.go
+    name: TestRedisLimiterNilClientUsesProcessLimiter
+    type: unit
+  - path: niceshoply/api/internal/platform/ratelimit/redis_limiter_test.go
+    name: TestRedisLimiterFallbackWhenRedisUnreachable
+    type: unit
+  - path: niceshoply/api/internal/platform/ratelimit/redis_limiter_test.go
+    name: TestRedisLimiterRetriesAfterCooldown
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisLimiterFallbackWhenRedisUnreachable
+    type: integration
+  status: passing
+- uc: UC-INFRA-005
+  requirement:
+  - REQ-NICESHOPLY-059
+  tests:
+  - path: niceshoply/api/internal/platform/flags/flags_redis_test.go
+    name: TestServiceWithNilRedisIsSafe
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestFlagServiceEvaluateWithUnavailableRedis
+    type: integration
+  status: passing
+- uc: UC-MEDIA-001
+  requirement:
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestDetectContentTypeWhitelist
+    type: unit
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestSanitizeFilename
+    type: unit
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestValidateSize
+    type: unit
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestImageDimensionsDecode
+    type: unit
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestMediaUploadValidationAndStorage
+    type: integration
+  status: passing
+- uc: UC-MEDIA-002
+  requirement:
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestStorageKeyAndSafeJoinRejectsTraversal
+    type: unit
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestMediaPublicServeSecurity
+    type: integration
+  status: passing
+- uc: UC-MEDIA-003
+  requirement:
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestMediaAdminLifecycleAndTenantIsolation
+    type: integration
+  status: passing
+- uc: UC-OBJ-001
+  requirement:
+  - REQ-NICESHOPLY-017
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestValidateKeyAcceptsSafeKeys
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestValidateKeyRejectsUnsafeKeys
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestTenantAndExtensionKeyPrefixes
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestExtensionKeyRejectsUnsafeSegments
+    type: unit
+  status: passing
+- uc: UC-OBJ-002
+  requirement:
+  - REQ-NICESHOPLY-017
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreS3PutStatGetListDelete
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/store_test.go
+    name: TestNewSelectsAdapterByConfig
+    type: unit
+  status: passing
+- uc: UC-OBJ-003
+  requirement:
+  - REQ-NICESHOPLY-017
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreS3PresignPutAndGet
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/store_test.go
+    name: TestPresignTTLValidation
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/store_test.go
+    name: TestLocalStorePresignUnsupported
+    type: unit
+  status: passing
+- uc: UC-OBJ-004
+  requirement:
+  - REQ-NICESHOPLY-017
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreS3TenantIsolationAndExtensionKeyLayout
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreRejectsCrossTenantKeys
+    type: unit
+  status: passing
+- uc: UC-OBJ-005
+  requirement:
+  - REQ-NICESHOPLY-017
+  - REQ-NICESHOPLY-060
+  tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreLocalFallbackWhenS3Disabled
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStorePutGetStatListDelete
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreAtomicWriteAndConcurrentPuts
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreRejectsPathTraversalAndSymlinkEscape
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreListCapsAtMaxObjects
+    type: unit
+  status: passing
+- uc: UC-THEME-007
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: normalizes money objects and falls back to USD without finite amount
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: htmlToText strips scripts, converts blocks, decodes entities and neutralizes richtext syntax
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: adapts product detail images, options, attributes and skus and skips malformed entries
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: adapts collections and selects featured collections by handles and limit
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: adapts CMS page and article body_html into safe plain text
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: adapts orders with items, shipments, address text and totals
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: maps theme routes to templates with order lookup before order id
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: marks checkout, payment, login, register, auth and admin routes as locked
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: keeps orders list and unknown routes on the legacy implementation
+    type: unit
+  - path: niceshoply/storefront/tests/routes.test.ts
+    name: sanitizes params and search params by key, control characters, length and array caps
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: parseCatalogFilters cleans query values and rejects invalid filters
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: buildProductListPath and buildSearchPath encode filters with repeated attributes and clamping
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: serverFetchJson never throws on network failures and surfaces API messages
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleProductsData maps product list and collection response
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleCollectionData returns notFound for invalid or missing handles and maps success
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleSearchData skips fetch for empty query and maps search results
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleProductData validates uuid, maps product with recommendations, and degrades on failure
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assemblePageData and assembleArticleData map content and handle 404 or network failures
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleBlogData maps posts and returns error state on failure
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleHomeData loads collections and products and degrades each block independently
+    type: unit
+  status: passing
+- uc: UC-THEME-008
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: parseThemeAssetPathname accepts safe asset paths and strips query/hash
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: parseThemeAssetPathname rejects traversal, encoded variants, hidden and absolute paths with 400
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: parseThemeAssetPathname returns 404 outside prefix, for empty paths and non-whitelisted types
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: resolveThemeAsset serves the default theme logo with sha256 etag and metadata
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: resolveThemeAsset serves nested files from assets only and rejects invalid or missing paths
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: resolveThemeAsset rejects directories disguised as assets and symbolic link escapes
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: handleThemeAssetRequest returns 200 with content type, cache and security headers
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: handleThemeAssetRequest supports If-None-Match 304 and rejects mismatched raw segments
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: handleThemeAssetRequest blocks traversal, encoded variants, missing files and directories
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: default theme settings point header_logo at a servable /theme-assets URL
+    type: unit
+  status: passing
+- uc: UC-THEME-009
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: validates vendored starter and default themes against registry v1
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: renders every starter and default template through renderPage without unknown components or missing required props
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: produces a passing template coverage matrix for starter and default themes
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: rejects all seven locked page templates in bundles and via the loader
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: never routes locked checkout payment result callback login register and admin paths to theme templates
+    type: unit
+  status: passing
+- uc: UC-THEME-010
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: rejects script event handler style iframe and svg payloads in template strings and locales
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: rejects javascript and data text html URLs in links and settings
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: rejects unknown components unknown template versions and registry themeApi mismatches
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: rejects undeclared settings missing required settings and invalid settings defaults
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: rejects template JSON over depth length and component count limits
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: rejects path traversal symlinks hidden and forbidden files plus unsafe svg in the loader
+    type: unit
+  status: passing
+- uc: UC-THEME-011
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: rejects invalid bundles on preview and activate without mutating active state
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: previews a starter version without changing active or previous snapshots and replaces the single preview slot
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: rejects checksum mismatches when a version directory is tampered on disk
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: rolls back and redoes with settings_data snapshots across consecutive rollbacks
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: keeps version history and content directories bounded by distinct versions
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: rejects unsafe bundle file paths and preserves active state
+    type: unit
+  status: passing
+- uc: UC-THEME-012
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/starter-parity.test.ts
+    name: ships deterministic parity cases for all eleven starter templates
+    type: unit
+  - path: niceshoply/storefront/tests/starter-parity.test.ts
+    name: resolves every starter theme template to its checked-in expected tree and renders without degradation
+    type: unit
+  status: passing
+- uc: UC-THEME-013
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemePublishAndValidate
+    type: integration
+  - path: niceshoply/api/internal/theme/domain/bundle_test.go
+    name: TestParseArtifactFixture
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/bundle_test.go
+    name: TestParseRejectsUnsafeAndInvalidZips
+    type: unit
+  status: passing
+- uc: UC-THEME-014
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemeStateMachine
+    type: integration
+  status: passing
+- uc: UC-THEME-015
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemeIntegrityChecksumMismatch
+    type: integration
+  - path: niceshoply/api/internal/theme/domain/bundle_test.go
+    name: TestParseArtifactChecksumAndManifestChecks
+    type: unit
+  status: passing
+- uc: UC-THEME-016
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemePermissionsAndTenantIsolation
+    type: integration
+  status: passing
+- uc: UC-THEME-017
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemePublicActiveAndAssets
+    type: integration
+  status: passing
+- uc: UC-THEME-018
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemeIdempotencyAuditAndConcurrency
+    type: integration
+  status: passing
+- uc: UC-THEME-019
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: maps an ActiveTheme payload to a validated ThemeBundle with manifest templates locales settings and assets
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: normalizes locale keys such as en.default and json suffixes to BCP47 language codes
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: merges settings_data over schema defaults and rejects unknown settings_data keys
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: returns source api with a validated remote bundle when GET /api/v1/theme/active succeeds
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: falls back to local default on 404 THEME_NOT_ACTIVE with a warning
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: falls back to local default on 503 THEME_STORAGE_UNAVAILABLE with a warning
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: falls back to local default when fetch rejects with a network error
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: falls back to local default when the API request times out via AbortSignal
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: rejects a remote bundle containing a locked checkout template and falls back to local
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: rejects a remote bundle containing an unknown component and falls back to local
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: rejects a remote bundle containing a forbidden asset extension and falls back to local
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: serves cached remote results within the revalidate TTL and refetches after expiry
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: honors THEME_API_REVALIDATE_SECONDS override and disables caching when set to 0
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: caches fallback results briefly to avoid hammering the API on every request
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: deduplicates concurrent in-flight theme requests into a single fetch
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "skips the API entirely when THEME_SOURCE=local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "forces the API call under THEME_SOURCE=api and still falls back to local on failure"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: resetThemeCacheForTests clears cached and in-flight state
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: rethrows Next dynamic server usage errors instead of swallowing them during static prerender
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: renders a validated remote template differently from the local default theme
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: buildThemePageProps uses the remote active theme so remote templates override the default theme
+    type: unit
+  status: passing
+- uc: UC-THEME-020
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: proxies active remote theme assets through /theme-assets with immutable cache headers and ETag
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: returns 304 without refetching when If-None-Match matches the active asset sha256
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: rejects traversal and encoded path variants before contacting the theme API
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: falls back to the local default theme when the remote asset endpoint fails
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: falls back to local default when the requested asset is not in the active theme manifest
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: "serves local assets without touching the theme API when THEME_SOURCE=local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: caches proxied remote assets briefly in process memory
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote-assets.test.ts
+    name: falls back to local when proxied bytes do not match the manifest sha256
+    type: unit
+  status: passing

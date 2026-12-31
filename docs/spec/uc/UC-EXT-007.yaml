@@ -1,0 +1,22 @@
+id: UC-EXT-007
+title: 租户与 installation 隔离：跨租户/跨 installation 无法读写对方 KV、Records 与 installation（404），数据行绑定 tenant_id + installation_id + plugin_id
+requirement: [REQ-NICESHOPLY-053, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - 默认租户 A 有已启用扩展 installation A 及令牌，写入 KV shared-key/only-a-key 与一条 notes 记录
+  - 另一租户 B 通过服务层（ctx 携带租户 B）安装并启用扩展 B、授权签发令牌，写入同名 KV shared-key/only-b-key 与一条 notes 记录
+  - 租户 A 另有第二个同租户 installation A2 及令牌
+when:
+  - A 与 B 各自读取 shared-key；B 读取 only-a-key、A 读取 only-b-key；B 读取 A 的 record；A/B 分别列出 records
+  - B 令牌读取 A 的 installation，A 令牌读取 B 的 installation；默认租户管理员读取/列出 B 的 installation
+  - A2 令牌读取 A 的 KV、record、列表与 installation
+then:
+  - 各自仅能读写自己的数据，同名 key 互不串值；跨租户 KV/Records/installation 均 404 NOT_FOUND
+  - 同租户不同 installation 之间 KV/Records/installation 同样 404，列表为空
+  - 管理端列表不包含其它租户 installation；数据库 KV/Records 行的 tenant_id、installation_id、plugin_id 均与归属一致
+tests:
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionTenantAndInstallationIsolation
+    type: integration
+status: passing

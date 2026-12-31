@@ -1,0 +1,34 @@
+id: UC-INFRA-003
+title: "租户级 Redis key 统一 t:{tenant_id}: 前缀且租户间限流相互隔离"
+requirement: [REQ-NICESHOPLY-002]
+system: niceshoply
+priority: P0
+given:
+  - redisx 客户端配置为空/off 或合法 redis URL
+  - 两个不同租户 A、B 在同一 IP 与邮箱上触发登录失败
+when:
+  - 调用 redisx.New 检查禁用行为与超时配置；调用 redisx.Key/GlobalKey 构造 key
+  - 租户 A 失败次数达到上限后扫描 Redis 中 t:{tenantA}:ratelimit:* 前缀 key
+  - 租户 B 使用相同 IP/邮箱发起登录
+then:
+  - 空/off 返回 (nil, nil)；合法 URL 客户端 Dial/Read/Write 超时 300ms、MaxRetries=1
+  - "Key 对空 tenantID 返回空串；租户 key 以 t:{tenant_id}: 开头，不同租户前缀隔离；全局 key 以 <prefix>: 开头"
+  - "Redis 中实际写入的 key 以 t:{tenantA}:ratelimit:login:customer: 开头且带正 TTL"
+  - 租户 A 被限流不影响租户 B；租户 B 的失败 key 使用其自己的租户前缀
+tests:
+  - path: niceshoply/api/internal/platform/redisx/redisx_test.go
+    name: TestNewDisabledAndTimeouts
+    type: unit
+  - path: niceshoply/api/internal/platform/redisx/redisx_test.go
+    name: TestKeyTenantPrefixAndGlobalKey
+    type: unit
+  - path: niceshoply/api/internal/platform/redisx/redisx_test.go
+    name: TestKeyEmptyTenantReturnsEmpty
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisRateLimitKeyPrefixAndTenantIsolation
+    type: integration
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestRedisLoginRateLimitTenantScoped
+    type: integration
+status: passing

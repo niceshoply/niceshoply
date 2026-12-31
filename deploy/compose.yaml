@@ -12,12 +12,34 @@ x-app-env: &app-env
   HTTP_ADDR: ":8080"
   DATABASE_URL: postgres://niceshoply:${POSTGRES_PASSWORD:?请在 deploy/.env 设置 POSTGRES_PASSWORD（见 deploy/.env.example）}@postgres:5432/niceshoply?sslmode=disable
   REDIS_URL: redis://redis:6379/0
+  # Redis 基础设施（ADR-021 a/b）：全局 key 前缀（租户级 key 固定 t:{tenant_id}:）
+  REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-niceshoply}
+  # S3 兼容对象存储（ADR-021 c）：S3_ENDPOINT 与 S3_BUCKET 同时非空时启用，否则回退本地存储（MEDIA_ROOT/objects）
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+  S3_USE_PATH_STYLE: ${S3_USE_PATH_STYLE:-true}
+  # 媒体库与扩展对象本地存储目录（挂载 mediadata 卷）；公网访问前缀指向 API 的 /media 路由
+  MEDIA_ROOT: ${MEDIA_ROOT:-/data/media}
+  MEDIA_BASE_URL: ${MEDIA_BASE_URL:-${PUBLIC_API_URL:-http://localhost:8080}/media}
+  MEDIA_MAX_BYTES: ${MEDIA_MAX_BYTES:-10485760}
+  # 扩展包管理与本地 Registry（M2-05 / RFC-2027-005；生产保持 EXTENSION_ALLOW_UNSIGNED=false）
+  EXTENSION_REGISTRY_DIR: ${EXTENSION_REGISTRY_DIR:-/data/extensions/registry}
+  EXTENSION_SOURCE_ROOTS: ${EXTENSION_SOURCE_ROOTS:-/data/extensions/sources}
+  EXTENSION_ALLOW_UNSIGNED: ${EXTENSION_ALLOW_UNSIGNED:-false}
   DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-00000000-0000-7000-8000-000000000000}
   PUBLIC_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
   ADMIN_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
   JWT_SECRET: ${JWT_SECRET:?请在 deploy/.env 设置 JWT_SECRET（见 deploy/.env.example）}
   PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?请在 deploy/.env 设置 PAYMENT_SANDBOX_SECRET（见 deploy/.env.example）}
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-no-reply@niceshoply.local}
   SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.test}
   SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?请在 deploy/.env 设置 SEED_ADMIN_PASSWORD（见 deploy/.env.example）}
   SEED_OIDC_REDIRECT_URIS: ${SEED_OIDC_REDIRECT_URIS:-http://localhost:3000/auth/callback}
@@ -40,7 +62,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # Redis 8 为目标基线组件（ADR-021）：0.1.0 API/worker 尚未使用，仅随 deps profile 预启动供运维/0.2.0 使用。
+  # Redis 8（ADR-021 a/b）：API/worker 用于 Feature Flag 失效广播与登录分布式限流（不可达时自动降级为进程内）。
   redis:
     image: redis:8
     profiles: ["deps"]
@@ -117,6 +139,9 @@ services:
       <<: *app-env
       OTEL_SERVICE_NAME: niceshoply-api
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    volumes:
+      - "mediadata:/data/media"
+      - "extdata:/data/extensions"
     ports: ["${API_PORT:-8080}:8080"]
     depends_on:
       postgres:
@@ -140,6 +165,9 @@ services:
       <<: *app-env
       OTEL_SERVICE_NAME: niceshoply-worker
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    volumes:
+      - "mediadata:/data/media"
+      - "extdata:/data/extensions"
     depends_on:
       postgres:
         condition: service_healthy
@@ -185,3 +213,5 @@ volumes:
   pgdata: {}
   redisdata: {}
   objectdata: {}
+  mediadata: {}
+  extdata: {}

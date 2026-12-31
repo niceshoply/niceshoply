@@ -1,0 +1,25 @@
+id: UC-THEME-006
+title: registry v1 32 组件全部有实现且 vendored 契约不漂移
+requirement:
+- REQ-NICESHOPLY-054
+system: niceshoply
+priority: P0
+given:
+- storefront/lib/theme/registry.v1.json 为共享契约 component-registry.v1.json 的原样副本
+- components/theme/v2 提供全部 type 的 React 实现
+when:
+- 运行 registry 完整性测试，且工作区存在 niceshoply-shared 仓库
+then:
+- 32 个组件均有组件实现与 blockOnly/blocks 元数据
+- vendored JSON 与共享契约深比较一致；独立 checkout 无共享仓库时漂移用例跳过
+tests:
+- path: niceshoply/storefront/tests/registry.test.ts
+  name: implements every one of the 32 registry v1 component types
+  type: unit
+- path: niceshoply/storefront/tests/registry.test.ts
+  name: exposes blockOnly flags and allowed block lists from the contract
+  type: unit
+- path: niceshoply/storefront/tests/registry.test.ts
+  name: vendored registry JSON matches shared contract when present
+  type: contract
+status: passing

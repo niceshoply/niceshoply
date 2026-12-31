@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "announcement_text": {
+      "type": "text",
+      "default": "",
+      "labelKey": "schema.announcement_text.label",
+      "info": "Shown in the top announcement bar; plain text only."
+    },
+    "announcement_link": {
+      "type": "url",
+      "default": "",
+      "labelKey": "schema.announcement_link.label"
+    },
+    "header_logo": {
+      "type": "url",
+      "default": "/theme-assets/logo.svg",
+      "labelKey": "schema.header_logo.label",
+      "info": "Header logo served from the theme assets route."
+    },
+    "header_show_search": {
+      "type": "boolean",
+      "default": true,
+      "labelKey": "schema.header_show_search.label"
+    },
+    "header_show_cart": {
+      "type": "boolean",
+      "default": true,
+      "labelKey": "schema.header_show_cart.label"
+    },
+    "header_sticky": {
+      "type": "boolean",
+      "default": true,
+      "labelKey": "schema.header_sticky.label"
+    },
+    "footer_text": {
+      "type": "textarea",
+      "default": "NiceShoply — modular commerce core.",
+      "labelKey": "schema.footer_text.label"
+    },
+    "footer_show_payment_icons": {
+      "type": "boolean",
+      "default": false,
+      "labelKey": "schema.footer_show_payment_icons.label"
+    }
+  }
+}

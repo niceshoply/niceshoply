@@ -1,0 +1,21 @@
+{
+  "template": "collection",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "collectionHeader": {
+      "type": "collection-header",
+      "settings": { "show_description": true, "show_image": true }
+    },
+    "filters": {
+      "type": "collection-filters",
+      "settings": { "style": "sidebar", "show_count": true }
+    },
+    "grid": {
+      "type": "collection-product-grid",
+      "settings": { "columns": "3", "show_pagination": true }
+    },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "collectionHeader", "filters", "grid", "footer"]
+}

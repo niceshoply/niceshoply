@@ -6,7 +6,7 @@
 | key | 用途 | 默认值 | client_visible | owner | 计划移除版本 | 状态 |
 |---|---|---|---|---|---|---|
 | `niceshoply.storefront.new_nav` | 店铺前台新版导航（`flags.StorefrontNewNav`） | `false` | `true` | storefront | 0.3.0 | 已启用（M1 登记，默认关闭） |
-| `niceshoply.catalog.search_v2` | 商品搜索 v2 排序与同义词（`flags.CatalogSearchV2`；开启后公开搜索按本地化名称排序） | `false` | `true` | catalog | 0.3.0 | 已启用（M1 登记，默认关闭） |
+| `niceshoply.catalog.search_v2` | 商品搜索/列表 v2 排序语义（`flags.CatalogSearchV2`）：开启且**未显式传 `sort`** 时，先取最新一页（`newest`）再按本地化名称升序单页返回（`next_cursor` 为空）；显式传 `sort`（`newest`/`price_asc`/`price_desc`/`name_asc`，搜索另支持 `relevance`）时以 `sort` 为准并正常游标分页。同义词/中文分词未在本 flag 内实现（见 DEBT-M2-006/P-008）；测试覆盖 UC-SRCH-004（集成）与 UC-SRCH-002/006（参数解析） | `false` | `true` | catalog | 0.3.0 | 已启用（M1 登记，默认关闭；2026-12-31 明确语义，DEBT-M1-008 关闭） |
 | `niceshoply.checkout.express` | 结算页快捷支付入口（`flags.CheckoutExpress`） | `false` | `true` | checkout | 0.3.0 | 已启用（M1 登记，默认关闭） |
 
 ## 运行时约定（M1）

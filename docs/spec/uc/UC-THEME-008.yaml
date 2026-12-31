@@ -1,0 +1,51 @@
+id: UC-THEME-008
+title: 主题静态资源路由与路径穿越防护
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P1
+preconditions:
+  - 默认主题 themes/default/assets 下存在白名单静态资源（如 logo.svg）
+  - 存在主题目录外文件与可能被符号链接指向的主题目录
+given:
+  - 请求 /theme-assets/<path>，包含合法资源、缺失资源、非白名单扩展名或路径穿越/编码变体
+  - 默认主题 settings_data.json 配置 header_logo
+when:
+  - 调用路径校验、文件系统解析与 Route Handler 处理函数
+  - 携带 If-None-Match 或伪造 params.path 与原始 URL 不一致
+then:
+  - 仅 assets/ 下白名单普通文件返回 200，含正确 Content-Type、Content-Length、ETag、Cache-Control 与安全响应头
+  - If-None-Match 命中返回 304
+  - 路径穿越、URL 编码变体、绝对路径、隐藏段、空段与符号链接逃逸返回 400 或 404 且不读取主题目录外文件
+  - 默认主题 header_logo 指向可访问的 /theme-assets/logo.svg
+tests:
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "parseThemeAssetPathname accepts safe asset paths and strips query/hash"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "parseThemeAssetPathname rejects traversal, encoded variants, hidden and absolute paths with 400"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "parseThemeAssetPathname returns 404 outside prefix, for empty paths and non-whitelisted types"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "resolveThemeAsset serves the default theme logo with sha256 etag and metadata"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "resolveThemeAsset serves nested files from assets only and rejects invalid or missing paths"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "resolveThemeAsset rejects directories disguised as assets and symbolic link escapes"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "handleThemeAssetRequest returns 200 with content type, cache and security headers"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "handleThemeAssetRequest supports If-None-Match 304 and rejects mismatched raw segments"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "handleThemeAssetRequest blocks traversal, encoded variants, missing files and directories"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-assets.test.ts
+    name: "default theme settings point header_logo at a servable /theme-assets URL"
+    type: unit
+status: passing

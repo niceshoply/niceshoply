@@ -16,6 +16,9 @@ coverage/
 node_modules/
 .pnpm-store/
 # 本地覆盖
+# 主题运行时状态（storefront/lib/theme/state.ts 默认 THEME_STATE_DIR）
+storefront/.theme-state/
+.theme-state/
 .DS_Store
 Thumbs.db
 .idea/

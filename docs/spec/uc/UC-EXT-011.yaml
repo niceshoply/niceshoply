@@ -1,0 +1,32 @@
+id: UC-EXT-011
+title: 扩展对象鉴权、跨插件/跨租户隔离与本地回退：403/401、404 隔离、503 EXT_OBJECTS_UNAVAILABLE、DELETE 仍可用
+requirement: [REQ-NICESHOPLY-060, REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用多个声明 storage:object capability 的扩展（插件 A/B、租户 B 同插件 ID、仅 storage:kv 的插件 C、disabled 插件 D）并持有对应令牌
+  - 默认 harness server 未配置 S3，对象存储为 LocalStore 回退
+given:
+  - 插件 A 已上传 shared/obj.txt；插件 B 与租户 B 计划使用同名 key；存在无 scope、过期、伪造、管理员 JWT、禁用 installation 情景
+when:
+  - 插件 B 与租户 B 对同名 key 调 presign-download / presign-upload / DELETE；校验各自响应 object_key 前缀与下载内容
+  - 以仅 storage:kv 令牌、无令牌、伪造令牌、管理员 JWT、过期令牌、disabled installation 令牌调用三个对象端点
+  - 在默认 LocalStore server 上调用 presign-upload、presign-download（不存在/本地存在对象）与 DELETE（不存在/存在对象）
+then:
+  - 跨插件与跨租户同名 key 读取返回 404 NOT_FOUND，上传/删除互不影响各自对象；object_key 前缀分别含各自 tenant_id 与 plugin_id
+  - 无 storage:object scope 返回 403 AUTH_INSUFFICIENT_SCOPE 并记录 security.access_denied（scope=storage:object）审计；无令牌/伪造令牌/管理员 JWT 返回 401 AUTH_UNAUTHENTICATED；过期令牌返回 401 AUTH_TOKEN_EXPIRED；installation 非 enabled 返回 403 EXT_PLUGIN_DISABLED
+  - 本地回退下 presign-upload 返回 503 EXT_OBJECTS_UNAVAILABLE；不存在对象 presign-download 返回 404 NOT_FOUND、本地已存在对象 presign-download 返回 503 EXT_OBJECTS_UNAVAILABLE；DELETE 不存在与本地已存在对象均返回 204 且本地对象被删除
+tests:
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectAuthAndIsolation
+    type: integration
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectLocalFallback
+    type: integration
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceStoreMissing
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceValidationAndLocalFallback
+    type: unit
+status: passing

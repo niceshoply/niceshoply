@@ -1,0 +1,12 @@
+{
+  "template": "cart",
+  "note": "Empty vs non-empty cart differs only in runtime data; the resolved component tree is identical (empty state is a client render concern).",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": {
+      "cart": { "cartId": "cart-empty", "items": [], "currency": "CNY", "subtotal": 0, "total": 0 }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "template": "index",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": {
+      "featuredProducts": [
+        { "id": "p-1", "name": "Example T-Shirt", "slug": "example-tshirt", "price": 19900, "currency": "CNY" }
+      ]
+    }
+  }
+}

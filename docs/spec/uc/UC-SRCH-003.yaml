@@ -1,0 +1,28 @@
+id: UC-SRCH-003
+title: 属性/选项筛选：精确值、数值区间、同 key OR 跨 key AND、自由文本选项
+requirement: [REQ-NICESHOPLY-016]
+system: niceshoply
+priority: P0
+given:
+- 商品带 select 与 number 类型属性值（如 material、weight），以及 Color/Size 选择型选项与 Embroidery 自由文本选项的多 SKU（部分 SKU 仅含部分选项值）
+when:
+- 传 attributes=<key>:<value> 精确值、同 key 多值、跨 key 组合、number 属性 <key>:<min>..<max>（含单侧开区间）
+- 按选项名（大小写变体）与自由文本选项值筛选；传未知 key；对 select 属性或选项传区间语法
+then:
+- 属性精确值命中对应商品；同 key 多值 OR、不同 key 之间 AND；数值区间为闭区间且任一侧可省略
+- 选项按 SKU option_values 快照匹配（定义了但未用于任何 SKU 的选项值不命中）；key 不区分大小写、value 区分大小写；未知 key 命中为空不报错
+- 区间语法用于非 number 属性或选项返回 400 VALIDATION_FAILED；畸形 attributes（缺冒号、空 key/值、无非空边界、非数值区间、min>max、重复区间、精确与区间混用、超过 50 项）返回 400
+tests:
+- path: niceshoply/api/tests/integration/catalog_search_test.go
+  name: TestCatalogSearchAttributeAndOptionFilters
+  type: integration
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParseAttributeFiltersExactValues
+  type: unit
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParseAttributeFiltersRanges
+  type: unit
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParseAttributeFiltersMalformed
+  type: unit
+status: passing

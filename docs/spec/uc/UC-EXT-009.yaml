@@ -1,0 +1,37 @@
+id: UC-EXT-009
+title: 扩展对象预签名上传：校验、前缀生成、幂等重放、已存在对象 409 与超限 413
+requirement: [REQ-NICESHOPLY-060, REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用声明 storage:object capability 的扩展并持有含 storage:object scope 的 access token
+  - 服务端使用 S3 配置（可预签名）；存在默认 LocalStore 回退 server 用于 503 验证
+given:
+  - 对象 key 尚不存在于当前租户+插件命名空间
+  - 准备合法上传请求（key/content_type/size_bytes）及各类非法请求（未知字段、缺字段、非法类型、非法 key、size 0/负值/>10485760、缺 Idempotency-Key）
+when:
+  - 以同一 Idempotency-Key 调 POST /api/ext/v1/data/objects/presign-upload 两次，并按返回的 headers 对返回 url 真实 HTTP PUT 上传内容
+  - 对已上传的同名 key 用新 Idempotency-Key 再次调 presign-upload
+  - 分别提交非法请求体、超限 size、缺失 Idempotency-Key 的请求
+then:
+  - 首次返回 200：url 为绝对 http 地址、method=PUT、headers 含 Content-Type、object_key 精确等于 t/{tenant_id}/extensions/{plugin_id}/{key}、expires_at 为未来且不超过约 300s
+  - 同 Idempotency-Key 同请求重放返回同一预签名响应；真实 PUT 返回 200 且对象 Stat 的大小与 Content-Type 一致
+  - 已存在对象再次 presign-upload 返回 409 CONFLICT_OBJECT_EXISTS
+  - 非法 content_type/key/空 key/含 `..`/以 `/` 开头/编码变体/超长 key/size 0/负值/未知字段返回 400 VALIDATION_FAILED；缺必填字段或 Idempotency-Key 返回 400 VALIDATION_REQUIRED_FIELD；size_bytes=10485761 返回 413 EXT_QUOTA_EXCEEDED；边界 10485760 返回 200
+tests:
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectPresignUpload
+    type: integration
+  - path: niceshoply/api/internal/extension/domain/objects_test.go
+    name: TestObjectKeyValidationAndExtensionPrefix
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/objects_test.go
+    name: TestObjectContentTypeAndSizeRules
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestMapObjectStoreError
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceValidationAndLocalFallback
+    type: unit
+status: passing

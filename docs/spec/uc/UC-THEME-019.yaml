@@ -1,0 +1,91 @@
+id: UC-THEME-019
+title: Storefront 消费服务端 active 主题 API（映射、校验门禁、缓存与本地回退）
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P1
+preconditions:
+  - niceshoply-shared/contracts/openapi/niceshoply-public-v1.yaml 已冻结 GET /api/v1/theme/active 契约（ActiveTheme）
+  - storefront/lib/theme/remote.ts 提供服务端映射、校验门禁、TTL 缓存与本地默认主题回退
+  - storefront/lib/theme/page-props.ts 的 buildThemePageProps 为 async 并经 resolveActiveThemeBundle 解析 active 主题
+  - 内置默认主题 themes/default 可作为本地回退与 renderPage fallbackBundle
+given:
+  - 200 响应：符合契约的 ActiveTheme（manifest、settings_schema、settings_data 快照、11 模板、locales、assets）
+  - locales 键含 en.default / en.default.json / zh-CN.json 等变体，settings_data 仅含部分快照键
+  - 404 THEME_NOT_ACTIVE、503 THEME_STORAGE_UNAVAILABLE、网络错误与 1500ms 超时
+  - 非法远程包：锁定模板 checkout、未知组件、禁止扩展名 assets/evil.js、未知 settings_data 键
+  - 环境变量 THEME_SOURCE=local|api、THEME_API_REVALIDATE_SECONDS 覆盖与 0 禁用缓存
+  - 并发请求与 resetThemeCacheForTests 调用
+when:
+  - 调用 mapActiveThemeToBundle、resolveActiveThemeBundle、renderPage 与 buildThemePageProps
+then:
+  - ActiveTheme 映射为结构等价的 ThemeBundle（manifest/settingsSchema/settingsData/templates/locales/assets/remoteInfo），通过 validateBundle 门禁
+  - locales 键归一化为 BCP47（en.default.json -> en、zh-CN.json -> zh-CN），settingsData 与 schema 默认值合并且未知键被拒绝
+  - 200 合法响应返回 source=api 与 info（themeKey/version/checksum/assetsUrlPrefix/assets）；远程模板经 renderPage 输出与本地默认不同，buildThemePageProps 采用远程模板
+  - 404/503/网络错误/超时/畸形响应/校验失败均 console.warn 并回退本地默认主题（source=local），绝不渲染未校验远程包
+  - 成功结果在 THEME_API_REVALIDATE_SECONDS（默认 30s）内只 fetch 一次，过期重取；0 禁用缓存；失败回退结果短缓存 5s
+  - 并发请求去重为单次 fetch；THEME_SOURCE=local 不发起 fetch；THEME_SOURCE=api 强制调用并在失败时回退本地不抛错；resetThemeCacheForTests 清空缓存与 in-flight
+tests:
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "maps an ActiveTheme payload to a validated ThemeBundle with manifest templates locales settings and assets"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "normalizes locale keys such as en.default and json suffixes to BCP47 language codes"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "merges settings_data over schema defaults and rejects unknown settings_data keys"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "returns source api with a validated remote bundle when GET /api/v1/theme/active succeeds"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "falls back to local default on 404 THEME_NOT_ACTIVE with a warning"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "falls back to local default on 503 THEME_STORAGE_UNAVAILABLE with a warning"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "falls back to local default when fetch rejects with a network error"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "falls back to local default when the API request times out via AbortSignal"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "rejects a remote bundle containing a locked checkout template and falls back to local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "rejects a remote bundle containing an unknown component and falls back to local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "rejects a remote bundle containing a forbidden asset extension and falls back to local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "serves cached remote results within the revalidate TTL and refetches after expiry"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "honors THEME_API_REVALIDATE_SECONDS override and disables caching when set to 0"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "caches fallback results briefly to avoid hammering the API on every request"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "deduplicates concurrent in-flight theme requests into a single fetch"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "skips the API entirely when THEME_SOURCE=local"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "forces the API call under THEME_SOURCE=api and still falls back to local on failure"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "resetThemeCacheForTests clears cached and in-flight state"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "rethrows Next dynamic server usage errors instead of swallowing them during static prerender"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "renders a validated remote template differently from the local default theme"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-remote.test.ts
+    name: "buildThemePageProps uses the remote active theme so remote templates override the default theme"
+    type: unit
+status: passing

@@ -1,0 +1,58 @@
+id: UC-ADMIN-002
+title: Admin 后台媒体库界面：媒体资产网格/上传（拖拽或选择、类型与大小前置校验）/复制公开 URL/删除二次确认/加载更多与 MediaPicker 选择器
+requirement: [REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P1
+given:
+  - 管理员已登录并拥有 media:write 权限（/media 页面与 MediaPicker 可用）
+  - 后端媒体库端点与 MediaAsset/MediaAssetList 契约（multipart 字段 file、≤10MiB、JPEG/PNG/WebP/GIF 白名单）已发布
+when:
+  - 管理员在 /media 查看媒体网格、点击「加载更多」翻页，或在品牌表单/详情页打开 MediaPicker
+  - 管理员拖拽/选择图片上传（合法图片、非白名单类型、空文件、超过 10 MiB、服务端返回 400/401）
+  - 管理员点击「复制公开 URL」或在二次确认后删除某张图片
+  - API 返回 401/403/网络错误，或媒体库为空
+then:
+  - 网格卡片以 <img src={asset.url}> 展示缩略图，并显示文件名、大小、类型、尺寸（如有）与创建时间；游标加载更多按 id 去重拼接
+  - 上传前客户端校验类型白名单、空文件与 ≤10 MiB，不通过时本地提示且不发请求
+  - 上传直接 fetch POST /api/admin/v1/media/assets，FormData 字段名为 file，带 Authorization Bearer 且不手动设置 Content-Type；成功 201 后将新资产并入列表
+  - 上传遇 401 时清除本地 token 并跳转 /login；400/超限等错误映射为中文提示（含 exceeds maximum size -> 超出大小上限）
+  - 复制按钮将不可变公开 URL（asset.url）写入剪贴板并提示已复制/失败；删除经二次确认后发送 DELETE（带 Idempotency-Key），204 后从网格移除
+  - 401 跳转 /login，403 显示无 media:write 权限提示，空媒体库显示空态，加载失败显示错误与重试
+tests:
+  - path: niceshoply/admin/tests/media.test.ts
+    name: validateMediaFile 校验类型白名单、空文件与大小上限
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: formatBytes 格式化字节大小
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: mergeMediaAssets 游标拼接按 id 去重
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: mapUploadError 将后端错误映射为中文提示
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: uploadMediaAsset 发送 multipart FormData 且不手动设置 Content-Type
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: uploadMediaAsset 客户端前置校验失败时不发请求
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: uploadMediaAsset 遇到 401 清除 token 并跳转 /login
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: uploadMediaAsset 映射 400 服务端校验错误
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: listMediaAssets 携带游标与鉴权头并规范化响应
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: deleteMediaAsset 发送 DELETE 并处理 204 空响应体
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: mediaErrorMessage 映射权限错误并保留后端消息
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: getMediaAsset 对路径参数做 URL 编码
+    type: unit
+status: passing

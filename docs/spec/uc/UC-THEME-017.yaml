@@ -1,0 +1,25 @@
+id: UC-THEME-017
+title: 公开读取 active 主题与 assets 静态资源
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 独立租户已发布主题 1.0.0（含 manifest、settings_schema、templates index/product、locales en/zh-CN、assets/logo.svg）与 1.1.0（logo 更新并新增 assets/images/hero.svg）
+  - 激活前无 active 主题；随后依次激活 1.0.0 与 1.1.0
+given:
+  - 激活前的空 active 状态
+  - 激活 1.0.0 并带 settings_data；激活 1.1.0 并带 settings_data
+when:
+  - GET /api/v1/theme/active
+  - GET /api/v1/theme/active/assets/logo.svg 及带 If-None-Match 的请求
+  - GET 不存在/非法路径（missing.svg、app.js、images/hero.svg 在 v1 激活时、编码 ../ 路径）与激活 v2 后的 hero.svg
+then:
+  - 无 active 返回 404 THEME_NOT_ACTIVE；激活后 200 返回 theme_key/version/checksum/manifest/settings_schema/settings_data/templates/locales/assets 且 manifest 已剥离 checksum/signature
+  - assets 按 path 升序，path 为 assets/...，url 为 /api/v1/theme/active/assets/<相对路径>，sha256/size_bytes 与内容一致
+  - 资源响应字节一致，Content-Type 按扩展名，ETag 为带引号内容 sha256，Cache-Control 含 immutable，X-Content-Type-Options nosniff；If-None-Match 命中（含 W/ 弱 ETag）返回 304，不匹配返回 200
+  - 非法/不存在/非 active 版本资源返回 404；切换 active 版本后响应随 active 变化
+tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemePublicActiveAndAssets
+    type: integration
+status: passing

@@ -1,0 +1,26 @@
+id: UC-EXT-034
+title: local_dir 确定性打包安装、本地 Registry 安装（最新版/校验/缺失）与 multipart 上传
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - API 配置了 EXTENSION_SOURCE_ROOTS 与 EXTENSION_REGISTRY_DIR（另有一实例未配置 Registry）
+  - 租户已注册 Ed25519 发布者公钥
+given:
+  - 允许根内的 sidecar 目录（带针对确定性 ZIP 的签名与无签名两种）及允许根外/路径遍历/同前缀兄弟目录
+  - 本地 Registry 目录含 index.json、两个版本的 ZIP、<base>.manifest.json、.sig，以及 checksum 不符的索引项
+  - 合法签名 ZIP 与未签名 sidecar ZIP 用于 multipart 上传
+when:
+  - POST /api/admin/v1/extension-packages 分别提交 local_dir、registry（省略版本/不存在插件/不存在版本/坏 checksum）与越界路径
+  - 在未配置 Registry 的实例提交 registry 来源
+  - POST /api/admin/v1/extension-packages/upload 提交带签名与不带签名的 ZIP
+then:
+  - 已签名 local_dir 返回 201 verified 且 checksum 等于确定性打包 ZIP 摘要，版本历史 source_type=local_dir/active
+  - 未签名 sidecar local_dir 返回 422；允许根外/遍历/兄弟目录/根外 ZIP 返回 400 EXT_PACKAGE_SOURCE_INVALID
+  - registry 省略版本选择最高 SemVer（1.1.0）返回 201 verified 且 source_type=registry、source_ref=id@version；缺插件/版本 404 EXT_PACKAGE_NOT_FOUND；坏 checksum 400 EXT_PACKAGE_CHECKSUM_MISMATCH；未配置 503 EXT_PACKAGE_SOURCE_UNAVAILABLE
+  - 上传带签名返回 201 verified 且 source_ref=upload:<checksum>；未签名 sidecar 上传 422 EXT_SIGNATURE_REQUIRED
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageLocalRegistryUploadSources
+    type: integration
+status: passing

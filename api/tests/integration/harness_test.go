@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,6 +68,9 @@ func TestMain(m *testing.M) {
 	cfg.DatabaseURL = dsn
 	cfg.SandboxSecret = "dev-only-sandbox-webhook-secret"
 	cfg.PublicBaseURL = "http://localhost:8080"
+	cfg.MediaRoot = filepath.Join(os.TempDir(), "niceshoply-test-media-"+strings.ReplaceAll(ids.New(), "-", "")[:12])
+	cfg.MediaBaseURL = "/media"
+	cfg.MediaMaxBytes = 64 * 1024
 	ctx := tenant.WithTenant(context.Background(), cfg.DefaultTenantID)
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -78,7 +82,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "integration: PostgreSQL unavailable (start deploy/compose.yaml deps or set TEST_DATABASE_URL):", err)
 		os.Exit(1)
 	}
-	for _, schema := range []string{"identity", "customer", "catalog", "inventory", "pricing", "cart", "orders", "payment", "content", "platform"} {
+	for _, schema := range []string{"identity", "customer", "catalog", "inventory", "pricing", "cart", "orders", "payment", "content", "notification", "extension", "media", "theme", "platform"} {
 		if _, err := pool.Exec(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
 			fmt.Fprintln(os.Stderr, "integration: drop schema failed:", err)
 			os.Exit(1)
@@ -114,6 +118,7 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	ts.Close()
 	d.Close()
+	_ = os.RemoveAll(cfg.MediaRoot)
 	os.Exit(code)
 }
 

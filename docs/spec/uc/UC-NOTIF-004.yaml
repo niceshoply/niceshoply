@@ -1,0 +1,22 @@
+id: UC-NOTIF-004
+title: 发送失败按上限重试并最终 sent；无收件人跳过；SMTP 禁用不报错
+requirement: [REQ-NICESHOPLY-051]
+system: niceshoply
+priority: P0
+given:
+- 存在待通知的 Outbox 事件
+- SMTP 发送器第一次发送失败、第二次成功
+when:
+- 连续两次调用 ProcessOnce
+then:
+- 第一次失败后通知记录为 pending、attempts 递增、last_error 记录，不投递
+- 第二次重试成功，通知记录 status=sent、attempts 递增到 2
+- 无收件人的事件记录为 skipped 不报错；SMTP 未配置（Sender=nil）时 ProcessOnce 直接跳过不报错
+tests:
+- path: niceshoply/api/tests/integration/notification_test.go
+  name: TestNotificationRetryAndSkip
+  type: integration
+- path: niceshoply/api/tests/integration/notification_test.go
+  name: TestNotificationIngestRobustness
+  type: integration
+status: passing

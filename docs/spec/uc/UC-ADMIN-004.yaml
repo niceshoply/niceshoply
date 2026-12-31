@@ -1,0 +1,71 @@
+id: UC-ADMIN-004
+title: Admin 后台包管理与发布者公钥界面：从包安装（local_dir/zip_file/git/registry/上传 ZIP）与来源字段校验、升级/回滚（空 body）、版本历史游标分页、发布者 Ed25519 公钥列表/新增/吊销与错误码中文提示
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 管理员已登录并拥有 extensions:install / extensions:manage 权限（/extensions 与 /extensions/publisher-keys 页面可访问）
+  - 后端包管理与本地 Registry、发布者公钥端点及 ExtensionPackageRequest/ExtensionPackageResult/ExtensionVersion/ExtensionPublisherKey 契约（RFC-2027-005）已发布
+when:
+  - 管理员在「从包安装」选择 local_dir/zip_file/git/registry/上传 ZIP 并填写各自字段（path、url+ref+subdir、id+version、file+signature、allow_unsigned、granted_capabilities）
+  - 管理员提交合法/非法来源表单（缺 path、ref 以 - 开头、subdir 含 .. 或反斜杠、registry id 非反向域名、version 非 SemVer、空文件、超过 64 MiB）
+  - 管理员上传 ZIP 遇到 201、401、422（EXT_SIGNATURE_REQUIRED）或网络异常
+  - 管理员对行内扩展打开升级弹层并提交，或确认回滚（空 body 或显式 granted_capabilities）
+  - 管理员在 /extensions/publisher-keys 查看公钥列表、新增 name + Ed25519 PEM 公钥（合法/私钥/缺块/重名）、二次确认后吊销公钥、加载更多
+  - API 返回 409（CONFLICT_NO_PREVIOUS_VERSION/CONFLICT_DUPLICATE）、422/503 或 401、列表为空
+then:
+  - buildPackageRequest 只发送当前来源允许的字段（local_dir/zip_file 仅 path；git 为 url+可选 ref/subdir；registry 为 id+可选 version；allow_unsigned 仅 true 时发送；signature 去空白；granted_capabilities 逗号/空白拆分去重）；upload 来源不构造 JSON 请求体
+  - validatePackageDraft 在本地拦截缺必填项、危险 ref、非法 subdir、非法 registry id/version，不通过时不发请求
+  - 包安装 POST /api/admin/v1/extension-packages、升级 POST …/{id}/upgrade 携带来源 JSON、Idempotency-Key 与管理员 Bearer；回滚 POST …/{id}/rollback 允许空 body，空数组同样不发 body
+  - 上传 ZIP 直接 fetch POST /api/admin/v1/extension-packages/upload，FormData 字段 file 必填、signature 与 allow_unsigned 仅按值附加，携带 Authorization 与 Idempotency-Key 且不手动设置 Content-Type；缺省选项不发送 signature/allow_unsigned；空文件/超大文件本地拦截不发请求
+  - 上传遇 401 清除本地 token 并跳转 /login；422 EXT_SIGNATURE_REQUIRED 映射为「该运行时类型必须提供有效签名…：后端 message」；成功 201 展示 signature_status、版本与校验和前缀
+  - 版本历史 GET …/{id}/versions?limit=&cursor= 返回 items 与 next_cursor 并由前端用 mergeExtensionVersions 去重拼接
+  - 发布者公钥列表 GET /api/admin/v1/extension-publisher-keys?limit=&cursor= 游标分页；新增 POST 携带 {name, public_key_pem} 与幂等键（PEM 必须含 BEGIN/END PUBLIC KEY 且拒绝私钥/多块）；吊销 DELETE …/{keyId} 幂等返回 200 更新状态为 revoked
+  - 错误码（CONFLICT_NO_PREVIOUS_VERSION、CONFLICT_DUPLICATE、EXT_UNSIGNED_NOT_ALLOWED、EXT_PACKAGE_INVALID 等）映射为中文提示并保留后端 message；空列表与错误态显示对应提示与重试
+tests:
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: buildPackageRequest 仅包含当前来源允许的字段
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: validatePackageDraft 校验来源必填项、ref、subdir 与 registry id
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: parseCapabilityList 拆分逗号空白并去重保序
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: installExtensionPackage 发送来源 JSON 与 Idempotency-Key
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: uploadExtensionPackage 发送 multipart FormData 且不手动设置 Content-Type
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: uploadExtensionPackage 缺省选项不发送 signature 与 allow_unsigned 字段
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: uploadExtensionPackage 前置校验失败时不发请求
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: uploadExtensionPackage 遇到 401 清除 token 并跳转 /login
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: uploadExtensionPackage 映射 422 签名错误为中文提示并保留后端 message
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: upgradeExtension 发送 POST 请求体与幂等头到 upgrade 路径
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: rollbackExtension 允许空 body 并支持 granted_capabilities
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: listExtensionVersions 构造游标分页查询串并规范化 next_cursor
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: listPublisherKeys 构造游标分页并规范化 next_cursor
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: createPublisherKey 与 revokePublisherKey 发送 POST/DELETE 幂等请求
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: validatePublisherKeyDraft 与 buildPublisherKeyRequest 校验 PEM 并拒绝私钥
+    type: unit
+status: passing

@@ -1,0 +1,45 @@
+{
+  "template": "cart",
+  "sections": [
+    {
+      "key": "header",
+      "type": "header",
+      "settings": {
+        "logo": "",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "items",
+      "type": "cart-items",
+      "settings": { "show_image": true, "show_sku": true, "show_quantity_edit": true },
+      "blocks": []
+    },
+    {
+      "key": "summary",
+      "type": "cart-summary",
+      "settings": { "show_note": true, "show_coupon": true },
+      "blocks": []
+    },
+    {
+      "key": "checkout",
+      "type": "cart-checkout-button",
+      "settings": { "label": "Checkout" },
+      "blocks": []
+    },
+    {
+      "key": "footer",
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "",
+        "show_payment_icons": false
+      },
+      "blocks": []
+    }
+  ]
+}

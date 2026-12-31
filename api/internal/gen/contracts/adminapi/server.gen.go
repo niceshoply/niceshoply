@@ -21,6 +21,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdminBrandStatus.
+const (
+	AdminBrandStatusActive AdminBrandStatus = "active"
+	AdminBrandStatusHidden AdminBrandStatus = "hidden"
+)
+
+// Valid indicates whether the value is a known member of the AdminBrandStatus enum.
+func (e AdminBrandStatus) Valid() bool {
+	switch e {
+	case AdminBrandStatusActive:
+		return true
+	case AdminBrandStatusHidden:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminOptionType.
 const (
 	AdminOptionTypeInput    AdminOptionType = "input"
@@ -57,6 +75,30 @@ func (e AdminProductStatus) Valid() bool {
 	case AdminProductStatusPublished:
 		return true
 	case AdminProductStatusUnpublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSlotSlot.
+const (
+	AdminSlotSlotOrderDetailsCard   AdminSlotSlot = "order.details.card"
+	AdminSlotSlotOrdersIndexBulk    AdminSlotSlot = "orders.index.bulk"
+	AdminSlotSlotProductDetailsCard AdminSlotSlot = "product.details.card"
+	AdminSlotSlotSettingsPage       AdminSlotSlot = "settings.page"
+)
+
+// Valid indicates whether the value is a known member of the AdminSlotSlot enum.
+func (e AdminSlotSlot) Valid() bool {
+	switch e {
+	case AdminSlotSlotOrderDetailsCard:
+		return true
+	case AdminSlotSlotOrdersIndexBulk:
+		return true
+	case AdminSlotSlotProductDetailsCard:
+		return true
+	case AdminSlotSlotSettingsPage:
 		return true
 	default:
 		return false
@@ -141,6 +183,285 @@ func (e AuditLogActorType) Valid() bool {
 	}
 }
 
+// Defines values for BrandInputStatus.
+const (
+	BrandInputStatusActive BrandInputStatus = "active"
+	BrandInputStatusHidden BrandInputStatus = "hidden"
+)
+
+// Valid indicates whether the value is a known member of the BrandInputStatus enum.
+func (e BrandInputStatus) Valid() bool {
+	switch e {
+	case BrandInputStatusActive:
+		return true
+	case BrandInputStatusHidden:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BrandUpdateRequestStatus.
+const (
+	BrandUpdateRequestStatusActive BrandUpdateRequestStatus = "active"
+	BrandUpdateRequestStatusHidden BrandUpdateRequestStatus = "hidden"
+)
+
+// Valid indicates whether the value is a known member of the BrandUpdateRequestStatus enum.
+func (e BrandUpdateRequestStatus) Valid() bool {
+	switch e {
+	case BrandUpdateRequestStatusActive:
+		return true
+	case BrandUpdateRequestStatusHidden:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionInstallationDataDisposition.
+const (
+	Delete ExtensionInstallationDataDisposition = "delete"
+	Retain ExtensionInstallationDataDisposition = "retain"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionInstallationDataDisposition enum.
+func (e ExtensionInstallationDataDisposition) Valid() bool {
+	switch e {
+	case Delete:
+		return true
+	case Retain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionInstallationRuntimeType.
+const (
+	ExtensionInstallationRuntimeTypeRemote  ExtensionInstallationRuntimeType = "remote"
+	ExtensionInstallationRuntimeTypeSidecar ExtensionInstallationRuntimeType = "sidecar"
+	ExtensionInstallationRuntimeTypeWasm    ExtensionInstallationRuntimeType = "wasm"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionInstallationRuntimeType enum.
+func (e ExtensionInstallationRuntimeType) Valid() bool {
+	switch e {
+	case ExtensionInstallationRuntimeTypeRemote:
+		return true
+	case ExtensionInstallationRuntimeTypeSidecar:
+		return true
+	case ExtensionInstallationRuntimeTypeWasm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionInstallationStatus.
+const (
+	ExtensionInstallationStatusDisabled    ExtensionInstallationStatus = "disabled"
+	ExtensionInstallationStatusDiscovered  ExtensionInstallationStatus = "discovered"
+	ExtensionInstallationStatusEnabled     ExtensionInstallationStatus = "enabled"
+	ExtensionInstallationStatusInstalled   ExtensionInstallationStatus = "installed"
+	ExtensionInstallationStatusUninstalled ExtensionInstallationStatus = "uninstalled"
+	ExtensionInstallationStatusUpgrading   ExtensionInstallationStatus = "upgrading"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionInstallationStatus enum.
+func (e ExtensionInstallationStatus) Valid() bool {
+	switch e {
+	case ExtensionInstallationStatusDisabled:
+		return true
+	case ExtensionInstallationStatusDiscovered:
+		return true
+	case ExtensionInstallationStatusEnabled:
+		return true
+	case ExtensionInstallationStatusInstalled:
+		return true
+	case ExtensionInstallationStatusUninstalled:
+		return true
+	case ExtensionInstallationStatusUpgrading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionPackageRequestSourceType.
+const (
+	ExtensionPackageRequestSourceTypeGit      ExtensionPackageRequestSourceType = "git"
+	ExtensionPackageRequestSourceTypeLocalDir ExtensionPackageRequestSourceType = "local_dir"
+	ExtensionPackageRequestSourceTypeRegistry ExtensionPackageRequestSourceType = "registry"
+	ExtensionPackageRequestSourceTypeZipFile  ExtensionPackageRequestSourceType = "zip_file"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionPackageRequestSourceType enum.
+func (e ExtensionPackageRequestSourceType) Valid() bool {
+	switch e {
+	case ExtensionPackageRequestSourceTypeGit:
+		return true
+	case ExtensionPackageRequestSourceTypeLocalDir:
+		return true
+	case ExtensionPackageRequestSourceTypeRegistry:
+		return true
+	case ExtensionPackageRequestSourceTypeZipFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionPackageResultSignatureStatus.
+const (
+	ExtensionPackageResultSignatureStatusNone        ExtensionPackageResultSignatureStatus = "none"
+	ExtensionPackageResultSignatureStatusNotRequired ExtensionPackageResultSignatureStatus = "not_required"
+	ExtensionPackageResultSignatureStatusUnsigned    ExtensionPackageResultSignatureStatus = "unsigned"
+	ExtensionPackageResultSignatureStatusVerified    ExtensionPackageResultSignatureStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionPackageResultSignatureStatus enum.
+func (e ExtensionPackageResultSignatureStatus) Valid() bool {
+	switch e {
+	case ExtensionPackageResultSignatureStatusNone:
+		return true
+	case ExtensionPackageResultSignatureStatusNotRequired:
+		return true
+	case ExtensionPackageResultSignatureStatusUnsigned:
+		return true
+	case ExtensionPackageResultSignatureStatusVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionPublisherKeyAlgorithm.
+const (
+	Ed25519 ExtensionPublisherKeyAlgorithm = "Ed25519"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionPublisherKeyAlgorithm enum.
+func (e ExtensionPublisherKeyAlgorithm) Valid() bool {
+	switch e {
+	case Ed25519:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionPublisherKeyStatus.
+const (
+	ExtensionPublisherKeyStatusActive  ExtensionPublisherKeyStatus = "active"
+	ExtensionPublisherKeyStatusRevoked ExtensionPublisherKeyStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionPublisherKeyStatus enum.
+func (e ExtensionPublisherKeyStatus) Valid() bool {
+	switch e {
+	case ExtensionPublisherKeyStatusActive:
+		return true
+	case ExtensionPublisherKeyStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionVersionRuntimeType.
+const (
+	ExtensionVersionRuntimeTypeRemote  ExtensionVersionRuntimeType = "remote"
+	ExtensionVersionRuntimeTypeSidecar ExtensionVersionRuntimeType = "sidecar"
+	ExtensionVersionRuntimeTypeWasm    ExtensionVersionRuntimeType = "wasm"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionVersionRuntimeType enum.
+func (e ExtensionVersionRuntimeType) Valid() bool {
+	switch e {
+	case ExtensionVersionRuntimeTypeRemote:
+		return true
+	case ExtensionVersionRuntimeTypeSidecar:
+		return true
+	case ExtensionVersionRuntimeTypeWasm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionVersionSignatureStatus.
+const (
+	ExtensionVersionSignatureStatusNone        ExtensionVersionSignatureStatus = "none"
+	ExtensionVersionSignatureStatusNotRequired ExtensionVersionSignatureStatus = "not_required"
+	ExtensionVersionSignatureStatusUnsigned    ExtensionVersionSignatureStatus = "unsigned"
+	ExtensionVersionSignatureStatusVerified    ExtensionVersionSignatureStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionVersionSignatureStatus enum.
+func (e ExtensionVersionSignatureStatus) Valid() bool {
+	switch e {
+	case ExtensionVersionSignatureStatusNone:
+		return true
+	case ExtensionVersionSignatureStatusNotRequired:
+		return true
+	case ExtensionVersionSignatureStatusUnsigned:
+		return true
+	case ExtensionVersionSignatureStatusVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionVersionSourceType.
+const (
+	ExtensionVersionSourceTypeGit      ExtensionVersionSourceType = "git"
+	ExtensionVersionSourceTypeLocalDir ExtensionVersionSourceType = "local_dir"
+	ExtensionVersionSourceTypeManifest ExtensionVersionSourceType = "manifest"
+	ExtensionVersionSourceTypeRegistry ExtensionVersionSourceType = "registry"
+	ExtensionVersionSourceTypeZipFile  ExtensionVersionSourceType = "zip_file"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionVersionSourceType enum.
+func (e ExtensionVersionSourceType) Valid() bool {
+	switch e {
+	case ExtensionVersionSourceTypeGit:
+		return true
+	case ExtensionVersionSourceTypeLocalDir:
+		return true
+	case ExtensionVersionSourceTypeManifest:
+		return true
+	case ExtensionVersionSourceTypeRegistry:
+		return true
+	case ExtensionVersionSourceTypeZipFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionVersionStatus.
+const (
+	ExtensionVersionStatusActive   ExtensionVersionStatus = "active"
+	ExtensionVersionStatusArchived ExtensionVersionStatus = "archived"
+	ExtensionVersionStatusPrevious ExtensionVersionStatus = "previous"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionVersionStatus enum.
+func (e ExtensionVersionStatus) Valid() bool {
+	switch e {
+	case ExtensionVersionStatusActive:
+		return true
+	case ExtensionVersionStatusArchived:
+		return true
+	case ExtensionVersionStatusPrevious:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FulfillmentStatus.
 const (
 	FulfillmentStatusFulfilled          FulfillmentStatus = "fulfilled"
@@ -156,6 +477,30 @@ func (e FulfillmentStatus) Valid() bool {
 	case FulfillmentStatusPartiallyFulfilled:
 		return true
 	case FulfillmentStatusUnfulfilled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MediaAssetContentType.
+const (
+	Imagegif  MediaAssetContentType = "image/gif"
+	Imagejpeg MediaAssetContentType = "image/jpeg"
+	Imagepng  MediaAssetContentType = "image/png"
+	Imagewebp MediaAssetContentType = "image/webp"
+)
+
+// Valid indicates whether the value is a known member of the MediaAssetContentType enum.
+func (e MediaAssetContentType) Valid() bool {
+	switch e {
+	case Imagegif:
+		return true
+	case Imagejpeg:
+		return true
+	case Imagepng:
+		return true
+	case Imagewebp:
 		return true
 	default:
 		return false
@@ -411,6 +756,78 @@ func (e WebhookDeliveryStatus) Valid() bool {
 	}
 }
 
+// Defines values for AdminListAdminSlotsParamsSlot.
+const (
+	AdminListAdminSlotsParamsSlotOrderDetailsCard   AdminListAdminSlotsParamsSlot = "order.details.card"
+	AdminListAdminSlotsParamsSlotOrdersIndexBulk    AdminListAdminSlotsParamsSlot = "orders.index.bulk"
+	AdminListAdminSlotsParamsSlotProductDetailsCard AdminListAdminSlotsParamsSlot = "product.details.card"
+	AdminListAdminSlotsParamsSlotSettingsPage       AdminListAdminSlotsParamsSlot = "settings.page"
+)
+
+// Valid indicates whether the value is a known member of the AdminListAdminSlotsParamsSlot enum.
+func (e AdminListAdminSlotsParamsSlot) Valid() bool {
+	switch e {
+	case AdminListAdminSlotsParamsSlotOrderDetailsCard:
+		return true
+	case AdminListAdminSlotsParamsSlotOrdersIndexBulk:
+		return true
+	case AdminListAdminSlotsParamsSlotProductDetailsCard:
+		return true
+	case AdminListAdminSlotsParamsSlotSettingsPage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminListBrandsParamsStatus.
+const (
+	AdminListBrandsParamsStatusActive AdminListBrandsParamsStatus = "active"
+	AdminListBrandsParamsStatusHidden AdminListBrandsParamsStatus = "hidden"
+)
+
+// Valid indicates whether the value is a known member of the AdminListBrandsParamsStatus enum.
+func (e AdminListBrandsParamsStatus) Valid() bool {
+	switch e {
+	case AdminListBrandsParamsStatusActive:
+		return true
+	case AdminListBrandsParamsStatusHidden:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminListExtensionsParamsStatus.
+const (
+	AdminListExtensionsParamsStatusDisabled    AdminListExtensionsParamsStatus = "disabled"
+	AdminListExtensionsParamsStatusDiscovered  AdminListExtensionsParamsStatus = "discovered"
+	AdminListExtensionsParamsStatusEnabled     AdminListExtensionsParamsStatus = "enabled"
+	AdminListExtensionsParamsStatusInstalled   AdminListExtensionsParamsStatus = "installed"
+	AdminListExtensionsParamsStatusUninstalled AdminListExtensionsParamsStatus = "uninstalled"
+	AdminListExtensionsParamsStatusUpgrading   AdminListExtensionsParamsStatus = "upgrading"
+)
+
+// Valid indicates whether the value is a known member of the AdminListExtensionsParamsStatus enum.
+func (e AdminListExtensionsParamsStatus) Valid() bool {
+	switch e {
+	case AdminListExtensionsParamsStatusDisabled:
+		return true
+	case AdminListExtensionsParamsStatusDiscovered:
+		return true
+	case AdminListExtensionsParamsStatusEnabled:
+		return true
+	case AdminListExtensionsParamsStatusInstalled:
+		return true
+	case AdminListExtensionsParamsStatusUninstalled:
+		return true
+	case AdminListExtensionsParamsStatusUpgrading:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminListProductsParamsStatus.
 const (
 	AdminListProductsParamsStatusDraft       AdminListProductsParamsStatus = "draft"
@@ -468,6 +885,29 @@ type Address struct {
 	PostalCode    *string            `json:"postal_code,omitempty"`
 	Province      *string            `json:"province,omitempty"`
 	RecipientName string             `json:"recipient_name"`
+}
+
+// AdminBrand defines model for AdminBrand.
+type AdminBrand struct {
+	CreatedAt      time.Time          `json:"created_at"`
+	Description    *string            `json:"description,omitempty"`
+	Handle         string             `json:"handle"`
+	Id             openapi_types.UUID `json:"id"`
+	LogoUrl        *string            `json:"logo_url,omitempty"`
+	Name           string             `json:"name"`
+	SeoDescription *string            `json:"seo_description,omitempty"`
+	SeoTitle       *string            `json:"seo_title,omitempty"`
+	Status         AdminBrandStatus   `json:"status"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+}
+
+// AdminBrandStatus defines model for AdminBrand.Status.
+type AdminBrandStatus string
+
+// AdminBrandList defines model for AdminBrandList.
+type AdminBrandList struct {
+	Items      []AdminBrand `json:"items"`
+	NextCursor string       `json:"next_cursor"`
 }
 
 // AdminCancelOrderRequest defines model for AdminCancelOrderRequest.
@@ -570,6 +1010,7 @@ type AdminOrderList struct {
 type AdminProduct struct {
 	Attributes   []ProductAttributeValue `json:"attributes"`
 	Brand        *string                 `json:"brand,omitempty"`
+	BrandId      *openapi_types.UUID     `json:"brand_id,omitempty"`
 	CreatedAt    time.Time               `json:"created_at"`
 	Handle       string                  `json:"handle"`
 	Id           openapi_types.UUID      `json:"id"`
@@ -610,6 +1051,30 @@ type AdminSku struct {
 	Price          Money              `json:"price"`
 	SkuCode        string             `json:"sku_code"`
 	Version        *int64             `json:"version,omitempty"`
+}
+
+// AdminSlot defines model for AdminSlot.
+type AdminSlot struct {
+	// EntryUrl 扩展声明的 iframe 入口（Manifest adminUi.entry，HTTPS）
+	EntryUrl  string    `json:"entry_url"`
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// ExpiresIn 相对有效期（秒）
+	ExpiresIn  int    `json:"expires_in"`
+	PluginId   string `json:"plugin_id"`
+	ResourceId string `json:"resource_id"`
+
+	// SessionToken 现场签发的短期 admin:slot session token（仅存 hash）
+	SessionToken string        `json:"session_token"`
+	Slot         AdminSlotSlot `json:"slot"`
+}
+
+// AdminSlotSlot defines model for AdminSlot.Slot.
+type AdminSlotSlot string
+
+// AdminSlotList defines model for AdminSlotList.
+type AdminSlotList struct {
+	Items []AdminSlot `json:"items"`
 }
 
 // AttributeDefinition defines model for AttributeDefinition.
@@ -675,6 +1140,36 @@ type AuditLogList struct {
 	NextCursor string     `json:"next_cursor"`
 }
 
+// BrandInput defines model for BrandInput.
+type BrandInput struct {
+	Description *string `json:"description,omitempty"`
+	Handle      string  `json:"handle"`
+
+	// LogoUrl 品牌 Logo 地址（http(s) 或站内相对路径，如媒体库 URL）
+	LogoUrl        *string           `json:"logo_url,omitempty"`
+	Name           string            `json:"name"`
+	SeoDescription *string           `json:"seo_description,omitempty"`
+	SeoTitle       *string           `json:"seo_title,omitempty"`
+	Status         *BrandInputStatus `json:"status,omitempty"`
+}
+
+// BrandInputStatus defines model for BrandInput.Status.
+type BrandInputStatus string
+
+// BrandUpdateRequest defines model for BrandUpdateRequest.
+type BrandUpdateRequest struct {
+	Description    *string                   `json:"description,omitempty"`
+	Handle         *string                   `json:"handle,omitempty"`
+	LogoUrl        *string                   `json:"logo_url,omitempty"`
+	Name           *string                   `json:"name,omitempty"`
+	SeoDescription *string                   `json:"seo_description,omitempty"`
+	SeoTitle       *string                   `json:"seo_title,omitempty"`
+	Status         *BrandUpdateRequestStatus `json:"status,omitempty"`
+}
+
+// BrandUpdateRequestStatus defines model for BrandUpdateRequest.Status.
+type BrandUpdateRequestStatus string
+
 // CategoryInput defines model for CategoryInput.
 type CategoryInput struct {
 	Description *string             `json:"description,omitempty"`
@@ -688,14 +1183,17 @@ type CategoryInput struct {
 
 // CreateProductRequest defines model for CreateProductRequest.
 type CreateProductRequest struct {
-	Attributes   *[]ProductAttributeValue `json:"attributes,omitempty"`
-	Brand        *string                  `json:"brand,omitempty"`
-	CategoryIds  *[]openapi_types.UUID    `json:"category_ids,omitempty"`
-	Handle       string                   `json:"handle"`
-	Images       *[]ProductImage          `json:"images,omitempty"`
-	Options      *[]AdminOption           `json:"options,omitempty"`
-	Skus         []SkuInput               `json:"skus"`
-	Translations []LocalizedText          `json:"translations"`
+	Attributes *[]ProductAttributeValue `json:"attributes,omitempty"`
+	Brand      *string                  `json:"brand,omitempty"`
+
+	// BrandId 可选关联品牌 ID（须属于当前租户）；提供时同步将 `brand` 文本设为品牌名（brand_id 优先于 brand）。
+	BrandId      *openapi_types.UUID   `json:"brand_id,omitempty"`
+	CategoryIds  *[]openapi_types.UUID `json:"category_ids,omitempty"`
+	Handle       string                `json:"handle"`
+	Images       *[]ProductImage       `json:"images,omitempty"`
+	Options      *[]AdminOption        `json:"options,omitempty"`
+	Skus         []SkuInput            `json:"skus"`
+	Translations []LocalizedText       `json:"translations"`
 }
 
 // CreateRefundRequest defines model for CreateRefundRequest.
@@ -730,6 +1228,195 @@ type ErrorResponse struct {
 	Details   *[]ErrorDetail `json:"details,omitempty"`
 	Message   string         `json:"message"`
 	RequestId string         `json:"request_id"`
+}
+
+// ExtensionInstallRequest defines model for ExtensionInstallRequest.
+type ExtensionInstallRequest struct {
+	// GrantedCapabilities 可选：管理员安装时授予的 capabilities 子集；省略时授予 Manifest 全部 capabilities
+	GrantedCapabilities *[]string `json:"granted_capabilities,omitempty"`
+
+	// Manifest Plugin Manifest v1（按 contracts/manifests/plugin.schema.json + 语义规则校验）
+	Manifest map[string]any `json:"manifest"`
+
+	// Source 可选来源说明（默认 local）
+	Source *string `json:"source,omitempty"`
+}
+
+// ExtensionInstallation defines model for ExtensionInstallation.
+type ExtensionInstallation struct {
+	// Capabilities Manifest 声明的申请 scope
+	Capabilities    []string                             `json:"capabilities"`
+	DataDisposition ExtensionInstallationDataDisposition `json:"data_disposition"`
+	DisabledAt      *time.Time                           `json:"disabled_at,omitempty"`
+	EnabledAt       *time.Time                           `json:"enabled_at,omitempty"`
+
+	// GrantedCapabilities 管理员已授权的 scope（安装时确定，为 Manifest capabilities 子集）
+	GrantedCapabilities []string                         `json:"granted_capabilities"`
+	Id                  openapi_types.UUID               `json:"id"`
+	InstalledAt         time.Time                        `json:"installed_at"`
+	Name                string                           `json:"name"`
+	PluginId            string                           `json:"plugin_id"`
+	RuntimeType         ExtensionInstallationRuntimeType `json:"runtime_type"`
+	Source              string                           `json:"source"`
+	Status              ExtensionInstallationStatus      `json:"status"`
+	UninstalledAt       *time.Time                       `json:"uninstalled_at,omitempty"`
+	UpdatedAt           time.Time                        `json:"updated_at"`
+	Version             string                           `json:"version"`
+}
+
+// ExtensionInstallationDataDisposition defines model for ExtensionInstallation.DataDisposition.
+type ExtensionInstallationDataDisposition string
+
+// ExtensionInstallationRuntimeType defines model for ExtensionInstallation.RuntimeType.
+type ExtensionInstallationRuntimeType string
+
+// ExtensionInstallationStatus defines model for ExtensionInstallation.Status.
+type ExtensionInstallationStatus string
+
+// ExtensionInstallationList defines model for ExtensionInstallationList.
+type ExtensionInstallationList struct {
+	Items      []ExtensionInstallation `json:"items"`
+	NextCursor string                  `json:"next_cursor"`
+}
+
+// ExtensionPackageRequest defines model for ExtensionPackageRequest.
+type ExtensionPackageRequest struct {
+	// AllowUnsigned 仅当服务端 EXTENSION_ALLOW_UNSIGNED=true 时生效；为 true 时允许未签名 sidecar/wasm 包（标为 unsigned 并审计告警）
+	AllowUnsigned *bool `json:"allow_unsigned,omitempty"`
+
+	// GrantedCapabilities 可选：显式授权的 capabilities 非空子集（安装/升级时管理员确认权限）
+	GrantedCapabilities *[]string `json:"granted_capabilities,omitempty"`
+
+	// Id registry 必填：扩展 id（反向域名）
+	Id *string `json:"id,omitempty"`
+
+	// Path local_dir/zip_file 必填：服务器本地绝对路径，须位于 EXTENSION_SOURCE_ROOTS 允许根内
+	Path *string `json:"path,omitempty"`
+
+	// Ref git 可选：分支/标签（不得以 - 开头）
+	Ref *string `json:"ref,omitempty"`
+
+	// Signature 可选：plugin-kit `.sig` JSON 文本，或裸 base64 Ed25519 签名（隐含 algorithm=Ed25519、checksum=实际包摘要）
+	Signature *string `json:"signature,omitempty"`
+
+	// SourceType 包来源类型
+	SourceType ExtensionPackageRequestSourceType `json:"source_type"`
+
+	// Subdir git 可选：相对仓库根的干净子目录（禁止 ..、反斜杠与绝对路径）
+	Subdir *string `json:"subdir,omitempty"`
+
+	// Url git 必填：https://、http://、ssh://、git@、file:// 或允许根内本地绝对路径
+	Url *string `json:"url,omitempty"`
+
+	// Version registry 可选：SemVer；省略时选择最新 SemVer 版本
+	Version *string `json:"version,omitempty"`
+}
+
+// ExtensionPackageRequestSourceType 包来源类型
+type ExtensionPackageRequestSourceType string
+
+// ExtensionPackageResult defines model for ExtensionPackageResult.
+type ExtensionPackageResult struct {
+	// Checksum `sha256:<lowercase hex>`；ZIP 原始字节（local_dir/git 为确定性打包后的 ZIP 字节）；manifest 直装回滚时可为 null
+	Checksum        string                                `json:"checksum"`
+	Installation    ExtensionInstallation                 `json:"installation"`
+	SignatureKeyId  openapi_types.UUID                    `json:"signature_key_id"`
+	SignatureStatus ExtensionPackageResultSignatureStatus `json:"signature_status"`
+	Version         string                                `json:"version"`
+}
+
+// ExtensionPackageResultSignatureStatus defines model for ExtensionPackageResult.SignatureStatus.
+type ExtensionPackageResultSignatureStatus string
+
+// ExtensionPublisherKey defines model for ExtensionPublisherKey.
+type ExtensionPublisherKey struct {
+	Algorithm ExtensionPublisherKeyAlgorithm `json:"algorithm"`
+	CreatedAt time.Time                      `json:"created_at"`
+
+	// Fingerprint SHA-256(DER) 小写十六进制指纹
+	Fingerprint  string                      `json:"fingerprint"`
+	Id           openapi_types.UUID          `json:"id"`
+	Name         string                      `json:"name"`
+	PublicKeyPem string                      `json:"public_key_pem"`
+	RevokedAt    time.Time                   `json:"revoked_at"`
+	Status       ExtensionPublisherKeyStatus `json:"status"`
+}
+
+// ExtensionPublisherKeyAlgorithm defines model for ExtensionPublisherKey.Algorithm.
+type ExtensionPublisherKeyAlgorithm string
+
+// ExtensionPublisherKeyStatus defines model for ExtensionPublisherKey.Status.
+type ExtensionPublisherKeyStatus string
+
+// ExtensionPublisherKeyList defines model for ExtensionPublisherKeyList.
+type ExtensionPublisherKeyList struct {
+	Items      []ExtensionPublisherKey `json:"items"`
+	NextCursor string                  `json:"next_cursor"`
+}
+
+// ExtensionPublisherKeyRequest defines model for ExtensionPublisherKeyRequest.
+type ExtensionPublisherKeyRequest struct {
+	Name string `json:"name"`
+
+	// PublicKeyPem Ed25519 PKIX 公钥 PEM（`-----BEGIN PUBLIC KEY-----`）
+	PublicKeyPem string `json:"public_key_pem"`
+}
+
+// ExtensionRollbackRequest defines model for ExtensionRollbackRequest.
+type ExtensionRollbackRequest struct {
+	// GrantedCapabilities 可选：显式确认回滚目标的 capabilities 非空子集；省略时按交集规则不得静默扩权
+	GrantedCapabilities *[]string `json:"granted_capabilities,omitempty"`
+}
+
+// ExtensionVersion defines model for ExtensionVersion.
+type ExtensionVersion struct {
+	// Checksum `sha256:<lowercase hex>`；manifest 直装历史行可为 null
+	Checksum        string                          `json:"checksum"`
+	CreatedAt       time.Time                       `json:"created_at"`
+	Id              openapi_types.UUID              `json:"id"`
+	InstallationId  openapi_types.UUID              `json:"installation_id"`
+	PluginId        string                          `json:"plugin_id"`
+	RuntimeType     ExtensionVersionRuntimeType     `json:"runtime_type"`
+	SignatureKeyId  openapi_types.UUID              `json:"signature_key_id"`
+	SignatureStatus ExtensionVersionSignatureStatus `json:"signature_status"`
+	SourceRef       string                          `json:"source_ref"`
+	SourceType      ExtensionVersionSourceType      `json:"source_type"`
+	Status          ExtensionVersionStatus          `json:"status"`
+	Version         string                          `json:"version"`
+}
+
+// ExtensionVersionRuntimeType defines model for ExtensionVersion.RuntimeType.
+type ExtensionVersionRuntimeType string
+
+// ExtensionVersionSignatureStatus defines model for ExtensionVersion.SignatureStatus.
+type ExtensionVersionSignatureStatus string
+
+// ExtensionVersionSourceType defines model for ExtensionVersion.SourceType.
+type ExtensionVersionSourceType string
+
+// ExtensionVersionStatus defines model for ExtensionVersion.Status.
+type ExtensionVersionStatus string
+
+// ExtensionVersionList defines model for ExtensionVersionList.
+type ExtensionVersionList struct {
+	Items      []ExtensionVersion `json:"items"`
+	NextCursor string             `json:"next_cursor"`
+}
+
+// ExtensionWebhook defines model for ExtensionWebhook.
+type ExtensionWebhook struct {
+	Active    bool               `json:"active"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	PluginId  string             `json:"plugin_id"`
+	Topics    []string           `json:"topics"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	Url       string             `json:"url"`
+}
+
+// ExtensionWebhookList defines model for ExtensionWebhookList.
+type ExtensionWebhookList struct {
+	Items []ExtensionWebhook `json:"items"`
 }
 
 // FeatureFlag defines model for FeatureFlag.
@@ -789,6 +1476,34 @@ type LocalizedText struct {
 type LoginRequest struct {
 	Email    openapi_types.Email `json:"email"`
 	Password string              `json:"password"`
+}
+
+// MediaAsset defines model for MediaAsset.
+type MediaAsset struct {
+	ContentType MediaAssetContentType `json:"content_type"`
+	CreatedAt   time.Time             `json:"created_at"`
+
+	// Filename 清洗后的展示文件名（不含路径分隔符/控制字符，仅展示用，不参与存储路径）
+	Filename string             `json:"filename"`
+	Height   *int               `json:"height,omitempty"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Sha256 内容 SHA-256 十六进制（小写）；同时作为公开访问 ETag 的依据
+	Sha256    string `json:"sha256"`
+	SizeBytes int64  `json:"size_bytes"`
+
+	// Url 不可变公开访问地址（由 MediaBaseURL + 租户前缀存储 key 组成）
+	Url   string `json:"url"`
+	Width *int   `json:"width,omitempty"`
+}
+
+// MediaAssetContentType defines model for MediaAsset.ContentType.
+type MediaAssetContentType string
+
+// MediaAssetList defines model for MediaAssetList.
+type MediaAssetList struct {
+	Items      []MediaAsset `json:"items"`
+	NextCursor string       `json:"next_cursor"`
 }
 
 // Money defines model for Money.
@@ -922,6 +1637,86 @@ type StatusHistoryEntry struct {
 // StatusHistoryField defines model for StatusHistoryField.
 type StatusHistoryField string
 
+// ThemeDetail defines model for ThemeDetail.
+type ThemeDetail struct {
+	Pointers ThemePointers  `json:"pointers"`
+	Theme    ThemeSummary   `json:"theme"`
+	Versions []ThemeVersion `json:"versions"`
+}
+
+// ThemeList defines model for ThemeList.
+type ThemeList struct {
+	Items      []ThemeSummary `json:"items"`
+	NextCursor string         `json:"next_cursor"`
+}
+
+// ThemePointer defines model for ThemePointer.
+type ThemePointer struct {
+	Checksum string `json:"checksum"`
+
+	// SettingsData 该槽位保存的主题设置快照
+	SettingsData map[string]any     `json:"settings_data"`
+	ThemeId      openapi_types.UUID `json:"theme_id"`
+	ThemeKey     string             `json:"theme_key"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+	UpdatedBy    openapi_types.UUID `json:"updated_by"`
+	Version      string             `json:"version"`
+	VersionId    openapi_types.UUID `json:"version_id"`
+}
+
+// ThemePointers defines model for ThemePointers.
+type ThemePointers struct {
+	Active   *ThemePointer `json:"active"`
+	Preview  *ThemePointer `json:"preview"`
+	Previous *ThemePointer `json:"previous"`
+}
+
+// ThemeRollbackRequest defines model for ThemeRollbackRequest.
+type ThemeRollbackRequest struct {
+	// SettingsData 可选；提供时覆盖恢复后 active 的 settings_data（省略时恢复 previous 指针的快照）
+	SettingsData *map[string]any `json:"settings_data,omitempty"`
+}
+
+// ThemeSummary defines model for ThemeSummary.
+type ThemeSummary struct {
+	ActiveVersion   string             `json:"active_version"`
+	Id              openapi_types.UUID `json:"id"`
+	Name            string             `json:"name"`
+	PreviewVersion  string             `json:"preview_version"`
+	PreviousVersion string             `json:"previous_version"`
+
+	// ThemeKey 主题 ID（theme.json `id`，如 `com.niceshoply.starter`）
+	ThemeKey     string    `json:"theme_key"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Vendor       string    `json:"vendor"`
+	VersionCount int       `json:"version_count"`
+}
+
+// ThemeVersion defines model for ThemeVersion.
+type ThemeVersion struct {
+	// Checksum `sha256:<hex>` 规范化主题包校验和（与 theme-kit computeThemeChecksum 同构）
+	Checksum  string             `json:"checksum"`
+	CreatedAt time.Time          `json:"created_at"`
+	CreatedBy openapi_types.UUID `json:"created_by"`
+	FileCount int                `json:"file_count"`
+	Id        openapi_types.UUID `json:"id"`
+	SizeBytes int64              `json:"size_bytes"`
+	ThemeId   openapi_types.UUID `json:"theme_id"`
+	ThemeKey  string             `json:"theme_key"`
+
+	// Version SemVer 版本号
+	Version string `json:"version"`
+}
+
+// ThemeVersionRequest defines model for ThemeVersionRequest.
+type ThemeVersionRequest struct {
+	// SettingsData 可选；省略时写入 `{}`（preview 与 activate 一致）
+	SettingsData *map[string]any `json:"settings_data,omitempty"`
+
+	// Version 目标版本（SemVer，须为该主题已发布版本）
+	Version string `json:"version"`
+}
+
 // TokenResponse defines model for TokenResponse.
 type TokenResponse struct {
 	AccessToken  string                 `json:"access_token"`
@@ -947,13 +1742,16 @@ type UpdateFeatureFlagRequest struct {
 
 // UpdateProductRequest defines model for UpdateProductRequest.
 type UpdateProductRequest struct {
-	Attributes   *[]ProductAttributeValue `json:"attributes,omitempty"`
-	Brand        *string                  `json:"brand,omitempty"`
-	CategoryIds  *[]openapi_types.UUID    `json:"category_ids,omitempty"`
-	Handle       *string                  `json:"handle,omitempty"`
-	Images       *[]ProductImage          `json:"images,omitempty"`
-	Translations *[]LocalizedText         `json:"translations,omitempty"`
-	Version      int64                    `json:"version"`
+	Attributes *[]ProductAttributeValue `json:"attributes,omitempty"`
+	Brand      *string                  `json:"brand,omitempty"`
+
+	// BrandId 可选关联品牌 ID（UUID，须属于当前租户）；提供时同步将 `brand` 文本设为品牌名；传空字符串表示解除品牌关联（保留现有 `brand` 文本）；未提供保持不变。
+	BrandId      *string               `json:"brand_id,omitempty"`
+	CategoryIds  *[]openapi_types.UUID `json:"category_ids,omitempty"`
+	Handle       *string               `json:"handle,omitempty"`
+	Images       *[]ProductImage       `json:"images,omitempty"`
+	Translations *[]LocalizedText      `json:"translations,omitempty"`
+	Version      int64                 `json:"version"`
 }
 
 // WebhookDelivery defines model for WebhookDelivery.
@@ -980,8 +1778,17 @@ type WebhookDeliveryList struct {
 	NextCursor string            `json:"next_cursor"`
 }
 
+// BrandId defines model for BrandId.
+type BrandId = openapi_types.UUID
+
+// ExtensionInstallationId defines model for ExtensionInstallationId.
+type ExtensionInstallationId = openapi_types.UUID
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
+
+// MediaAssetId defines model for MediaAssetId.
+type MediaAssetId = openapi_types.UUID
 
 // OrderId defines model for OrderId.
 type OrderId = openapi_types.UUID
@@ -989,8 +1796,14 @@ type OrderId = openapi_types.UUID
 // ProductId defines model for ProductId.
 type ProductId = openapi_types.UUID
 
+// PublisherKeyId defines model for PublisherKeyId.
+type PublisherKeyId = openapi_types.UUID
+
 // RequestId defines model for RequestId.
 type RequestId = openapi_types.UUID
+
+// ThemeId defines model for ThemeId.
+type ThemeId = openapi_types.UUID
 
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorResponse
@@ -1004,6 +1817,9 @@ type Forbidden = ErrorResponse
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
 
+// ServiceUnavailable defines model for ServiceUnavailable.
+type ServiceUnavailable = ErrorResponse
+
 // TooManyRequests defines model for TooManyRequests.
 type TooManyRequests = ErrorResponse
 
@@ -1012,6 +1828,15 @@ type Unauthorized = ErrorResponse
 
 // Unprocessable defines model for Unprocessable.
 type Unprocessable = ErrorResponse
+
+// AdminListAdminSlotsParams defines parameters for AdminListAdminSlots.
+type AdminListAdminSlotsParams struct {
+	Slot       AdminListAdminSlotsParamsSlot `form:"slot" json:"slot"`
+	ResourceId string                        `form:"resource_id" json:"resource_id"`
+}
+
+// AdminListAdminSlotsParamsSlot defines parameters for AdminListAdminSlots.
+type AdminListAdminSlotsParamsSlot string
 
 // AdminCreateAttributeDefinitionParams defines parameters for AdminCreateAttributeDefinition.
 type AdminCreateAttributeDefinitionParams struct {
@@ -1031,6 +1856,31 @@ type AdminLoginParams struct {
 	XRequestId *RequestId `json:"X-Request-Id,omitempty"`
 }
 
+// AdminListBrandsParams defines parameters for AdminListBrands.
+type AdminListBrandsParams struct {
+	Status *AdminListBrandsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminListBrandsParamsStatus defines parameters for AdminListBrands.
+type AdminListBrandsParamsStatus string
+
+// AdminCreateBrandParams defines parameters for AdminCreateBrand.
+type AdminCreateBrandParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminDeleteBrandParams defines parameters for AdminDeleteBrand.
+type AdminDeleteBrandParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminUpdateBrandParams defines parameters for AdminUpdateBrand.
+type AdminUpdateBrandParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // AdminCreateCategoryParams defines parameters for AdminCreateCategory.
 type AdminCreateCategoryParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
@@ -1046,6 +1896,85 @@ type AdminUpdateCategoryParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// AdminInstallExtensionPackageParams defines parameters for AdminInstallExtensionPackage.
+type AdminInstallExtensionPackageParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminUploadExtensionPackageMultipartBody defines body for AdminUploadExtensionPackage for multipart/form-data ContentType.
+type AdminUploadExtensionPackageMultipartBody struct {
+	AllowUnsigned *bool              `json:"allow_unsigned,omitempty"`
+	File          openapi_types.File `json:"file"`
+	Signature     *string            `json:"signature,omitempty"`
+}
+
+// AdminUploadExtensionPackageParams defines parameters for AdminUploadExtensionPackage.
+type AdminUploadExtensionPackageParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminListExtensionPublisherKeysParams defines parameters for AdminListExtensionPublisherKeys.
+type AdminListExtensionPublisherKeysParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminCreateExtensionPublisherKeyParams defines parameters for AdminCreateExtensionPublisherKey.
+type AdminCreateExtensionPublisherKeyParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminRevokeExtensionPublisherKeyParams defines parameters for AdminRevokeExtensionPublisherKey.
+type AdminRevokeExtensionPublisherKeyParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminListExtensionsParams defines parameters for AdminListExtensions.
+type AdminListExtensionsParams struct {
+	Status *AdminListExtensionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int                             `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string                          `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminListExtensionsParamsStatus defines parameters for AdminListExtensions.
+type AdminListExtensionsParamsStatus string
+
+// AdminInstallExtensionParams defines parameters for AdminInstallExtension.
+type AdminInstallExtensionParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminUninstallExtensionParams defines parameters for AdminUninstallExtension.
+type AdminUninstallExtensionParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminDisableExtensionParams defines parameters for AdminDisableExtension.
+type AdminDisableExtensionParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminEnableExtensionParams defines parameters for AdminEnableExtension.
+type AdminEnableExtensionParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminRollbackExtensionParams defines parameters for AdminRollbackExtension.
+type AdminRollbackExtensionParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminUpgradeExtensionParams defines parameters for AdminUpgradeExtension.
+type AdminUpgradeExtensionParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminListExtensionVersionsParams defines parameters for AdminListExtensionVersions.
+type AdminListExtensionVersionsParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // AdminUpdateFeatureFlagParams defines parameters for AdminUpdateFeatureFlag.
 type AdminUpdateFeatureFlagParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
@@ -1059,6 +1988,22 @@ type AdminListInventoryParams struct {
 
 // AdminAdjustInventoryParams defines parameters for AdminAdjustInventory.
 type AdminAdjustInventoryParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminListMediaAssetsParams defines parameters for AdminListMediaAssets.
+type AdminListMediaAssetsParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminUploadMediaAssetMultipartBody defines body for AdminUploadMediaAsset for multipart/form-data ContentType.
+type AdminUploadMediaAssetMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// AdminDeleteMediaAssetParams defines parameters for AdminDeleteMediaAsset.
+type AdminDeleteMediaAssetParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
@@ -1137,6 +2082,37 @@ type AdminListRedirectsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// AdminListThemesParams defines parameters for AdminListThemes.
+type AdminListThemesParams struct {
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// AdminPublishThemeMultipartBody defines body for AdminPublishTheme for multipart/form-data ContentType.
+type AdminPublishThemeMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// AdminPublishThemeParams defines parameters for AdminPublishTheme.
+type AdminPublishThemeParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminRollbackThemeParams defines parameters for AdminRollbackTheme.
+type AdminRollbackThemeParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminActivateThemeParams defines parameters for AdminActivateTheme.
+type AdminActivateThemeParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AdminPreviewThemeParams defines parameters for AdminPreviewTheme.
+type AdminPreviewThemeParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // AdminListWebhookDeliveriesParams defines parameters for AdminListWebhookDeliveries.
 type AdminListWebhookDeliveriesParams struct {
 	Status *AdminListWebhookDeliveriesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -1158,17 +2134,44 @@ type AdminCreateAttributeDefinitionJSONRequestBody = AttributeDefinitionInput
 // AdminLoginJSONRequestBody defines body for AdminLogin for application/json ContentType.
 type AdminLoginJSONRequestBody = LoginRequest
 
+// AdminCreateBrandJSONRequestBody defines body for AdminCreateBrand for application/json ContentType.
+type AdminCreateBrandJSONRequestBody = BrandInput
+
+// AdminUpdateBrandJSONRequestBody defines body for AdminUpdateBrand for application/json ContentType.
+type AdminUpdateBrandJSONRequestBody = BrandUpdateRequest
+
 // AdminCreateCategoryJSONRequestBody defines body for AdminCreateCategory for application/json ContentType.
 type AdminCreateCategoryJSONRequestBody = CategoryInput
 
 // AdminUpdateCategoryJSONRequestBody defines body for AdminUpdateCategory for application/json ContentType.
 type AdminUpdateCategoryJSONRequestBody = CategoryInput
 
+// AdminInstallExtensionPackageJSONRequestBody defines body for AdminInstallExtensionPackage for application/json ContentType.
+type AdminInstallExtensionPackageJSONRequestBody = ExtensionPackageRequest
+
+// AdminUploadExtensionPackageMultipartRequestBody defines body for AdminUploadExtensionPackage for multipart/form-data ContentType.
+type AdminUploadExtensionPackageMultipartRequestBody AdminUploadExtensionPackageMultipartBody
+
+// AdminCreateExtensionPublisherKeyJSONRequestBody defines body for AdminCreateExtensionPublisherKey for application/json ContentType.
+type AdminCreateExtensionPublisherKeyJSONRequestBody = ExtensionPublisherKeyRequest
+
+// AdminInstallExtensionJSONRequestBody defines body for AdminInstallExtension for application/json ContentType.
+type AdminInstallExtensionJSONRequestBody = ExtensionInstallRequest
+
+// AdminRollbackExtensionJSONRequestBody defines body for AdminRollbackExtension for application/json ContentType.
+type AdminRollbackExtensionJSONRequestBody = ExtensionRollbackRequest
+
+// AdminUpgradeExtensionJSONRequestBody defines body for AdminUpgradeExtension for application/json ContentType.
+type AdminUpgradeExtensionJSONRequestBody = ExtensionPackageRequest
+
 // AdminUpdateFeatureFlagJSONRequestBody defines body for AdminUpdateFeatureFlag for application/json ContentType.
 type AdminUpdateFeatureFlagJSONRequestBody = UpdateFeatureFlagRequest
 
 // AdminAdjustInventoryJSONRequestBody defines body for AdminAdjustInventory for application/json ContentType.
 type AdminAdjustInventoryJSONRequestBody = InventoryAdjustRequest
+
+// AdminUploadMediaAssetMultipartRequestBody defines body for AdminUploadMediaAsset for multipart/form-data ContentType.
+type AdminUploadMediaAssetMultipartRequestBody AdminUploadMediaAssetMultipartBody
 
 // AdminCancelOrderJSONRequestBody defines body for AdminCancelOrder for application/json ContentType.
 type AdminCancelOrderJSONRequestBody = AdminCancelOrderRequest
@@ -1191,8 +2194,23 @@ type AdminAddSkuJSONRequestBody = SkuInput
 // AdminUpdateSkuJSONRequestBody defines body for AdminUpdateSku for application/json ContentType.
 type AdminUpdateSkuJSONRequestBody = SkuInput
 
+// AdminPublishThemeMultipartRequestBody defines body for AdminPublishTheme for multipart/form-data ContentType.
+type AdminPublishThemeMultipartRequestBody AdminPublishThemeMultipartBody
+
+// AdminRollbackThemeJSONRequestBody defines body for AdminRollbackTheme for application/json ContentType.
+type AdminRollbackThemeJSONRequestBody = ThemeRollbackRequest
+
+// AdminActivateThemeJSONRequestBody defines body for AdminActivateTheme for application/json ContentType.
+type AdminActivateThemeJSONRequestBody = ThemeVersionRequest
+
+// AdminPreviewThemeJSONRequestBody defines body for AdminPreviewTheme for application/json ContentType.
+type AdminPreviewThemeJSONRequestBody = ThemeVersionRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// AdminListAdminSlots 后台 Slot 列表与短期 session token
+	// (GET /api/admin/v1/admin-slots)
+	AdminListAdminSlots(w http.ResponseWriter, r *http.Request, params AdminListAdminSlotsParams)
 	// AdminListAttributeDefinitions 属性定义列表
 	// (GET /api/admin/v1/attributes)
 	AdminListAttributeDefinitions(w http.ResponseWriter, r *http.Request)
@@ -1208,6 +2226,21 @@ type ServerInterface interface {
 	// GetAdminMe 当前管理员
 	// (GET /api/admin/v1/auth/me)
 	GetAdminMe(w http.ResponseWriter, r *http.Request)
+	// AdminListBrands 品牌列表
+	// (GET /api/admin/v1/brands)
+	AdminListBrands(w http.ResponseWriter, r *http.Request, params AdminListBrandsParams)
+	// AdminCreateBrand 创建品牌
+	// (POST /api/admin/v1/brands)
+	AdminCreateBrand(w http.ResponseWriter, r *http.Request, params AdminCreateBrandParams)
+	// AdminDeleteBrand 删除品牌
+	// (DELETE /api/admin/v1/brands/{brandId})
+	AdminDeleteBrand(w http.ResponseWriter, r *http.Request, brandId BrandId, params AdminDeleteBrandParams)
+	// AdminGetBrand 品牌详情
+	// (GET /api/admin/v1/brands/{brandId})
+	AdminGetBrand(w http.ResponseWriter, r *http.Request, brandId BrandId)
+	// AdminUpdateBrand 更新品牌（部分更新）
+	// (PATCH /api/admin/v1/brands/{brandId})
+	AdminUpdateBrand(w http.ResponseWriter, r *http.Request, brandId BrandId, params AdminUpdateBrandParams)
 	// AdminListCategories 分类列表
 	// (GET /api/admin/v1/categories)
 	AdminListCategories(w http.ResponseWriter, r *http.Request)
@@ -1220,6 +2253,51 @@ type ServerInterface interface {
 	// AdminUpdateCategory 更新分类
 	// (PATCH /api/admin/v1/categories/{categoryId})
 	AdminUpdateCategory(w http.ResponseWriter, r *http.Request, categoryId openapi_types.UUID, params AdminUpdateCategoryParams)
+	// AdminInstallExtensionPackage 从本地目录/ZIP/Git/本地 Registry 安装扩展包
+	// (POST /api/admin/v1/extension-packages)
+	AdminInstallExtensionPackage(w http.ResponseWriter, r *http.Request, params AdminInstallExtensionPackageParams)
+	// AdminUploadExtensionPackage 上传 ZIP 包安装扩展（multipart/form-data）
+	// (POST /api/admin/v1/extension-packages/upload)
+	AdminUploadExtensionPackage(w http.ResponseWriter, r *http.Request, params AdminUploadExtensionPackageParams)
+	// AdminListExtensionPublisherKeys 发布者信任公钥列表
+	// (GET /api/admin/v1/extension-publisher-keys)
+	AdminListExtensionPublisherKeys(w http.ResponseWriter, r *http.Request, params AdminListExtensionPublisherKeysParams)
+	// AdminCreateExtensionPublisherKey 添加发布者信任公钥
+	// (POST /api/admin/v1/extension-publisher-keys)
+	AdminCreateExtensionPublisherKey(w http.ResponseWriter, r *http.Request, params AdminCreateExtensionPublisherKeyParams)
+	// AdminRevokeExtensionPublisherKey 撤销发布者信任公钥
+	// (DELETE /api/admin/v1/extension-publisher-keys/{keyId})
+	AdminRevokeExtensionPublisherKey(w http.ResponseWriter, r *http.Request, keyId PublisherKeyId, params AdminRevokeExtensionPublisherKeyParams)
+	// AdminListExtensions 扩展安装列表
+	// (GET /api/admin/v1/extensions)
+	AdminListExtensions(w http.ResponseWriter, r *http.Request, params AdminListExtensionsParams)
+	// AdminInstallExtension 安装扩展（校验 Manifest）
+	// (POST /api/admin/v1/extensions)
+	AdminInstallExtension(w http.ResponseWriter, r *http.Request, params AdminInstallExtensionParams)
+	// AdminUninstallExtension 卸载扩展
+	// (DELETE /api/admin/v1/extensions/{installationId})
+	AdminUninstallExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminUninstallExtensionParams)
+	// AdminGetExtension 扩展安装详情
+	// (GET /api/admin/v1/extensions/{installationId})
+	AdminGetExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId)
+	// AdminDisableExtension 禁用扩展（Kill Switch）
+	// (POST /api/admin/v1/extensions/{installationId}/disable)
+	AdminDisableExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminDisableExtensionParams)
+	// AdminEnableExtension 启用扩展
+	// (POST /api/admin/v1/extensions/{installationId}/enable)
+	AdminEnableExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminEnableExtensionParams)
+	// AdminRollbackExtension 回滚扩展到上一版本
+	// (POST /api/admin/v1/extensions/{installationId}/rollback)
+	AdminRollbackExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminRollbackExtensionParams)
+	// AdminUpgradeExtension 升级扩展安装
+	// (POST /api/admin/v1/extensions/{installationId}/upgrade)
+	AdminUpgradeExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminUpgradeExtensionParams)
+	// AdminListExtensionVersions 扩展版本历史
+	// (GET /api/admin/v1/extensions/{installationId}/versions)
+	AdminListExtensionVersions(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminListExtensionVersionsParams)
+	// AdminListExtensionWebhooks 扩展 Webhook 订阅摘要
+	// (GET /api/admin/v1/extensions/{installationId}/webhooks)
+	AdminListExtensionWebhooks(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId)
 	// AdminListFeatureFlags 特性开关列表
 	// (GET /api/admin/v1/feature-flags)
 	AdminListFeatureFlags(w http.ResponseWriter, r *http.Request)
@@ -1232,6 +2310,18 @@ type ServerInterface interface {
 	// AdminAdjustInventory 调整在库库存
 	// (POST /api/admin/v1/inventory/{skuId}/adjust)
 	AdminAdjustInventory(w http.ResponseWriter, r *http.Request, skuId openapi_types.UUID, params AdminAdjustInventoryParams)
+	// AdminListMediaAssets 媒体资产列表
+	// (GET /api/admin/v1/media/assets)
+	AdminListMediaAssets(w http.ResponseWriter, r *http.Request, params AdminListMediaAssetsParams)
+	// AdminUploadMediaAsset 上传媒体资产（multipart/form-data）
+	// (POST /api/admin/v1/media/assets)
+	AdminUploadMediaAsset(w http.ResponseWriter, r *http.Request)
+	// AdminDeleteMediaAsset 删除媒体资产
+	// (DELETE /api/admin/v1/media/assets/{assetId})
+	AdminDeleteMediaAsset(w http.ResponseWriter, r *http.Request, assetId MediaAssetId, params AdminDeleteMediaAssetParams)
+	// AdminGetMediaAsset 媒体资产详情
+	// (GET /api/admin/v1/media/assets/{assetId})
+	AdminGetMediaAsset(w http.ResponseWriter, r *http.Request, assetId MediaAssetId)
 	// AdminListOrders 订单列表
 	// (GET /api/admin/v1/orders)
 	AdminListOrders(w http.ResponseWriter, r *http.Request, params AdminListOrdersParams)
@@ -1280,6 +2370,27 @@ type ServerInterface interface {
 	// AdminGetRefund 退款单详情
 	// (GET /api/admin/v1/refunds/{refundId})
 	AdminGetRefund(w http.ResponseWriter, r *http.Request, refundId openapi_types.UUID)
+	// AdminListThemes 主题列表
+	// (GET /api/admin/v1/themes)
+	AdminListThemes(w http.ResponseWriter, r *http.Request, params AdminListThemesParams)
+	// AdminPublishTheme 发布主题版本包（multipart/form-data）
+	// (POST /api/admin/v1/themes)
+	AdminPublishTheme(w http.ResponseWriter, r *http.Request, params AdminPublishThemeParams)
+	// AdminRollbackTheme 回滚到上一个激活版本
+	// (POST /api/admin/v1/themes/rollback)
+	AdminRollbackTheme(w http.ResponseWriter, r *http.Request, params AdminRollbackThemeParams)
+	// AdminGetThemeState 当前主题指针状态
+	// (GET /api/admin/v1/themes/state)
+	AdminGetThemeState(w http.ResponseWriter, r *http.Request)
+	// AdminGetTheme 主题详情
+	// (GET /api/admin/v1/themes/{themeId})
+	AdminGetTheme(w http.ResponseWriter, r *http.Request, themeId ThemeId)
+	// AdminActivateTheme 激活指定版本
+	// (POST /api/admin/v1/themes/{themeId}/activate)
+	AdminActivateTheme(w http.ResponseWriter, r *http.Request, themeId ThemeId, params AdminActivateThemeParams)
+	// AdminPreviewTheme 预览指定版本
+	// (POST /api/admin/v1/themes/{themeId}/preview)
+	AdminPreviewTheme(w http.ResponseWriter, r *http.Request, themeId ThemeId, params AdminPreviewThemeParams)
 	// AdminListWebhookDeliveries Webhook 投递记录
 	// (GET /api/admin/v1/webhook-deliveries)
 	AdminListWebhookDeliveries(w http.ResponseWriter, r *http.Request, params AdminListWebhookDeliveriesParams)
@@ -1290,6 +2401,12 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// AdminListAdminSlots 后台 Slot 列表与短期 session token
+// (GET /api/admin/v1/admin-slots)
+func (_ Unimplemented) AdminListAdminSlots(w http.ResponseWriter, r *http.Request, params AdminListAdminSlotsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // AdminListAttributeDefinitions 属性定义列表
 // (GET /api/admin/v1/attributes)
@@ -1321,6 +2438,36 @@ func (_ Unimplemented) GetAdminMe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AdminListBrands 品牌列表
+// (GET /api/admin/v1/brands)
+func (_ Unimplemented) AdminListBrands(w http.ResponseWriter, r *http.Request, params AdminListBrandsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminCreateBrand 创建品牌
+// (POST /api/admin/v1/brands)
+func (_ Unimplemented) AdminCreateBrand(w http.ResponseWriter, r *http.Request, params AdminCreateBrandParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminDeleteBrand 删除品牌
+// (DELETE /api/admin/v1/brands/{brandId})
+func (_ Unimplemented) AdminDeleteBrand(w http.ResponseWriter, r *http.Request, brandId BrandId, params AdminDeleteBrandParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminGetBrand 品牌详情
+// (GET /api/admin/v1/brands/{brandId})
+func (_ Unimplemented) AdminGetBrand(w http.ResponseWriter, r *http.Request, brandId BrandId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminUpdateBrand 更新品牌（部分更新）
+// (PATCH /api/admin/v1/brands/{brandId})
+func (_ Unimplemented) AdminUpdateBrand(w http.ResponseWriter, r *http.Request, brandId BrandId, params AdminUpdateBrandParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AdminListCategories 分类列表
 // (GET /api/admin/v1/categories)
 func (_ Unimplemented) AdminListCategories(w http.ResponseWriter, r *http.Request) {
@@ -1345,6 +2492,96 @@ func (_ Unimplemented) AdminUpdateCategory(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AdminInstallExtensionPackage 从本地目录/ZIP/Git/本地 Registry 安装扩展包
+// (POST /api/admin/v1/extension-packages)
+func (_ Unimplemented) AdminInstallExtensionPackage(w http.ResponseWriter, r *http.Request, params AdminInstallExtensionPackageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminUploadExtensionPackage 上传 ZIP 包安装扩展（multipart/form-data）
+// (POST /api/admin/v1/extension-packages/upload)
+func (_ Unimplemented) AdminUploadExtensionPackage(w http.ResponseWriter, r *http.Request, params AdminUploadExtensionPackageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListExtensionPublisherKeys 发布者信任公钥列表
+// (GET /api/admin/v1/extension-publisher-keys)
+func (_ Unimplemented) AdminListExtensionPublisherKeys(w http.ResponseWriter, r *http.Request, params AdminListExtensionPublisherKeysParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminCreateExtensionPublisherKey 添加发布者信任公钥
+// (POST /api/admin/v1/extension-publisher-keys)
+func (_ Unimplemented) AdminCreateExtensionPublisherKey(w http.ResponseWriter, r *http.Request, params AdminCreateExtensionPublisherKeyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminRevokeExtensionPublisherKey 撤销发布者信任公钥
+// (DELETE /api/admin/v1/extension-publisher-keys/{keyId})
+func (_ Unimplemented) AdminRevokeExtensionPublisherKey(w http.ResponseWriter, r *http.Request, keyId PublisherKeyId, params AdminRevokeExtensionPublisherKeyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListExtensions 扩展安装列表
+// (GET /api/admin/v1/extensions)
+func (_ Unimplemented) AdminListExtensions(w http.ResponseWriter, r *http.Request, params AdminListExtensionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminInstallExtension 安装扩展（校验 Manifest）
+// (POST /api/admin/v1/extensions)
+func (_ Unimplemented) AdminInstallExtension(w http.ResponseWriter, r *http.Request, params AdminInstallExtensionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminUninstallExtension 卸载扩展
+// (DELETE /api/admin/v1/extensions/{installationId})
+func (_ Unimplemented) AdminUninstallExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminUninstallExtensionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminGetExtension 扩展安装详情
+// (GET /api/admin/v1/extensions/{installationId})
+func (_ Unimplemented) AdminGetExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminDisableExtension 禁用扩展（Kill Switch）
+// (POST /api/admin/v1/extensions/{installationId}/disable)
+func (_ Unimplemented) AdminDisableExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminDisableExtensionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminEnableExtension 启用扩展
+// (POST /api/admin/v1/extensions/{installationId}/enable)
+func (_ Unimplemented) AdminEnableExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminEnableExtensionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminRollbackExtension 回滚扩展到上一版本
+// (POST /api/admin/v1/extensions/{installationId}/rollback)
+func (_ Unimplemented) AdminRollbackExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminRollbackExtensionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminUpgradeExtension 升级扩展安装
+// (POST /api/admin/v1/extensions/{installationId}/upgrade)
+func (_ Unimplemented) AdminUpgradeExtension(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminUpgradeExtensionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListExtensionVersions 扩展版本历史
+// (GET /api/admin/v1/extensions/{installationId}/versions)
+func (_ Unimplemented) AdminListExtensionVersions(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId, params AdminListExtensionVersionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListExtensionWebhooks 扩展 Webhook 订阅摘要
+// (GET /api/admin/v1/extensions/{installationId}/webhooks)
+func (_ Unimplemented) AdminListExtensionWebhooks(w http.ResponseWriter, r *http.Request, installationId ExtensionInstallationId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AdminListFeatureFlags 特性开关列表
 // (GET /api/admin/v1/feature-flags)
 func (_ Unimplemented) AdminListFeatureFlags(w http.ResponseWriter, r *http.Request) {
@@ -1366,6 +2603,30 @@ func (_ Unimplemented) AdminListInventory(w http.ResponseWriter, r *http.Request
 // AdminAdjustInventory 调整在库库存
 // (POST /api/admin/v1/inventory/{skuId}/adjust)
 func (_ Unimplemented) AdminAdjustInventory(w http.ResponseWriter, r *http.Request, skuId openapi_types.UUID, params AdminAdjustInventoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminListMediaAssets 媒体资产列表
+// (GET /api/admin/v1/media/assets)
+func (_ Unimplemented) AdminListMediaAssets(w http.ResponseWriter, r *http.Request, params AdminListMediaAssetsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminUploadMediaAsset 上传媒体资产（multipart/form-data）
+// (POST /api/admin/v1/media/assets)
+func (_ Unimplemented) AdminUploadMediaAsset(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminDeleteMediaAsset 删除媒体资产
+// (DELETE /api/admin/v1/media/assets/{assetId})
+func (_ Unimplemented) AdminDeleteMediaAsset(w http.ResponseWriter, r *http.Request, assetId MediaAssetId, params AdminDeleteMediaAssetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminGetMediaAsset 媒体资产详情
+// (GET /api/admin/v1/media/assets/{assetId})
+func (_ Unimplemented) AdminGetMediaAsset(w http.ResponseWriter, r *http.Request, assetId MediaAssetId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1465,6 +2726,48 @@ func (_ Unimplemented) AdminGetRefund(w http.ResponseWriter, r *http.Request, re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AdminListThemes 主题列表
+// (GET /api/admin/v1/themes)
+func (_ Unimplemented) AdminListThemes(w http.ResponseWriter, r *http.Request, params AdminListThemesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminPublishTheme 发布主题版本包（multipart/form-data）
+// (POST /api/admin/v1/themes)
+func (_ Unimplemented) AdminPublishTheme(w http.ResponseWriter, r *http.Request, params AdminPublishThemeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminRollbackTheme 回滚到上一个激活版本
+// (POST /api/admin/v1/themes/rollback)
+func (_ Unimplemented) AdminRollbackTheme(w http.ResponseWriter, r *http.Request, params AdminRollbackThemeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminGetThemeState 当前主题指针状态
+// (GET /api/admin/v1/themes/state)
+func (_ Unimplemented) AdminGetThemeState(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminGetTheme 主题详情
+// (GET /api/admin/v1/themes/{themeId})
+func (_ Unimplemented) AdminGetTheme(w http.ResponseWriter, r *http.Request, themeId ThemeId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminActivateTheme 激活指定版本
+// (POST /api/admin/v1/themes/{themeId}/activate)
+func (_ Unimplemented) AdminActivateTheme(w http.ResponseWriter, r *http.Request, themeId ThemeId, params AdminActivateThemeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminPreviewTheme 预览指定版本
+// (POST /api/admin/v1/themes/{themeId}/preview)
+func (_ Unimplemented) AdminPreviewTheme(w http.ResponseWriter, r *http.Request, themeId ThemeId, params AdminPreviewThemeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AdminListWebhookDeliveries Webhook 投递记录
 // (GET /api/admin/v1/webhook-deliveries)
 func (_ Unimplemented) AdminListWebhookDeliveries(w http.ResponseWriter, r *http.Request, params AdminListWebhookDeliveriesParams) {
@@ -1485,6 +2788,52 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// AdminListAdminSlots operation middleware
+func (siw *ServerInterfaceWrapper) AdminListAdminSlots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListAdminSlotsParams
+
+	// ------------- Required query parameter "slot" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "slot", r.URL.Query(), &params.Slot, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "slot"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slot", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "resource_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "resource_id", r.URL.Query(), &params.ResourceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resource_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resource_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListAdminSlots(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // AdminListAttributeDefinitions operation middleware
 func (siw *ServerInterfaceWrapper) AdminListAttributeDefinitions(w http.ResponseWriter, r *http.Request) {
@@ -1672,6 +3021,244 @@ func (siw *ServerInterfaceWrapper) GetAdminMe(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// AdminListBrands operation middleware
+func (siw *ServerInterfaceWrapper) AdminListBrands(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListBrandsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListBrands(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminCreateBrand operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateBrand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminCreateBrandParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCreateBrand(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminDeleteBrand operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteBrand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "brandId" -------------
+	var brandId BrandId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "brandId", chi.URLParam(r, "brandId"), &brandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "brandId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminDeleteBrandParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminDeleteBrand(w, r, brandId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGetBrand operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetBrand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "brandId" -------------
+	var brandId BrandId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "brandId", chi.URLParam(r, "brandId"), &brandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "brandId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetBrand(w, r, brandId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUpdateBrand operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "brandId" -------------
+	var brandId BrandId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "brandId", chi.URLParam(r, "brandId"), &brandId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "brandId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminUpdateBrandParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUpdateBrand(w, r, brandId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AdminListCategories operation middleware
 func (siw *ServerInterfaceWrapper) AdminListCategories(w http.ResponseWriter, r *http.Request) {
 
@@ -1830,6 +3417,722 @@ func (siw *ServerInterfaceWrapper) AdminUpdateCategory(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminUpdateCategory(w, r, categoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminInstallExtensionPackage operation middleware
+func (siw *ServerInterfaceWrapper) AdminInstallExtensionPackage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminInstallExtensionPackageParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminInstallExtensionPackage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUploadExtensionPackage operation middleware
+func (siw *ServerInterfaceWrapper) AdminUploadExtensionPackage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminUploadExtensionPackageParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUploadExtensionPackage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListExtensionPublisherKeys operation middleware
+func (siw *ServerInterfaceWrapper) AdminListExtensionPublisherKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListExtensionPublisherKeysParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListExtensionPublisherKeys(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminCreateExtensionPublisherKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminCreateExtensionPublisherKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminCreateExtensionPublisherKeyParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCreateExtensionPublisherKey(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRevokeExtensionPublisherKey operation middleware
+func (siw *ServerInterfaceWrapper) AdminRevokeExtensionPublisherKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "keyId" -------------
+	var keyId PublisherKeyId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", chi.URLParam(r, "keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminRevokeExtensionPublisherKeyParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRevokeExtensionPublisherKey(w, r, keyId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListExtensions operation middleware
+func (siw *ServerInterfaceWrapper) AdminListExtensions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListExtensionsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListExtensions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminInstallExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminInstallExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminInstallExtensionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminInstallExtension(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUninstallExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminUninstallExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminUninstallExtensionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUninstallExtension(w, r, installationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGetExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetExtension(w, r, installationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminDisableExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminDisableExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminDisableExtensionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminDisableExtension(w, r, installationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminEnableExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminEnableExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminEnableExtensionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminEnableExtension(w, r, installationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRollbackExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminRollbackExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminRollbackExtensionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRollbackExtension(w, r, installationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUpgradeExtension operation middleware
+func (siw *ServerInterfaceWrapper) AdminUpgradeExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminUpgradeExtensionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUpgradeExtension(w, r, installationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListExtensionVersions operation middleware
+func (siw *ServerInterfaceWrapper) AdminListExtensionVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListExtensionVersionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListExtensionVersions(w, r, installationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListExtensionWebhooks operation middleware
+func (siw *ServerInterfaceWrapper) AdminListExtensionWebhooks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "installationId" -------------
+	var installationId ExtensionInstallationId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installationId", chi.URLParam(r, "installationId"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListExtensionWebhooks(w, r, installationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1998,6 +4301,146 @@ func (siw *ServerInterfaceWrapper) AdminAdjustInventory(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminAdjustInventory(w, r, skuId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminListMediaAssets operation middleware
+func (siw *ServerInterfaceWrapper) AdminListMediaAssets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListMediaAssetsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListMediaAssets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUploadMediaAsset operation middleware
+func (siw *ServerInterfaceWrapper) AdminUploadMediaAsset(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUploadMediaAsset(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminDeleteMediaAsset operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteMediaAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "assetId" -------------
+	var assetId MediaAssetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", chi.URLParam(r, "assetId"), &assetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminDeleteMediaAssetParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminDeleteMediaAsset(w, r, assetId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGetMediaAsset operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetMediaAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "assetId" -------------
+	var assetId MediaAssetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", chi.URLParam(r, "assetId"), &assetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetMediaAsset(w, r, assetId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2824,6 +5267,290 @@ func (siw *ServerInterfaceWrapper) AdminGetRefund(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// AdminListThemes operation middleware
+func (siw *ServerInterfaceWrapper) AdminListThemes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminListThemesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminListThemes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminPublishTheme operation middleware
+func (siw *ServerInterfaceWrapper) AdminPublishTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminPublishThemeParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminPublishTheme(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminRollbackTheme operation middleware
+func (siw *ServerInterfaceWrapper) AdminRollbackTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminRollbackThemeParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminRollbackTheme(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGetThemeState operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetThemeState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetThemeState(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminGetTheme operation middleware
+func (siw *ServerInterfaceWrapper) AdminGetTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "themeId" -------------
+	var themeId ThemeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "themeId", chi.URLParam(r, "themeId"), &themeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "themeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminGetTheme(w, r, themeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminActivateTheme operation middleware
+func (siw *ServerInterfaceWrapper) AdminActivateTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "themeId" -------------
+	var themeId ThemeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "themeId", chi.URLParam(r, "themeId"), &themeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "themeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminActivateThemeParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminActivateTheme(w, r, themeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminPreviewTheme operation middleware
+func (siw *ServerInterfaceWrapper) AdminPreviewTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "themeId" -------------
+	var themeId ThemeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "themeId", chi.URLParam(r, "themeId"), &themeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "themeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminPreviewThemeParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminPreviewTheme(w, r, themeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AdminListWebhookDeliveries operation middleware
 func (siw *ServerInterfaceWrapper) AdminListWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
 
@@ -3144,6 +5871,102 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/admin/v1/redirects", wrapper.AdminListRedirects)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/extensions", wrapper.AdminListExtensions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extensions", wrapper.AdminInstallExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/v1/extensions/{installationId}", wrapper.AdminUninstallExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/extensions/{installationId}", wrapper.AdminGetExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extensions/{installationId}/enable", wrapper.AdminEnableExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extensions/{installationId}/disable", wrapper.AdminDisableExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/admin-slots", wrapper.AdminListAdminSlots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/extensions/{installationId}/webhooks", wrapper.AdminListExtensionWebhooks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extension-packages", wrapper.AdminInstallExtensionPackage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extension-packages/upload", wrapper.AdminUploadExtensionPackage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extensions/{installationId}/upgrade", wrapper.AdminUpgradeExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extensions/{installationId}/rollback", wrapper.AdminRollbackExtension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/extensions/{installationId}/versions", wrapper.AdminListExtensionVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/extension-publisher-keys", wrapper.AdminListExtensionPublisherKeys)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/extension-publisher-keys", wrapper.AdminCreateExtensionPublisherKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/v1/extension-publisher-keys/{keyId}", wrapper.AdminRevokeExtensionPublisherKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/brands", wrapper.AdminListBrands)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/brands", wrapper.AdminCreateBrand)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/v1/brands/{brandId}", wrapper.AdminDeleteBrand)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/brands/{brandId}", wrapper.AdminGetBrand)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/admin/v1/brands/{brandId}", wrapper.AdminUpdateBrand)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/media/assets", wrapper.AdminListMediaAssets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/media/assets", wrapper.AdminUploadMediaAsset)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/v1/media/assets/{assetId}", wrapper.AdminDeleteMediaAsset)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/media/assets/{assetId}", wrapper.AdminGetMediaAsset)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/themes", wrapper.AdminListThemes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/themes", wrapper.AdminPublishTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/themes/state", wrapper.AdminGetThemeState)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/themes/rollback", wrapper.AdminRollbackTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/v1/themes/{themeId}", wrapper.AdminGetTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/themes/{themeId}/preview", wrapper.AdminPreviewTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/v1/themes/{themeId}/activate", wrapper.AdminActivateTheme)
+	})
 
 	return r
 }
@@ -3153,122 +5976,275 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

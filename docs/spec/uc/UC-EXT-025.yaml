@@ -1,0 +1,26 @@
+id: UC-EXT-025
+title: Kill Switch 与关闭：Disable 后调用立即 ErrDisabled 且子进程终止端口释放，可重新 Start 新实例新令牌；Shutdown 关闭全部实例且幂等无泄漏
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - Supervisor 管理运行中的 helper 实例（单个或三个），实例 State 为 healthy，已记录 PID、Addr 与 Health 令牌摘要
+when:
+  - 调用 Instance.Disable，随后再次调用 Instance.Disable、各调用 InvokeHook/Health/DeliverEvent
+  - 调用 Supervisor.Disable 传入不存在的安装 ID
+  - 对同一 InstallationID 再次 Supervisor.Start；并调用 Supervisor.Disable 关闭新实例
+  - 三实例场景先 Disable 其中一个，再调用 Supervisor.Shutdown，之后重复调用 Shutdown
+then:
+  - Disable 返回 nil 后 State=disabled、Done 通道已关闭、PID=0；InvokeHook/Health/DeliverEvent 均立即返回 ErrDisabled 且 Fallback=false；重复 Disable 幂等返回 nil
+  - 被终止子进程已退出（processAlive 为 false）、端口可重新绑定、直接 HTTP 探测 RPC 不可达
+  - Supervisor.Disable 未知 ID 返回 ErrNotFound
+  - 再次 Start 返回全新实例（不同于旧实例），旧实例保持 disabled；新实例 PID 与令牌摘要均不同于旧实例、Health 成功、echo 成功；Supervisor.Disable 关闭新实例后进程退出且端口释放
+  - Shutdown 返回 nil 后全部实例 State=disabled、Done 关闭、PID=0、调用均 ErrDisabled，全部子进程退出且端口释放；List 仍保留 3 个条目；重复 Shutdown 幂等且不改变状态
+tests:
+  - path: niceshoply/api/internal/extension/sidecar/lifecycle_test.go
+    name: TestKillSwitchDisableAndRestart
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/lifecycle_test.go
+    name: TestSupervisorShutdownAllInstances
+    type: unit
+status: passing

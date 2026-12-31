@@ -1,0 +1,10 @@
+{
+  "template": "404",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "notFound": { "type": "not-found", "settings": {} },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "notFound", "footer"]
+}

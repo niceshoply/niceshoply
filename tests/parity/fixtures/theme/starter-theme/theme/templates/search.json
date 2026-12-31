@@ -1,0 +1,22 @@
+{
+  "template": "search",
+  "sections": {
+    "header": {
+      "type": "header",
+      "settings": { "logo": "assets/logo.svg", "menu": "main", "show_search": true, "show_cart": true, "sticky": true }
+    },
+    "form": {
+      "type": "search-form",
+      "settings": { "placeholder": "Search products" }
+    },
+    "results": {
+      "type": "search-results",
+      "settings": { "columns": "3" }
+    },
+    "footer": {
+      "type": "footer",
+      "settings": { "menu": "footer", "text": "Demo store powered by NiceShoply.", "show_payment_icons": true }
+    }
+  },
+  "order": ["header", "form", "results", "footer"]
+}

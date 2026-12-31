@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	notificationapp "niceshoply/api/internal/notification/app"
 	"niceshoply/api/internal/orders/app"
 	paymentapp "niceshoply/api/internal/payment/app"
 	"niceshoply/api/internal/platform/webhook"
@@ -13,10 +14,11 @@ import (
 
 // Worker 后台任务执行器。
 type Worker struct {
-	Orders     *app.Service
-	Payment    *paymentapp.Service
-	Dispatcher *webhook.Dispatcher
-	Log        *slog.Logger
+	Orders        *app.Service
+	Payment       *paymentapp.Service
+	Dispatcher    *webhook.Dispatcher
+	Notifications *notificationapp.Service
+	Log           *slog.Logger
 }
 
 // Result 单轮执行结果。
@@ -25,6 +27,7 @@ type Result struct {
 	ExpiredOrders   int
 	Published       int
 	Deliveries      int
+	Notifications   int
 }
 
 // RunOnce 执行一轮后台任务。
@@ -47,7 +50,17 @@ func (w *Worker) RunOnce(ctx context.Context) (Result, error) {
 	pub, del, err := w.Dispatcher.RunOnce(ctx)
 	res.Published = pub
 	res.Deliveries = del
-	return res, err
+	if err != nil {
+		return res, err
+	}
+	if w.Notifications != nil {
+		nr, err := w.Notifications.ProcessOnce(ctx)
+		if err != nil {
+			return res, err
+		}
+		res.Notifications = nr.Sent + nr.Skipped + nr.Failed
+	}
+	return res, nil
 }
 
 // Run 循环执行直到 ctx 取消。

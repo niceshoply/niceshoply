@@ -1,0 +1,28 @@
+id: UC-EXT-020
+title: Sidecar 启动与健康探测：合法 Spec 启动后进入 healthy，地址与短期令牌注入生效且不可被 Env 劫持，非法 Spec 与启动失败被拒并清理进程
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - helper 子进程实现 Sidecar RPC v1 的 Health/InvokeHook/DeliverEvent/Shutdown，并校验 Authorization Bearer 与请求体 token
+given:
+  - Supervisor 配置短 StartupTimeout 与 HealthInterval，Logger 可用
+  - 合法 Spec 含 InstallationID、helper Command、WorkDir、HELPER_TAG，且 Env 尝试覆盖 SIDECAR_ADDR、PORT、SIDECAR_TOKEN
+when:
+  - 调用 Supervisor.Start 启动实例并调用 Instance.Health 与 InvokeHook（echo）
+  - 对同一 InstallationID 再次 Start；提交缺少 InstallationID/Command、healthcheck 非绝对路径、onFailure 非枚举、负超时、负并发的非法 Spec
+  - Start 不存在的二进制；Start 立即退出的 helper；Start Health 持续 503 的 helper（StartupTimeout 200ms）
+then:
+  - Start 成功返回实例且 State 为 healthy，PID>0，Addr 为 127.0.0.1:<port>，默认值归一为 healthcheck=/healthz、TimeoutMs=3000、MaxConcurrency=4，Get/List 可查到该实例
+  - Health 返回 status=ok，version 中的令牌摘要与 HELPER_TAG 证明 Supervisor 注入的 SIDECAR_TOKEN 被 helper 接受且 Spec.Env 未能覆盖保留键
+  - echo Hook 返回 output/explanation（HELPER_OK）且 Fallback=false、Duration>0，deadlineMs 按线协议夹取为 2000；子进程日志被限制在 4 KiB 内且保留 stderr 尾部
+  - 重复 Start 返回 ErrInstanceExists；非法 Spec 返回 ErrInvalidSpec 且不注册实例
+  - 启动失败（不存在二进制、提前退出、健康超时）返回 ErrStartFailed，实例不被注册，子进程已被终止并回收（processAlive 为 false），List 为空
+tests:
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestStartHealthyAndHealthRPC
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestStartFailureKillsProcessAndRemovesInstance
+    type: unit
+status: passing

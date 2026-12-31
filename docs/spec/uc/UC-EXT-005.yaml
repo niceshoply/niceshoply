@@ -1,0 +1,24 @@
+id: UC-EXT-005
+title: 扩展数据 API KV：PUT/GET/列表/前缀/游标/DELETE、key 校验、TTL 惰性过期、每 installation 1000 条配额与 64KiB 值上限
+requirement: [REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - 租户已启用 remote 扩展，扩展持 scope=storage:kv 的 access token
+when:
+  - PUT /api/ext/v1/data/kv/{key} 写入 profile、a:b、other、tmp.1，再 GET；按 limit=2 分页列出、按 prefix 过滤（含 % 通配符转义）
+  - 写入非法 key、非法 ttl、超过 64KiB 的值；写入带 ttl_seconds 的条目后过期时间已过再 GET/列表
+  - DELETE 同一 key 两次、缺失 Idempotency-Key 删除；预置 1000 条后写入新 key、更新已有 key、删除一条后再写入新 key
+then:
+  - PUT/GET 返回一致的 JSON 值；列表按 key 升序游标分页，末页 next_cursor 为 null；prefix 仅匹配前缀（% 被转义）
+  - 非法 key/缺失 value/缺失 Idempotency-Key/非法 ttl 返回 400；超大值 413 EXT_QUOTA_EXCEEDED
+  - TTL 过期后 GET 404 NOT_FOUND 且列表不返回；DELETE 返回 204 且重复删除仍 204
+  - 超配额 413 EXT_QUOTA_EXCEEDED，更新已有 key 不受限，删除一条后可再写入
+tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestKVKeyValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionKVAPI
+    type: integration
+status: passing

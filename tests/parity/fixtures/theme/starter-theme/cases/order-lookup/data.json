@@ -1,0 +1,17 @@
+{
+  "template": "order-lookup",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {
+      "orderNo": "NS-20261231-0001"
+    },
+    "data": {
+      "lookup": {
+        "orderNo": "NS-20261231-0001",
+        "email": "buyer@example.com"
+      },
+      "order": null
+    }
+  }
+}

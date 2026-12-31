@@ -1,0 +1,20 @@
+id: UC-BRAND-004
+title: 品牌删除引用保护：被商品引用时 409 CONFLICT_STATE，解除引用后可删除且商品保留
+requirement: [REQ-NICESHOPLY-011]
+system: niceshoply
+priority: P0
+given:
+  - 管理员创建品牌并创建关联该品牌（brand_id）的商品
+when:
+  - 管理员 DELETE /api/admin/v1/brands/{brandId}
+  - 管理员 PATCH 商品将 brand_id 置空解除关联后再次 DELETE 品牌并读取商品
+  - 管理员删除不存在的品牌
+then:
+  - 被商品引用时删除返回 409 CONFLICT_STATE，品牌仍可读取
+  - 解除引用后删除返回 204，品牌详情 404，商品仍存在且 brand 文本保留
+  - 删除不存在品牌返回 404 NOT_FOUND
+tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestBrandDeleteReferencedConflict
+    type: integration
+status: passing

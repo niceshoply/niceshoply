@@ -1,0 +1,22 @@
+id: UC-EXT-004
+title: 扩展令牌 scope 强制与安全审计：缺 storage:kv / storage:records 返回 403 AUTH_INSUFFICIENT_SCOPE，伪造/过期令牌 401
+requirement: [REQ-NICESHOPLY-053, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - 租户已安装并启用一个 remote 扩展，管理员分别以 scope=storage:kv 与 scope=storage:records 授权签发令牌
+when:
+  - 仅持 storage:kv 的令牌访问 KV 与 Records；仅持 storage:records 的令牌访问 Records 与 KV
+  - 无 Authorization、伪造 nsat_ 令牌、管理员 JWT 访问 KV 列表；将 access token 置为过期后访问 KV
+then:
+  - 缺 scope 的请求返回 403 AUTH_INSUFFICIENT_SCOPE，并在 platform.audit_logs 写入 security.access_denied（resource_type=extension_scope，after_summary.scope 为所需 scope），同时输出 extension_scope_denied 安全日志
+  - 具备 scope 的端点在 key 不存在时返回 404 NOT_FOUND 而不是 403
+  - 无令牌/伪造令牌/非扩展令牌 401 AUTH_UNAUTHENTICATED；过期令牌 401 AUTH_TOKEN_EXPIRED
+tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestParseScopesJoinAndSubset
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionScopeEnforcement
+    type: integration
+status: passing

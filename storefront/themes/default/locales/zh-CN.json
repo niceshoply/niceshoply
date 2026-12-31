@@ -1,0 +1,34 @@
+{
+  "schema": {
+    "announcement_text": {
+      "label": "公告文案",
+      "info": "显示在顶部公告条，仅支持纯文本。"
+    },
+    "announcement_link": { "label": "公告链接" },
+    "header_logo": {
+      "label": "站点头部 Logo",
+      "info": "头部 Logo 图片路径（例如 /theme-assets/logo.svg）。"
+    },
+    "header_show_search": { "label": "头部显示搜索框" },
+    "header_show_cart": { "label": "头部显示购物车入口" },
+    "header_sticky": { "label": "头部吸顶" },
+    "footer_text": { "label": "页脚文案" },
+    "footer_show_payment_icons": { "label": "显示支付图标" }
+  },
+  "component": {
+    "product": {
+      "add_to_cart": "加入购物车",
+      "sold_out": "已售罄",
+      "buy_now": "立即购买"
+    },
+    "cart": {
+      "checkout": "去结算",
+      "empty": "购物车为空。"
+    },
+    "order": {
+      "lookup": "查询订单",
+      "number": "订单号",
+      "email": "邮箱"
+    }
+  }
+}

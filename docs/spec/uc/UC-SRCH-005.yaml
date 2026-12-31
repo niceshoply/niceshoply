@@ -1,0 +1,19 @@
+id: UC-SRCH-005
+title: 仅返回已上架商品，全部查询按 tenant_id 租户隔离
+requirement: [REQ-NICESHOPLY-016]
+system: niceshoply
+priority: P0
+given:
+- 默认租户有同关键词/同价格/同属性/同分类的已上架商品与草稿商品
+- 另一租户 B 有同关键词、同价格、同选项值（Color=Black）的已上架商品
+when:
+- 默认租户前台以列表/搜索结合价格、属性、分类、排序条件检索；对已上架商品下架再重新上架
+- 以租户 B 上下文调用 SearchPublicProductsFiltered/ListPublicProductsFiltered；默认租户应用层反向检索
+then:
+- 仅 status=published 商品可见：草稿即使全部条件匹配也不出现，下架后不出现、重新上架后恢复可见
+- 默认租户结果不含租户 B 商品（关键词、价格、名称排序、属性排序各维度）；租户 B 仅见自己的商品
+tests:
+- path: niceshoply/api/tests/integration/catalog_search_test.go
+  name: TestCatalogSearchPublishedOnlyAndTenantIsolation
+  type: integration
+status: passing

@@ -1,0 +1,30 @@
+id: UC-EXT-010
+title: 扩展对象预签名下载与删除：存在性 404、下载内容一致、DELETE 204 幂等与参数校验
+requirement: [REQ-NICESHOPLY-060, REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用声明 storage:object capability 的扩展并持有含 storage:object scope 的 access token
+  - 服务端使用 S3 配置；对象经 presign-upload + 真实 PUT 写入当前命名空间
+given:
+  - 当前插件命名空间内存在对象 docs/roundtrip.txt，且存在尚未上传的对象名与不存在的对象名
+when:
+  - 上传前与上传后分别调 POST /api/ext/v1/data/objects/presign-download 并对返回 url 真实 GET
+  - 调 DELETE /api/ext/v1/data/objects?key=... 删除已存在对象，再调 presign-download，并重复 DELETE；删除不存在对象
+  - 提交缺 key/空 key/含 `..`/以 `/` 开头/未知字段的下载请求；提交缺 Idempotency-Key、缺 query key、空 query key、非法 query key 的删除请求
+then:
+  - 上传前 presign-download 返回 404 NOT_FOUND；上传后返回 200 且 url 可 GET 到与上传一致的内容与 Content-Type，expires_at 为未来约 300s
+  - 删除已存在对象返回 204 且无响应体，对象 Stat 为 ErrNotFound，随后 presign-download 返回 404 NOT_FOUND，再次 DELETE 仍 204
+  - 删除不存在对象返回 204（幂等）
+  - 下载与删除的参数错误分别返回 400 VALIDATION_REQUIRED_FIELD 或 400 VALIDATION_FAILED
+tests:
+  - path: niceshoply/api/tests/integration/extension_objects_test.go
+    name: TestExtensionObjectPresignDownloadAndDelete
+    type: integration
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestObjectServiceValidationAndLocalFallback
+    type: unit
+  - path: niceshoply/api/internal/extension/app/objects_test.go
+    name: TestMapObjectStoreError
+    type: unit
+status: passing

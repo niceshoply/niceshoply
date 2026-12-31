@@ -1,0 +1,17 @@
+id: UC-NOTIF-005
+title: 通知查询与写入按租户隔离，其它租户上下文不串数据
+requirement: [REQ-NICESHOPLY-051]
+system: niceshoply
+priority: P0
+given:
+- 租户 A 已有待通知事件并完成发送（通知记录 tenant_id=A）
+when:
+- 以另一租户 B 的上下文调用 ProcessOnce
+then:
+- 不消费租户 A 的 Outbox 事件、不发送新邮件
+- notification.notifications 不产生 tenant_id=B 的记录
+tests:
+- path: niceshoply/api/tests/integration/notification_test.go
+  name: TestNotificationTenantIsolation
+  type: integration
+status: passing

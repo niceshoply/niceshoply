@@ -1,0 +1,96 @@
+{
+  "template": "index",
+  "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "Free shipping on orders over $50",
+        "link": "/collections/all",
+        "background": "#111111",
+        "text_color": "#ffffff"
+      }
+    },
+    "header": {
+      "type": "header",
+      "settings": {
+        "logo": "assets/logo.svg",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      }
+    },
+    "hero": {
+      "type": "hero-banner",
+      "settings": {
+        "heading": "Build your store with NiceShoply",
+        "subheading": "A fast, safe, data-driven storefront. Themes are JSON, not code.",
+        "image": "",
+        "button_label": "Shop now",
+        "button_link": "/collections/all",
+        "align": "center",
+        "overlay": 30
+      }
+    },
+    "collections": {
+      "type": "featured-collections",
+      "settings": {
+        "heading": "Shop by category",
+        "collections": ["apparel", "home", "outdoor"],
+        "limit": 4,
+        "columns": "4"
+      }
+    },
+    "featured": {
+      "type": "featured-products",
+      "settings": {
+        "heading": "Best sellers",
+        "collection": "",
+        "limit": 4,
+        "columns": "4"
+      }
+    },
+    "story": {
+      "type": "image-with-text",
+      "settings": {
+        "heading": "Our story",
+        "content": "We believe a storefront should be **fast** and **safe**.\nLearn more about the [NiceShoply project](https://example.com/niceshoply).",
+        "image": "assets/logo.svg",
+        "image_position": "left",
+        "button_label": "Learn more",
+        "button_link": "/pages/about"
+      }
+    },
+    "blog": {
+      "type": "blog-posts",
+      "settings": { "limit": 3, "columns": "3", "show_excerpt": true }
+    },
+    "newsletter": {
+      "type": "newsletter-signup",
+      "settings": {
+        "heading": "Stay in the loop",
+        "description": "Get product updates and launch news. No spam.",
+        "button_label": "Subscribe"
+      }
+    },
+    "footer": {
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "Demo store powered by NiceShoply. All data is mock data for preview.",
+        "show_payment_icons": true
+      }
+    }
+  },
+  "order": [
+    "announcement",
+    "header",
+    "hero",
+    "collections",
+    "featured",
+    "story",
+    "blog",
+    "newsletter",
+    "footer"
+  ]
+}

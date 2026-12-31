@@ -1,0 +1,26 @@
+id: UC-EXT-002
+title: 扩展生命周期与 Kill Switch：启用/禁用/卸载/重装，非法迁移被拒，禁用与卸载即时吊销令牌并按 disposition 处理数据，审计落库
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 租户已安装一个 remote 扩展（status=installed）
+  - 另有尚未启用的 retain 策略扩展，已持有 KV 数据
+when:
+  - 对 installed 状态调用 disable；随后 enable 两次；授权令牌写入 KV 后 disable；再 enable 后用旧令牌与旧 refresh 访问；重新授权后 uninstall（disposition=delete）
+  - 对 retain 策略扩展写入 KV 后 uninstall，再用同 plugin_id 重新安装
+  - 对不存在的 installation 调用 enable，对已卸载的 installation 再 enable/uninstall
+then:
+  - 非法迁移返回 409 CONFLICT_STATE；不存在返回 404 NOT_FOUND
+  - disable 后该 installation 的 access/refresh token 立即失效（401 AUTH_UNAUTHENTICATED）；再次 enable 不恢复旧令牌，需重新授权
+  - uninstall 返回 status=uninstalled；令牌 401；disposition=delete 时该 installation 的 KV/Records 行被删除
+  - disposition=retain 时卸载后行保留但令牌 401 不可访问；重装复用同一 installation id、状态重置为 installed 并清空残留 KV/Records
+  - platform.audit_logs 存在 extension.installed/enabled/disabled/uninstalled/oauth.authorized 记录，卸载审计含 data_disposition 与 data_deleted
+tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestCanTransition
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionLifecycleKillSwitchUninstallAudit
+    type: integration
+status: passing

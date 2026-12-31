@@ -1,0 +1,20 @@
+{
+  "template": "article",
+  "ctx": {
+    "locale": "en",
+    "params": {
+      "slug": "hello-world"
+    },
+    "searchParams": {},
+    "data": {
+      "article": {
+        "id": "post-1",
+        "slug": "hello-world",
+        "title": "Hello world",
+        "bodyText": "Welcome to our store.",
+        "author": "NiceShoply",
+        "publishedAt": "2026-01-10"
+      }
+    }
+  }
+}

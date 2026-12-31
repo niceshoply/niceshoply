@@ -1,0 +1,25 @@
+id: UC-EXT-013
+title: 示例 Remote App 端到端：安装→启用→OAuth 授权→数据 API→Admin Slot→Webhook 投递验签/重放拒绝/管理端重放→Kill Switch→卸载，且租户隔离
+requirement: [REQ-NICESHOPLY-052, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 用 httptest.NewTLSServer 模拟 Remote App：OAuth 回调（捕获 code/state）、/oauth/token 占位、Admin Slot 入口页、Webhook 接收器（webhook.Verify 验签，按 delivery id + event id 去重，可模拟 4xx 故障）
+  - 扩展已安装、启用并有 order.paid 订阅；管理员 OAuth authorize 批准 scope "orders:read storage:kv"（PKCE S256）
+when:
+  - Remote App 后端用回调 code + code_verifier 调用 POST /api/ext/v1/oauth/token；持 access token 调用 KV PUT/GET，以及用窄 scope 令牌调用 KV PUT
+  - 管理员调用 slot-session 与 GET /api/admin/v1/admin-slots；platform.outbox 插入 order.paid 并调用 Dispatcher.RunOnce
+  - 接收器独立验签、篡改 body、用超 ±300s 的时间戳验签、原样重放同一请求；重放非 dead 投递；模拟 4xx 故障使投递进入 dead 后由管理员 POST /api/admin/v1/webhook-deliveries/{id}/replay 再 RunOnce
+  - 插入不匹配事件 order.created；租户 B 建立 merchant 订阅并触发 order.paid；禁用扩展后再插入 order.paid 并 RunOnce；重新启用后再投递；卸载后查看摘要
+then:
+  - token 换取返回 nsat_ access token 且 scope 含 orders:read 与 storage:kv；KV PUT/GET 成功；窄 scope 令牌 KV PUT 403 AUTH_INSUFFICIENT_SCOPE
+  - slot-session 返回 scope=admin:slot、expires_in=300、nsss_ token；admin-slots 返回 entry_url 与现场签发的 session_token，DB 仅存 hash
+  - 接收器收到 order.paid POST，webhook.Verify 为真；篡改 body 或时间戳超窗口验签为假；原样重放返回 409 且不新增接受记录；非 dead 重放 409 CONFLICT_STATE
+  - 故障后投递 dead；管理端重放生成新 delivery id（同 event id），RunOnce 后接收器以新签名接受；平台投递记录状态 delivered、attempts>=1
+  - 不匹配事件不产生投递；租户 B 的 order.paid 仅投递到租户 B 接收器且不影响租户 A
+  - 禁用后不产生新投递（订阅 inactive、slot-session 403 EXT_PLUGIN_DISABLED、admin-slots 不含该扩展）；重新启用后 secret 轮换，新事件用新 secret 验签为真、旧 secret 验签为假；卸载后订阅全部 active=false 且摘要不含 secret
+tests:
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionRemoteAppEndToEnd
+    type: integration
+status: passing

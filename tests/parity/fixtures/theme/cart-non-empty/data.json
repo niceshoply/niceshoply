@@ -1,0 +1,43 @@
+{
+  "template": "cart",
+  "note": "Empty vs non-empty cart differs only in runtime data; the resolved component tree is identical (line items render client-side).",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": {
+      "cart": {
+        "cartId": "cart-1",
+        "currency": "CNY",
+        "subtotal": 59800,
+        "discount": 0,
+        "shipping": 0,
+        "total": 59800,
+        "items": [
+          {
+            "itemId": "ci-1",
+            "productId": "p-1",
+            "skuId": "sku-b",
+            "name": "Example T-Shirt",
+            "skuLabel": "Black / M",
+            "image": "",
+            "unitPrice": 19900,
+            "quantity": 2,
+            "lineTotal": 39800
+          },
+          {
+            "itemId": "ci-2",
+            "productId": "p-2",
+            "skuId": "sku-x",
+            "name": "Canvas Tote",
+            "skuLabel": "Natural",
+            "image": "",
+            "unitPrice": 20000,
+            "quantity": 1,
+            "lineTotal": 20000
+          }
+        ]
+      }
+    }
+  }
+}

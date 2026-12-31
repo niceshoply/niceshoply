@@ -1,0 +1,80 @@
+id: UC-ADMIN-003
+title: Admin 后台扩展管理界面：扩展列表/状态筛选/游标加载更多、Manifest 直装（JSON 校验与授权能力选择）、启停（Kill Switch 二次确认）/卸载数据处置/回滚、Webhook 订阅摘要与版本历史弹层、OAuth 授权链接助手与错误码中文提示
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 管理员已登录并拥有 extensions:manage / extensions:install 权限（/extensions 页面可访问）
+  - 后端扩展宿主、Webhook 摘要、Admin Slot 与 OAuth authorize 端点及 ExtensionInstallation/ExtensionWebhook/ExtensionVersion 契约（RFC-2027-002/004）已发布
+when:
+  - 管理员在 /extensions 查看扩展列表、按状态（discovered/installed/enabled/disabled/upgrading/uninstalled）筛选、点击「加载更多」翻页
+  - 管理员粘贴或上传 plugin.json 内容安装扩展（合法 Manifest、非法 JSON、缺字段、非法 runtime、全部/部分/空授权能力）
+  - 管理员对行内扩展执行启用、禁用（Kill Switch 二次确认）、卸载（二次确认并展示 data_disposition）、回滚（二次确认，空 body）
+  - 管理员打开 Webhook 订阅摘要弹层与版本历史弹层（含游标加载更多）
+  - 管理员打开 OAuth 授权链接助手，输入 redirect_uri/scope/state 生成 PKCE S256 verifier/challenge 并调用 POST /api/ext/v1/oauth/authorize
+  - API 返回 400/409（CONFLICT_STATE/CONFLICT_DUPLICATE/CONFLICT_NO_PREVIOUS_VERSION）/422/503 或 401、网络错误、列表为空
+then:
+  - 列表展示名称/plugin_id、版本、运行时徽标、状态徽标、已授权能力、安装时间与操作；状态筛选与游标加载更多按 next_cursor 用 mergeExtensions 去重拼接；空态/错误态/重试可用
+  - parseManifestText 前置校验 JSON 对象、schemaVersion="1"、反向域名 id、SemVer version、runtime.type/entry 与 capabilities 非空字符串数组；不通过时本地提示且不发请求
+  - 安装请求 POST /api/admin/v1/extensions 携带 {manifest, source?, granted_capabilities?} 与 Idempotency-Key、管理员 Bearer；全选或未选时省略 granted_capabilities，仅部分勾选时显式子集，空选择被本地拦截或提交空数组由后端拒绝，绝不静默授予全部
+  - availableActions 按状态返回动作：installed/disabled → enable/upgrade/rollback/uninstall；enabled → disable/upgrade/rollback/uninstall；discovered/upgrading/uninstalled → 无
+  - 启用/禁用 POST 到 …/{id}/enable、…/{id}/disable（无 body、带幂等键）；卸载 DELETE …/{id} 带幂等键并兼容 200（status=uninstalled）与 204；回滚 POST …/{id}/rollback 允许空 body 也支持 granted_capabilities
+  - Webhook 摘要请求 GET …/{id}/webhooks 展示 topics/url/active（不含 secret）；版本历史请求 GET …/{id}/versions 展示 version/status/signature_status/source_type/created_at 并支持游标拼接
+  - OAuth 助手用 crypto.subtle.digest("SHA-256") 生成 base64url challenge（RFC 7636 向量一致），请求 POST /api/ext/v1/oauth/authorize 携带 plugin_id/redirect_uri/scope/state/code_challenge/code_challenge_method="S256" 与 Idempotency-Key，成功后展示 code/redirect_to/expires_in 与 verifier
+  - extensionErrorMessage 把错误码映射为中文提示并保留后端 message；401 清除本地 token 并跳转 /login
+tests:
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: listExtensions 构造状态/游标查询串并规范化 next_cursor
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: mergeExtensions 与 mergePublisherKeys 游标拼接按 id 去重并保持顺序
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: installExtension 发送 manifest JSON、鉴权头与 Idempotency-Key
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: getExtension 对路径参数做 URL 编码
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: enableExtension 与 disableExtension 发送 POST 幂等请求
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: uninstallExtension 发送 DELETE 并兼容 200 与 204 响应
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: listExtensionWebhooks 返回摘要列表并调用 webhooks 子路径
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: extensionErrorMessage 映射错误码为中文并保留后端 message
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: extensionResultError 从错误响应体提取 code 与 message
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: availableActions 状态矩阵与标签映射
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: parseManifestText 解析合法 Manifest 并提取能力
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: parseManifestText 拒绝非法 JSON、缺失字段与非法 runtime
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: validateGrantedSelection 与 buildInstallRequest 处理全部/部分/空授权
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: validateOAuthDraft 校验 plugin_id、redirect_uri、scope 与 state
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: base64UrlEncode 与 PKCE S256 测试向量
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: generateCodeVerifier 与 generateOAuthState 生成合规随机值
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: buildOAuthAuthorizeRequest 规范化 scope 并固定 S256
+    type: unit
+  - path: niceshoply/admin/tests/extensions.test.ts
+    name: authorizeExtensionOAuth 发送 POST JSON 与幂等头到 /api/ext/v1/oauth/authorize
+    type: unit
+status: passing

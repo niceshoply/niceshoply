@@ -20,3 +20,23 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 table { width: 100%; border-collapse: collapse; }
 th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px; }
 label { display: block; margin: 8px 0 2px; font-size: 14px; }
+
+/* ===== Theme Renderer v1（--ns-* 变量由主题 tokens 内联注入，默认值见 @niceshoply/ui tokens.css） ===== */
+.theme-root {
+  color: var(--ns-color-text, #111111);
+  background: var(--ns-color-background, #ffffff);
+  font-size: var(--ns-typography-base-size, 16px);
+  line-height: 1.6;
+  min-height: 60vh;
+}
+.theme-root h1 { font-size: calc(1.8rem * var(--ns-typography-heading-scale, 1.25)); }
+.theme-root h2 { font-size: calc(1.4rem * var(--ns-typography-heading-scale, 1.25)); }
+.theme-root a { color: var(--ns-color-primary, #2563eb); }
+.theme-root .ns-section:first-child { padding-top: calc(var(--ns-spacing-section-gap, 48px) * 0.4); }
+.theme-root .ns-richtext { white-space: normal; }
+.theme-root .ns-richtext a { text-decoration: underline; }
+.theme-root .ns-grid { gap: var(--ns-spacing-unit, 4px); }
+.theme-root .ns-product-card { transition: box-shadow .15s ease, transform .15s ease; }
+.theme-root .ns-product-card:hover { box-shadow: 0 6px 20px rgba(0,0,0,.08); transform: translateY(-2px); text-decoration: none; }
+.theme-root .ns-header a:hover { text-decoration: none; opacity: .85; }
+.theme-root table th { color: var(--ns-color-muted, #6b7280); font-weight: 600; }

@@ -1,0 +1,32 @@
+id: UC-EXT-041
+title: WASM 模块编译校验与导入白名单：缺导出/签名不符/缺内存返回 ErrInvalidModule，白名单外导入返回 ErrImportDenied，guest 无环境变量与参数
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - testdata 中 13 个合法夹具（wasm-fee.wasm、env-probe.wasm、loop.wasm、trap.wasm 等）与手工构造的 17 页最小合法模块
+  - 非法模块：空/垃圾/截断/超过 16 MiB 二进制、missing-export.wasm（缺 invoke）、bad-signature.wasm（invoke 签名错误）、手工构造的无 memory 导出模块
+  - 导入被拒模块：import-clock.wasm（wasi clock_time_get 与 random_get）、import-path-open.wasm、import-env-missing.wasm（env.missing）、import-memory.wasm（env.memory）
+when:
+  - 对每个合法夹具与最小合法模块调用 Host.Compile 并检查元数据（SHA256/Size/MinMemoryPages/Closed）
+  - 对非法模块与白名单外导入模块调用 Host.Compile
+  - 编译并调用 env-probe.wasm（guest 内 std::env::var("PATH")、std::env::vars、std::env::args 与一次 stdout 写操作）
+then:
+  - 合法夹具与手工构造的最小合法模块均编译成功，元数据正确，关闭后 Closed=true
+  - 空/垃圾/截断/缺 invoke/签名不符/缺 memory/超 16 MiB 均返回 ErrInvalidModule 且错误信息包含具体原因（empty/invalid module/invoke/signature/memory/limit）
+  - 白名单外导入均返回 ErrImportDenied 且错误信息列出被拒导入名（wasi_snapshot_preview1.clock_time_get、wasi_snapshot_preview1.random_get、wasi_snapshot_preview1.path_open、env.missing、env.memory）；仅导入白名单函数的 wasm-fee 与 env-probe 编译成功
+  - env-probe 返回 hasPath=false、envCount=0、argCount=0、writeOk=true：guest 无环境变量与参数，fd_write 桩丢弃 stdout 输出并返回成功
+tests:
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestCompileAcceptsValidModules
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestCompileRejectsInvalidModules
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestCompileRejectsDeniedImports
+    type: unit
+  - path: niceshoply/api/internal/extension/wasmhost/compile_test.go
+    name: TestEnvProbeNoEnvironmentOrArgs
+    type: unit
+status: passing

@@ -1,0 +1,13 @@
+{
+  "template": "blog",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "posts": {
+      "type": "blog-posts",
+      "settings": { "limit": 6, "columns": "2", "show_excerpt": true }
+    },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "posts", "footer"]
+}

@@ -1,0 +1,35 @@
+id: UC-OBJ-005
+title: 本地磁盘回退适配器：S3 禁用时自动选择，原子写/并发安全/路径穿越拒绝/List 截断/预签名不支持
+requirement: [REQ-NICESHOPLY-017, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P1
+given:
+  - S3Endpoint 与 S3Bucket 为空（或仅配置其一的）config.Config 与 t.TempDir() 作为 MediaRoot
+  - 本地适配器根目录 <MediaRoot>/objects；租户上下文
+when:
+  - 调用 objstore.New(cfg) 后执行 Put/Stat/Get/List/Delete 往返（含空内容与默认 Content-Type、覆盖写）
+  - 多 goroutine 并发 Put 不同 key；构造读失败、size 不一致、context 取消（含拷贝中途取消）的 Put
+  - 用含 ..、绝对路径、反斜杠、百分号编码、控制字符的 key 及指向 root 外的符号链接目录/文件调用各方法
+  - 在 root 下直接放置超过 1000 个对象后 List；本地适配器调用 PresignPut/PresignGet
+then:
+  - New 返回 *LocalStore，对象落在 <MediaRoot>/objects/<key>，往返元数据一致（含 MD5 ETag 与 SHA256）
+  - 并发 Put 全部成功且内容可读、无临时文件残留；失败 Put 返回对应错误且不落盘（size 不一致为 ErrSizeMismatch，取消为 context.Canceled）
+  - 非法 key 与符号链接路径全部返回 ErrInvalidKey 且不会在 root 外创建或修改文件；List 跳过符号链接条目
+  - List 按 key 升序最多返回 1000 条；本地预签名返回 ErrPresignUnsupported
+tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreLocalFallbackWhenS3Disabled
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStorePutGetStatListDelete
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreAtomicWriteAndConcurrentPuts
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreRejectsPathTraversalAndSymlinkEscape
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreListCapsAtMaxObjects
+    type: unit
+status: passing

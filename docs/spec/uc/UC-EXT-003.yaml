@@ -1,0 +1,28 @@
+id: UC-EXT-003
+title: Remote App OAuth 授权码 + PKCE S256：授权码一次性、令牌交换校验、refresh 轮换与重放检测、管理员与扩展撤销
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 租户已安装并启用一个 remote 扩展，capabilities 为 storage:kv 与 storage:records
+when:
+  - 管理员 POST /api/ext/v1/oauth/authorize（S256 code_challenge）授权 scope=storage:kv；分别尝试未授权 scope、plain 方法、非 https redirect_uri、未知插件、缺失 Idempotency-Key
+  - 扩展 POST /api/ext/v1/oauth/token 用错误 verifier、错误 client_id、错误 redirect_uri、缺失 grant_type、正确 verifier 交换；随后重放同一 code
+  - 用 refresh_token 轮换后再重放旧 refresh_token；管理员或扩展自身 POST /api/ext/v1/oauth/revoke 撤销 refresh_token 后用其 access token 访问 KV
+then:
+  - 合法 authorize 返回 201，code 前缀 nsec_ 且 TTL 300s，redirect_to 携带 code 与 state；数据库仅存 SHA-256 hash
+  - 未授权 scope、plain、非 https、缺失幂等键均 400；未知插件 404 NOT_FOUND
+  - 错误 verifier/client_id/redirect_uri 返回 401 且不消耗授权码；正确交换返回 200 access_token(nsat_)/refresh_token(nsrt_)/token_type=Bearer/expires_in=900/scope
+  - 授权码重放 401 AUTH_UNAUTHENTICATED；refresh 轮换签发新令牌，旧 refresh 重放 401 并撤销整条令牌链（新 access token 亦 401）
+  - 撤销后关联 access token 失效 401；未知 token 撤销幂等 204；未认证撤销 401
+tests:
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestPKCES256
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/lifecycle_test.go
+    name: TestValidateCodeChallengeOnlyS256
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionOAuthAuthorizationCodeAndRefresh
+    type: integration
+status: passing

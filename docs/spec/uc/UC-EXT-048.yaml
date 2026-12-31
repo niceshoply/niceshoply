@@ -1,0 +1,37 @@
+id: UC-EXT-048
+title: 两个示例扩展的 plugin.json 均通过 domain.ValidateManifest（内嵌 plugin.schema.json + 语义规则）且关键字段与示例代码一致；非法变异被拒；示例 handler/RPC 单测与规格一致
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P1
+given:
+  - 真实示例 Manifest：niceshoply/api/examples/extensions/remote-notify/plugin.json 与 sidecar-fee/plugin.json
+  - 示例单测：remote-notify/handler/handler_test.go、sidecar-fee/server/server_test.go
+when:
+  - 普通单测读取两个 plugin.json 调用 domain.ValidateManifest 并断言字段（id/version/compatibility/runtime/oauth/capabilities/webhooks/hooks/data.records schema）
+  - 对 Manifest 做 6 组非法变异后重新调用 domain.ValidateManifest：remote 删除 oauth、webhook path 含 ..、去掉 webhooks:subscribe capability；sidecar healthcheck 无前导 /、未知 hook 名、hook timeoutMs>2000
+  - spec-gate 校验 UC 卡片映射的测试文件包含 spec 注释标记（UC-EXT-048）且顶层测试函数存在
+then:
+  - remote-notify Manifest 合法：id=com.example.remote-notify、version=1.0.0、compatibility={niceshoply:>=1.0.0 <2.0.0, pluginApi:1}、runtime=remote(entry=https://remote-notify.example.com/)、oauth 含 authorizeUrl/tokenUrl 与 3 个 scopes、capabilities={storage:kv, storage:records, webhooks:subscribe}、webhooks=[{order.paid,eventVersion=1,path=/webhooks/order-paid}]、data.kv=true/disposition=delete、records 集合 notification_log 的 required 为 event_id/event_type/order_id/sent_at
+  - sidecar-fee Manifest 合法：id=com.example.sidecar-fee、version=1.0.0、runtime=sidecar(entry=registry.example.com/example-sidecar-fee:1.0.0,healthcheck=/healthz)、capabilities=[checkout:fee]、hooks=[{checkout.fee, sync, timeoutMs=200, onFailure=use_default}]，且不声明 oauth/webhooks
+  - 六组非法变异全部被 domain.ValidateManifest 返回非空错误；原始基线 Manifest 无错误
+  - handler 单测（healthz、验签、篡改、错误 secret、±300s 边界、缺头、重放 409、NotifyURL 转发/失败重试、KV+Records 与降级、未配置降级、非法载荷、secret 轮换、并发）全部通过；sidecar RPC 单测（Health/鉴权、checkout.fee 阈值、DeliverEvent/Shutdown、故障注入/路由/并发）全部通过
+tests:
+  - path: niceshoply/api/examples/extensions/manifest_test.go
+    name: TestExampleManifestsValid
+    type: unit
+  - path: niceshoply/api/examples/extensions/manifest_test.go
+    name: TestExampleManifestsRejectInvalidMutations
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestHealthz
+    type: unit
+  - path: niceshoply/api/examples/extensions/remote-notify/handler/handler_test.go
+    name: TestWebhookSecretRotationFunc
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCHealthAndAuth
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCInvokeHookCheckoutFee
+    type: unit
+status: passing

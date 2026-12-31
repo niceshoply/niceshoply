@@ -1,0 +1,12 @@
+{
+  "template": "collection",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "collectionHeader": { "type": "collection-header", "settings": {} },
+    "filters": { "type": "collection-filters", "settings": {} },
+    "grid": { "type": "collection-product-grid", "settings": {} },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "collectionHeader", "filters", "grid", "footer"]
+}

@@ -1,0 +1,10 @@
+{
+  "template": "index",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "hero": { "type": "hero-banner", "settings": {} },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "hero", "footer"]
+}

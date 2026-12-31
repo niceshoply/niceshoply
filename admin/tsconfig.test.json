@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".test-dist",
+    "rootDir": ".",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "incremental": false,
+    "types": ["node"]
+  },
+  "include": [
+    "tests/**/*.ts",
+    "lib/api.ts",
+    "lib/pagination.ts",
+    "lib/format.ts",
+    "lib/brands.ts",
+    "lib/media.ts",
+    "lib/extensions.ts",
+    "lib/slots.ts",
+    "lib/themes.ts"
+  ]
+}

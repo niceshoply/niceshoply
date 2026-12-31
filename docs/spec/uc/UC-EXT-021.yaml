@@ -1,0 +1,26 @@
+id: UC-EXT-021
+title: Hook 调用、超时与 onFailure：use_default 超时回落默认逻辑，reject 返回分类超时错误，RPC 错误码正确映射，DeliverEvent 语义与不重试
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 实例 Spec.TimeoutMs=120，Hooks 声明 checkout.fee(timeoutMs=150, use_default)、payment.filter(timeoutMs=150, reject)、shipping.rate(timeoutMs=5000, reject)、cart.validate(未设 timeoutMs, reject)
+  - 熔断阈值调高避免干扰；另起实例 Spec.TimeoutMs=200 用于事件投递
+when:
+  - 调用 echo Hook 验证输出与 deadlineMs；调用 sleep(700ms) Hook 触发超时
+  - helper 返回 PERMISSION_DENIED、500 INTERNAL、坏 JSON；调用未声明 Hook 与非法 JSON 输入
+  - DeliverEvent 投递 accept、reject、error、sleep(700ms) 事件以及缺少 deliveryId 或 event.id 的请求
+then:
+  - echo 正常返回 output/explanation，deadlineMs 分别为 150、2000（5000 被夹取）、120（回退运行时超时）
+  - use_default 超时返回 HookResult{Fallback:true} 且 err=nil、无扩展输出，耗时约等于 hook timeout；reject 超时返回同时匹配 ErrTimeout 与 context.DeadlineExceeded 的错误且 Fallback=false
+  - PERMISSION_DENIED 映射为 ErrPermissionDenied 且保留 RPCError.Code=PERMISSION_DENIED；500 映射为 RPCError{Code:INTERNAL,Status:500}；坏 JSON 映射为 ErrUnavailable；use_default 对上述 RPC 失败返回 Fallback 结果
+  - 未声明 Hook 返回 ErrHookNotDeclared；非法 JSON 输入返回 ErrInvalidArgument
+  - DeliverEvent：accept 返回 nil；reject 返回 ErrEventRejected；error 返回 RPCError INTERNAL；慢事件在约 Spec.TimeoutMs 超时返回 ErrTimeout；缺少参数返回 ErrInvalidArgument
+tests:
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestInvokeHookSuccessTimeoutAndOnFailure
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestDeliverEventSemantics
+    type: unit
+status: passing

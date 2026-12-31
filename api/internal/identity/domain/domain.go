@@ -18,6 +18,13 @@ const (
 	PermOrderRefund    = "order:refund"
 	PermAuditRead      = "audit:read"
 	PermWebhookReplay  = "webhook:replay"
+
+	// 扩展宿主权限点（由 extension 模块使用；super_admin 默认拥有全部权限）。
+	PermExtensionInstall = "extensions:install"
+	PermExtensionManage  = "extensions:manage"
+
+	// 主题管理权限点（由 theme 模块使用；super_admin 默认拥有全部权限）。
+	PermThemeManage = "themes:manage"
 )
 
 // SystemRoles 系统内置角色 → 权限。super_admin 拥有全部权限（"*"）。

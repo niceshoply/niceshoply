@@ -1,0 +1,35 @@
+id: UC-THEME-013
+title: 主题包发布与校验（theme-kit 产物与普通 ZIP、静态规则、版本冲突与非法包拒绝）
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 管理员已登录且拥有 themes:manage 权限（super_admin 默认拥有）
+  - 服务对象存储可用（S3 或 MediaRoot/objects 本地回退）
+  - 测试夹具 niceshoply/api/tests/integration/testdata/theme-kit-starter-theme.zip 为真实 theme-kit package 产物
+given:
+  - theme-kit 产物 ZIP（manifest.json + theme/**）与 Go 构造的合法产物/普通主题 ZIP（theme.json 位于根或单一顶层目录）
+  - 同 theme_key+version 不同内容的 ZIP
+  - 非法 ZIP（锁定模板 checkout、app.js、assets/app.js、../ 路径穿越、缺 theme.json、超 2 MiB 资源、隐藏 .env 文件）
+when:
+  - POST /api/admin/v1/themes 以 multipart/form-data 字段 file 上传主题包（带 Idempotency-Key）
+  - 重复上传同包（新 Idempotency-Key）及不同内容同版本
+  - 缺少 Idempotency-Key 或 file 字段上传
+  - GET /api/admin/v1/themes 与 GET /api/admin/v1/themes/{themeId}
+then:
+  - 真实夹具发布返回 201，checksum 等于 sha256:e8c348a91d6c946eb56688c3ca16902039770c6ecffdb786b2a8d3682b65423a，file_count=18
+  - 合法产物/普通 ZIP 发布返回 201 且 checksum 等于 BundleChecksum(files)；版本详情与主题列表一致
+  - 重复同包返回 200 既有版本且不新增版本；同版本不同 checksum 返回 409 CONFLICT_DUPLICATE
+  - 非法包返回 400 VALIDATION_FAILED 且 details 非空，不产生主题/版本行副作用；缺 Idempotency-Key 或 file 返回 400 VALIDATION_REQUIRED_FIELD
+  - 列表游标分页 limit=1 返回 next_cursor，后续页取回剩余主题且不重复
+tests:
+  - path: niceshoply/api/tests/integration/theme_management_test.go
+    name: TestThemePublishAndValidate
+    type: integration
+  - path: niceshoply/api/internal/theme/domain/bundle_test.go
+    name: TestParseArtifactFixture
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/bundle_test.go
+    name: TestParseRejectsUnsafeAndInvalidZips
+    type: unit
+status: passing

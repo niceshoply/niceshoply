@@ -1,33 +1,12 @@
-'use client';
-import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
-import { ProductCard, type ProductSummary } from '@/components/theme/ProductCard';
-import { Hero } from '@/components/theme/Hero';
+// 首页：服务端加载默认主题 -> 装配精选分类/精选商品（失败降级）-> 解析 index 模板 -> ThemeRenderer 水合。
+import { ThemeRenderer } from '@/components/theme/ThemeRenderer';
+import { assembleHomeData } from '@/lib/route-data';
+import { buildThemePageProps } from '@/lib/theme/page-props';
 
-export default function HomePage() {
-  const [items, setItems] = useState<ProductSummary[]>([]);
-  const [error, setError] = useState<string | null>(null);
+export const dynamic = 'force-dynamic';
 
-  useEffect(() => {
-    api<{ items?: ProductSummary[] }>('/api/v1/catalog/products?limit=8')
-      .then((r) => {
-        if (r.status === 200) setItems(r.data.items ?? []);
-        else setError(r.error ?? '加载失败');
-      })
-      .catch(() => setError('无法连接 API'));
-  }, []);
-
-  return (
-    <div>
-      <Hero title="欢迎来到 NiceShoply" subtitle="模块化电商内核 · 默认主题骨架" />
-      <h2>精选商品</h2>
-      {error ? <p className="error">{error}</p> : null}
-      <div className="grid">
-        {items.map((p) => (
-          <ProductCard key={p.id} product={p} />
-        ))}
-      </div>
-      {items.length === 0 && !error ? <p className="muted">暂无商品（请先执行 seed）。</p> : null}
-    </div>
-  );
+export default async function HomePage() {
+  const data = await assembleHomeData();
+  const props = await buildThemePageProps('index', { data, routePath: '/' });
+  return <ThemeRenderer {...props} />;
 }

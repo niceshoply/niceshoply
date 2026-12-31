@@ -1,0 +1,36 @@
+id: UC-EXT-030
+title: 扩展包确定性打包、来源请求校验与安全解包（含允许根防护与恶意 ZIP 拒绝）
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - 扩展包目录含 plugin.json、普通文件及应排除的 dist/build 目录
+  - 允许根目录配置为绝对路径列表
+given:
+  - 测试构造与 plugin-kit 打包规则一致的目录夹具与已知 checksum 预期
+  - 构造符号链接、../ 路径、绝对路径、反斜杠、盘符、重名/大小写冲突、超大文件、超条目数与非 ZIP 输入
+when:
+  - 对同一目录两次调用确定性打包并对比 plugin-kit 夹具 checksum
+  - 调用来源请求校验与允许根路径解析（..、同前缀兄弟目录、符号链接逃逸、空允许根）
+  - 调用安全 ZIP 解包处理各类恶意条目与超限输入
+then:
+  - 两次打包字节完全一致，排序/固定时间戳/排除目录/无目录条目符合 plugin-kit 规则，checksum 与固定夹具一致
+  - 符号链接与非普通文件被拒绝；来源请求按 source_type 校验必填与禁用字段、git ref/subdir/url 规则
+  - 允许根外或空允许根路径全部被拒绝；所有恶意/超限 ZIP 被拒绝并返回明确错误
+tests:
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestPackDirectoryPluginKitCompatible
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestPackDirectoryRejectsSymlink
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestValidatePackageRequestAndAllowedPaths
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestExtractZipSafeRejections
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/package_test.go
+    name: TestCompareSemVerAndPublisherKeyName
+    type: unit
+status: passing

@@ -1,0 +1,23 @@
+id: UC-INFRA-005
+title: Flag 服务在 Redis 不可达时降级为 DB 加本地缓存，不阻塞不 panic
+requirement: [REQ-NICESHOPLY-059]
+system: niceshoply
+priority: P0
+given:
+  - Redis 指向不可达地址 redis://127.0.0.1:1/0
+  - 以及 rdb 为 nil（未启用 Redis）的 flags.Service
+when:
+  - 构造启用 Redis 广播的 flags.Service 并调用 Evaluate、Invalidate、Close
+  - 构造 rdb 为 nil 的服务并调用 Invalidate、Close、读取 SubscriptionReady
+then:
+  - Evaluate 正常回源数据库并返回安全默认值（关闭），耗时 < 2 秒
+  - Invalidate 本地清缓存同步完成、广播异步执行，不被 Redis 故障阻塞
+  - Close 幂等不 panic；nil Redis 时行为与既有 NewService 一致且 SubscriptionReady 已关闭
+tests:
+  - path: niceshoply/api/internal/platform/flags/flags_redis_test.go
+    name: TestServiceWithNilRedisIsSafe
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestFlagServiceEvaluateWithUnavailableRedis
+    type: integration
+status: passing

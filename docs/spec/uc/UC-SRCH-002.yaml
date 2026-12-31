@@ -1,0 +1,25 @@
+id: UC-SRCH-002
+title: 价格区间筛选：任一 SKU price_minor 闭区间命中，价格排序按最低 SKU 价，非法价格 400
+requirement: [REQ-NICESHOPLY-016]
+system: niceshoply
+priority: P0
+given:
+- 分类下多件已上架商品含不同价格的多 SKU（如 1000/1200、2500、500/1500、2000），另有同名前缀但未归入分类的商品
+when:
+- 列表/搜索传 min_price、max_price 的各种组合（区间、单侧、精确值、超界）与 sort=price_asc/price_desc
+- 传负价格、非整数价格或 min_price > max_price
+then:
+- 商品任一 SKU 的 price_minor 落在 [min_price, max_price] 即命中，边界含等号；collection 过滤不包含未归入分类的商品
+- price_asc 按最低 SKU 价升序、price_desc 降序
+- 负价格与 min>max 返回 400 VALIDATION_FAILED，非整数返回 400 VALIDATION_INVALID_FORMAT
+tests:
+- path: niceshoply/api/tests/integration/catalog_search_test.go
+  name: TestCatalogSearchPriceRangeFilter
+  type: integration
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParsePriceBoundValidation
+  type: unit
+- path: niceshoply/api/internal/catalog/http/search_params_test.go
+  name: TestSearchParamsFromRequestRejectsInvalidValues
+  type: unit
+status: passing

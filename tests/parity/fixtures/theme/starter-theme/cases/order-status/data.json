@@ -1,0 +1,36 @@
+{
+  "template": "order-status",
+  "ctx": {
+    "locale": "en",
+    "params": {
+      "id": "123e4567-e89b-12d3-a456-426614174000"
+    },
+    "searchParams": {},
+    "data": {
+      "order": {
+        "id": "123e4567-e89b-12d3-a456-426614174000",
+        "orderNo": "NS-20261231-0001",
+        "status": "paid",
+        "currency": "CNY",
+        "subtotal": 39800,
+        "shipping": 0,
+        "total": 39800,
+        "items": [
+          {
+            "name": "Example T-Shirt",
+            "skuLabel": "Black / M",
+            "quantity": 2,
+            "lineTotal": 39800
+          }
+        ],
+        "shipments": [
+          {
+            "carrier": "SF",
+            "trackingNo": "SF1234567890",
+            "status": "shipped"
+          }
+        ]
+      }
+    }
+  }
+}

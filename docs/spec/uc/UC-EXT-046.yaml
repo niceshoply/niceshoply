@@ -1,0 +1,37 @@
+id: UC-EXT-046
+title: 示例 Sidecar sidecar-fee：测试内编译真实二进制→Supervisor Start/Health=SERVING→checkout.fee 结果（4000→200、10000→0）→DeliverEvent accepted→Disable/Shutdown 后进程退出且后续调用 ErrDisabled；真实目录签名经包管理安装成功
+requirement: [REQ-NICESHOPLY-053, REQ-NICESHOPLY-055]
+system: niceshoply
+priority: P0
+given:
+  - 示例目录 niceshoply/api/examples/extensions/sidecar-fee（纯标准库 main.go + server 包 + plugin.json，hooks=[checkout.fee, sync, timeoutMs=200, onFailure=use_default]）
+  - 测试内以工作目录 api 模块根执行 go build -o <t.TempDir()>/sidecar-fee ./examples/extensions/sidecar-fee
+  - 独立测试库与默认租户管理员会话；EXTENSION_SOURCE_ROOTS 指向 examples/extensions 根目录并注册 Ed25519 发布者公钥
+when:
+  - 用 sidecar.NewSupervisor（短健康间隔/重启退避）Start 正常二进制 Spec（Hooks 含 checkout.fee 与 cart.validate，DeliverEvent TimeoutMs=3000）
+  - 依次调用 Instance.Health、InvokeHook("checkout.fee", {"subtotalMinor":4000})、InvokeHook("checkout.fee", {"subtotalMinor":10000})、InvokeHook("cart.validate", {})、InvokeHook("checkout.fee", 非法输入)、DeliverEvent、Supervisor.Disable、Supervisor.Shutdown（含重复调用）与未知 installation 的 Disable
+  - 对真实示例目录执行 domain.PackDirectory + Ed25519 签名后 POST /api/admin/v1/extension-packages（local_dir）并启用安装结果
+then:
+  - Start 成功且 State=healthy、PID>0、Addr 非空；Health 返回 status=SERVING、version=example-sidecar-fee/1.0.0
+  - subtotalMinor=4000 返回 output.fees=[{code:example-sidecar-fee, label:Small order fee, amountMinor:200}] 且 explanation=[{code:SMALL_ORDER, message:subtotal < 5000 minor units}]，Fallback=false；subtotalMinor=10000 返回 amountMinor=0 且 explanation 为空数组
+  - 未知 hook 与非法输入在 reject 策略下返回 *sidecar.RPCError（Code=INVALID_ARGUMENT、Status=400）且不回落；DeliverEvent 返回 nil（accepted=true）
+  - Disable 后 State=disabled、Done 关闭、PID=0；InvokeHook/Health/DeliverEvent 均返回 ErrDisabled；未知 installation Disable 返回 ErrNotFound；Shutdown 后实例 disabled/Done 关闭/PID=0 且重复 Shutdown 幂等返回 nil
+  - 签名包安装 201、signature_status=verified、checksum 等于 PackDirectory 摘要、installation runtime_type=sidecar/plugin_id=com.example.sidecar-fee/version=1.0.0/status=installed，存在 1 条 active local_dir 版本行；启用返回 200 enabled
+  - 示例 RPC 单测覆盖 Health/Bearer 401、checkout.fee 阈值边界、unknown hook/非法输入/deadlineMs 400、DeliverEvent、Shutdown 401 与异步退出码 0
+tests:
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleSidecarFeeSupervisorIsolation
+    type: integration
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleSidecarPackageSignedInstall
+    type: integration
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCHealthAndAuth
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCInvokeHookCheckoutFee
+    type: unit
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestRPCDeliverEventAndShutdown
+    type: unit
+status: passing

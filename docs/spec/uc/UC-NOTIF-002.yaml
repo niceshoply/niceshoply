@@ -1,0 +1,18 @@
+id: UC-NOTIF-002
+title: 支付成功后发送支付成功邮件且重复消费幂等不重发
+requirement: [REQ-NICESHOPLY-051]
+system: niceshoply
+priority: P0
+given:
+- 会员订单已通过沙箱支付成功（产生 order.paid Outbox 事件）
+- 通知服务已消费该事件并成功发送支付成功邮件
+when:
+- 再次调用 ProcessOnce 处理同一租户的 Outbox 事件
+then:
+- 同一事件不重复发送邮件（dedupe_key 幂等）
+- 通知记录仍为 status=sent、attempts 不再递增
+tests:
+- path: niceshoply/api/tests/integration/notification_test.go
+  name: TestNotificationPaymentConfirmationIdempotent
+  type: integration
+status: passing

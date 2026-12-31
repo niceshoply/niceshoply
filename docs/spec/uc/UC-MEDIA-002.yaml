@@ -1,0 +1,23 @@
+id: UC-MEDIA-002
+title: 媒体公开访问与安全：GET 媒体 URL 返回字节/Content-Type/Content-Length/ETag/Cache-Control；错误租户前缀与路径穿越 404
+requirement: [REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P1
+given:
+  - 管理员已上传合法 PNG 资产并得到不可变公开 URL（/media/t/{tenant_id}/media/{asset_id}.png）
+when:
+  - 游客 GET 该 URL（无鉴权）
+  - 请求错误租户前缀 URL、错误扩展名 URL、不存在的资产 URL
+  - 请求包含 ..、%2e%2e%2f、编码斜杠、多余路径段、空字节等目录遍历路径
+then:
+  - 公开 GET 返回 200，字节与上传一致，Content-Type=image/png，Content-Length 正确，ETag 为内容 SHA-256 加引号，Cache-Control=public, max-age=31536000, immutable
+  - 错误租户前缀/错误扩展名/不存在资产返回 404
+  - 任何目录遍历与非法路径返回 404 且不泄露 MediaRoot 之外文件内容；storage key 校验拒绝穿越
+tests:
+  - path: niceshoply/api/internal/media/domain/media_test.go
+    name: TestStorageKeyAndSafeJoinRejectsTraversal
+    type: unit
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestMediaPublicServeSecurity
+    type: integration
+status: passing

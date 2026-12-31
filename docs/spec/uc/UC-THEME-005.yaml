@@ -1,0 +1,22 @@
+id: UC-THEME-005
+title: 主题模板解析 parity 夹具稳定组件树
+requirement:
+- REQ-NICESHOPLY-054
+system: niceshoply
+priority: P0
+given:
+- tests/parity/fixtures/theme 下存在 index/product/collection/cart-empty/cart-non-empty/order-lookup/404 夹具
+- 每例包含最小合法主题目录、运行时 data.json 与期望的 resolveTemplate 组件树 expected.json
+when:
+- vitest 读取夹具并对 resolveTemplate 结果做深度相等断言
+then:
+- 7 个夹具全部通过，section/block 顺序、默认 settings 与全局映射结果稳定
+- 空购物车与非空购物车的解析树一致，差异仅存在于客户端运行时数据
+tests:
+- path: niceshoply/storefront/tests/parity.test.ts
+  name: ships at least six stable resolveTemplate fixtures
+  type: parity
+- path: niceshoply/storefront/tests/parity.test.ts
+  name: resolves all checked-in theme parity fixtures exactly
+  type: parity
+status: passing

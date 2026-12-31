@@ -1,0 +1,37 @@
+id: UC-THEME-009
+title: Starter 与默认主题 11 模板覆盖矩阵、锁定页模板与锁定路由拒绝
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - niceshoply/tests/parity/fixtures/theme/starter-theme/theme 为 vendored Starter 主题副本
+  - niceshoply/storefront/themes/default 为默认主题（11 个模板）
+  - component registry v1 定义 11 个合法模板与 7 个锁定页模板
+given:
+  - Starter 主题与默认主题的加载结果
+  - 在 Starter 主题 bundle 与磁盘副本中注入 checkout、payment、payment-result、payment-callback、login、register、admin 模板
+  - /checkout、/payment、/payment-result、/payment-callback、/login、/register、/admin 等锁定路径
+when:
+  - 调用 validateBundle、renderPage 与路由 decideRoute/isLockedRoute/resolveRouteTemplate
+then:
+  - 两个主题均通过 storefront 校验，11 个模板都能通过 renderPage 渲染为 active 且无降级/错误/未知组件/缺失必需 props
+  - 覆盖矩阵为 11 模板 × 2 主题共 22 行且全部通过
+  - 7 个锁定页模板在内存 bundle 与 loader 读取时均被显式拒绝且不进入 templates
+  - 所有锁定路径均判定为 locked，不返回任何主题模板
+tests:
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: "validates vendored starter and default themes against registry v1"
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: "renders every starter and default template through renderPage without unknown components or missing required props"
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: "produces a passing template coverage matrix for starter and default themes"
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: "rejects all seven locked page templates in bundles and via the loader"
+    type: unit
+  - path: niceshoply/storefront/tests/starter-theme.test.ts
+    name: "never routes locked checkout payment result callback login register and admin paths to theme templates"
+    type: unit
+status: passing

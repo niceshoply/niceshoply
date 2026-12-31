@@ -1,0 +1,38 @@
+{
+  "template": "404",
+  "sections": [
+    {
+      "key": "header",
+      "type": "header",
+      "settings": {
+        "logo": "",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "notFound",
+      "type": "not-found",
+      "settings": {
+        "heading": "Page not found",
+        "message": "",
+        "button_label": "Back to home",
+        "button_link": "/"
+      },
+      "blocks": []
+    },
+    {
+      "key": "footer",
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "",
+        "show_payment_icons": false
+      },
+      "blocks": []
+    }
+  ]
+}

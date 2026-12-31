@@ -1,0 +1,18 @@
+id: UC-NOTIF-001
+title: 下单成功后发送订单确认邮件并记录通知（status=sent、tenant_id 正确）
+requirement: [REQ-NICESHOPLY-051]
+system: niceshoply
+priority: P0
+given:
+- 会员已通过公开 API 成功下单（产生 order.created Outbox 事件，订单含邮箱）
+- 通知服务的 SMTP 发送器已配置并指向可用的邮件服务器
+when:
+- 通知服务 ProcessOnce 消费 order.created 事件并渲染订单确认模板后发送
+then:
+- 邮件收件人为订单邮箱，主题与正文包含订单号，金额为订单总额格式化结果
+- notification.notifications 写入一条记录：status=sent、tenant_id 为事件租户、recipient 为订单邮箱、template_key=order_confirmation
+tests:
+- path: niceshoply/api/tests/integration/notification_test.go
+  name: TestNotificationOrderConfirmationEmail
+  type: integration
+status: passing

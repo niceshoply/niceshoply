@@ -1,0 +1,10 @@
+{
+  "template": "order-lookup",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "lookup": { "type": "order-lookup-form", "settings": {} },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "lookup", "footer"]
+}

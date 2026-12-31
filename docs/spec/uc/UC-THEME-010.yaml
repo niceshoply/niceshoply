@@ -1,0 +1,42 @@
+id: UC-THEME-010
+title: 非法主题与安全注入拒绝（storefront 校验边界）
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - vendored Starter 主题作为合法基线，可在内存 bundle 或临时副本上注入非法样例
+  - storefront validate.ts、security.ts 与 loader.ts 提供结构化错误消息
+given:
+  - 模板字符串或 locale 中的 script、事件属性、内联 style、style 标签、iframe、svg onload
+  - javascript:/data:text/html/http/协议相对 URL 与 richtext 危险链接
+  - 未知组件、未知模板名、非法模板版本、themeApi/schemaVersion 不匹配、非法 preview 路径
+  - 未声明 settings、缺失必需 settings、未知 settings_data、非法 schema 默认值与数据类型
+  - 超深/超长/超量 section 或 block、路径穿越、符号链接、隐藏文件、禁用扩展名与不安全 SVG
+when:
+  - 调用 validateBundle、validateSvgContent 或 loadThemeDir
+then:
+  - 所有注入样例被拒绝并给出包含 HTML 或 SVG 不允许的可读错误
+  - 危险 URL 被拒绝为 URL 仅允许站内根相对或 https，richtext 链接被拒绝为链接协议不被允许
+  - 未知组件/模板/版本/registry 不匹配分别产生对应字段级错误
+  - 设置与结构超限样例被拒绝并指出未声明、必填、类型、长度或数量上限
+  - loader 对路径穿越、符号链接、隐藏文件、禁用扩展名与不安全 SVG 记录 fileErrors，validateBundle 返回失败
+tests:
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: "rejects script event handler style iframe and svg payloads in template strings and locales"
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: "rejects javascript and data text html URLs in links and settings"
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: "rejects unknown components unknown template versions and registry themeApi mismatches"
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: "rejects undeclared settings missing required settings and invalid settings defaults"
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: "rejects template JSON over depth length and component count limits"
+    type: unit
+  - path: niceshoply/storefront/tests/security-rejection.test.ts
+    name: "rejects path traversal symlinks hidden and forbidden files plus unsafe svg in the loader"
+    type: unit
+status: passing

@@ -1,24 +1,19 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
-import { SiteHeader } from '@/components/SiteHeader';
-import { Footer } from '@/components/theme/Footer';
 
 export const metadata: Metadata = {
   title: 'NiceShoply Storefront',
-  description: 'NiceShoply 默认 Web 商城（Theme Renderer 骨架 + 内置默认主题）',
+  description: 'NiceShoply 默认 Web 商城（受限 DSL Theme Renderer + 内置默认主题）',
 };
 
+// 根 layout 只保留 html/body 与全局样式。
+// 旧版硬编码页面的站点头/尾在 app/(legacy)/layout.tsx；
+// 主题化页面（首页/404 及后续接入模板）由 ThemeRenderer 输出主题自身的 header/footer。
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN">
-      <body>
-        <SiteHeader />
-        <main>{children}</main>
-        <div style={{ maxWidth: 1080, margin: '0 auto', padding: '0 24px 24px' }}>
-          <Footer />
-        </div>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

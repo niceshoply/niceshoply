@@ -182,6 +182,27 @@ func pubProduct(p domain.Product, avail map[string]int64, defs map[string]domain
 	}
 }
 
+// pubProductWithBrand 为公开商品补充关联品牌字段（仅关联且可见品牌时返回 brand_id / brand_slug）。
+func pubProductWithBrand(p domain.Product, avail map[string]int64, defs map[string]domain.AttrDefinition, locale string) pub.Product {
+	out := pubProduct(p, avail, defs, locale)
+	if p.BrandID != nil && p.BrandVisible && p.BrandHandle != nil {
+		out.BrandId = uuidPtr(*p.BrandID)
+		slug := *p.BrandHandle
+		out.BrandSlug = &slug
+	}
+	return out
+}
+
+func pubBrand(b domain.Brand) pub.Brand {
+	out := pub.Brand{
+		Id: httpx.ToUUID(b.ID), Handle: b.Handle, Name: b.Name, Description: b.Description, LogoUrl: b.LogoURL,
+	}
+	if b.SeoTitle != nil || b.SeoDescription != nil {
+		out.Seo = &pub.Seo{Title: b.SeoTitle, Description: b.SeoDescription}
+	}
+	return out
+}
+
 func deref(p *string, def string) string {
 	if p == nil {
 		return def
@@ -252,9 +273,17 @@ func admProduct(p domain.Product, avail map[string]int64) adm.AdminProduct {
 		skus = append(skus, sk)
 	}
 	return adm.AdminProduct{
-		Id: httpx.ToUUID(p.ID), Handle: p.Handle, Brand: p.Brand, Status: adm.AdminProductStatus(p.Status),
+		Id: httpx.ToUUID(p.ID), Handle: p.Handle, Brand: p.Brand, BrandId: optUUID(p.BrandID), Status: adm.AdminProductStatus(p.Status),
 		Version: p.Version, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 		Translations: ts, Images: imgs, Options: opts, Attributes: attrs, Skus: skus,
+	}
+}
+
+func admBrand(b domain.Brand) adm.AdminBrand {
+	return adm.AdminBrand{
+		Id: httpx.ToUUID(b.ID), Handle: b.Handle, Name: b.Name, Description: b.Description, LogoUrl: b.LogoURL,
+		Status: adm.AdminBrandStatus(b.Status), SeoTitle: b.SeoTitle, SeoDescription: b.SeoDescription,
+		CreatedAt: b.CreatedAt, UpdatedAt: b.UpdatedAt,
 	}
 }
 
@@ -393,6 +422,30 @@ func categoryInputFromReq(req adm.CategoryInput) app.CategoryInput {
 	if req.ParentId != nil {
 		pid := req.ParentId.String()
 		in.ParentID = &pid
+	}
+	return in
+}
+
+func brandInputFromReq(req adm.BrandInput) app.BrandInput {
+	in := app.BrandInput{
+		Handle: req.Handle, Name: req.Name, Description: req.Description, LogoURL: req.LogoUrl,
+		SeoTitle: req.SeoTitle, SeoDescription: req.SeoDescription,
+	}
+	if req.Status != nil {
+		st := string(*req.Status)
+		in.Status = &st
+	}
+	return in
+}
+
+func brandUpdateInputFromReq(req adm.BrandUpdateRequest) app.BrandUpdateInput {
+	in := app.BrandUpdateInput{
+		Handle: req.Handle, Name: req.Name, Description: req.Description, LogoURL: req.LogoUrl,
+		SeoTitle: req.SeoTitle, SeoDescription: req.SeoDescription,
+	}
+	if req.Status != nil {
+		st := string(*req.Status)
+		in.Status = &st
 	}
 	return in
 }

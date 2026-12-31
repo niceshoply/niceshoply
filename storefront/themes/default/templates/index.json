@@ -1,0 +1,42 @@
+{
+  "template": "index",
+  "version": "1",
+  "sections": {
+    "announcement": { "type": "announcement-bar", "settings": { "text": "", "link": "" } },
+    "header": { "type": "header", "settings": {} },
+    "hero": {
+      "type": "hero-banner",
+      "settings": {
+        "heading": "欢迎来到 NiceShoply",
+        "subheading": "模块化电商内核 · 受限 DSL 主题运行时",
+        "image": "",
+        "button_label": "浏览全部商品",
+        "button_link": "/products",
+        "align": "center",
+        "overlay": 30
+      }
+    },
+    "featured": {
+      "type": "featured-products",
+      "settings": { "heading": "精选商品", "limit": 8, "columns": "4" }
+    },
+    "collections": {
+      "type": "featured-collections",
+      "settings": { "heading": "精选分类", "limit": 4, "columns": "4", "collections": [] }
+    },
+    "intro": {
+      "type": "rich-text",
+      "settings": {
+        "heading": "关于 NiceShoply",
+        "content": "主题即数据：JSON 模板、白名单组件与设计 Token，**不执行任意脚本**。",
+        "align": "center"
+      }
+    },
+    "newsletter": {
+      "type": "newsletter-signup",
+      "settings": { "heading": "订阅更新", "description": "获取新品与功能动态。", "button_label": "订阅" }
+    },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["announcement", "header", "hero", "featured", "collections", "intro", "newsletter", "footer"]
+}

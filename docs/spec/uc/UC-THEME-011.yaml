@@ -1,0 +1,41 @@
+id: UC-THEME-011
+title: Starter 派生主题的预览、激活、回滚与不可变校验生命周期
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 使用 vendored Starter 主题构造 v1/v2 等版本（manifest.version 与 settings_data 变化）
+  - 使用 os.tmpdir() 下的临时 THEME_STATE_DIR 并在用例后清理
+given:
+  - 校验失败（注入/锁定页模板/fileErrors）的主题包
+  - 合规版本 v1/v2/v3/v4 与显式 settings_data 快照
+  - 被篡改的已落盘版本目录与包含路径穿越键的 bundle.files
+when:
+  - 调用 previewTheme、activateTheme、rollbackTheme、getActiveState、getPreview 与 getActiveContentDir
+then:
+  - 非法包 preview/activate 均抛出 ThemeStateError 且 active、previous 与 versions.json 不变
+  - preview 只覆盖单一 preview-content 与 preview.json，不改变 active/previous 也不登记版本目录
+  - 激活 v1 → v2 → rollback 回 v1 → 再次 rollback 重做到 v2，active/previous 与 settings_data 快照一致
+  - 被篡改的版本目录在重复激活或回滚时因 checksum 不符被拒绝，active 不变
+  - 版本历史与 content/<id>/ 目录只按不同版本数增长，重复激活同一版本不新增条目
+  - 非法文件路径在创建任何状态目录前被拒绝，不写出状态目录之外的文件
+tests:
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: "rejects invalid bundles on preview and activate without mutating active state"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: "previews a starter version without changing active or previous snapshots and replaces the single preview slot"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: "rejects checksum mismatches when a version directory is tampered on disk"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: "rolls back and redoes with settings_data snapshots across consecutive rollbacks"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: "keeps version history and content directories bounded by distinct versions"
+    type: unit
+  - path: niceshoply/storefront/tests/theme-lifecycle.test.ts
+    name: "rejects unsafe bundle file paths and preserves active state"
+    type: unit
+status: passing

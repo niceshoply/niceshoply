@@ -1,0 +1,12 @@
+{
+  "template": "cart",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "items": { "type": "cart-items", "settings": {} },
+    "summary": { "type": "cart-summary", "settings": {} },
+    "checkout": { "type": "cart-checkout-button", "settings": {} },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "items", "summary", "checkout", "footer"]
+}

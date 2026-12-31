@@ -1,10 +1,17 @@
-// Package ratelimit 提供进程内固定窗口限流（用于登录/回调等高频失败防护）。
+// Package ratelimit 提供固定窗口限流（用于登录/回调等高频失败防护）：进程内实现 Limiter 与 Redis 分布式实现 RedisLimiter。
 package ratelimit
 
 import (
 	"sync"
 	"time"
 )
+
+// Store 限流器接口：进程内 Limiter 与分布式 RedisLimiter 均实现，供调用方按配置切换实现（ADR-021 a）。
+type Store interface {
+	Blocked(key string, now time.Time) (bool, time.Duration)
+	Fail(key string, now time.Time)
+	Reset(key string)
+}
 
 type entry struct {
 	count int
@@ -18,6 +25,8 @@ type Limiter struct {
 	window time.Duration
 	hits   map[string]*entry
 }
+
+var _ Store = (*Limiter)(nil)
 
 // New 创建限流器：窗口内最多 max 次。
 func New(max int, window time.Duration) *Limiter {

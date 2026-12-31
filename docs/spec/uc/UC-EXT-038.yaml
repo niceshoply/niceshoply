@@ -1,0 +1,26 @@
+id: UC-EXT-038
+title: 发布者信任公钥 CRUD/权限拆分/租户隔离/审计，以及卸载保留版本历史与重装归档
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - 默认租户存在 super_admin、仅有 order:read 管理员、仅 extensions:install 管理员、仅 extensions:manage 管理员
+  - 另有一独立租户 B（无默认管理员会话）
+  - API 配置 EXTENSION_SOURCE_ROOTS，插件已安装并可升级
+given:
+  - 合法/非法 Ed25519 PKIX 公钥 PEM、重复名称/重复指纹请求、租户 B 与服务端生成的公钥
+  - 已通过包安装 v1 并升级 v2 的插件，随后由 W6 DELETE 卸载
+when:
+  - 未登录与各权限管理员访问 GET/POST/DELETE /api/admin/v1/extension-publisher-keys
+  - 租户 A 管理员列出/删除租户 B 公钥，租户 B 使用租户 A 公钥签名包/撤销租户 A 公钥；租户 A 使用租户 B 公钥签名包
+  - 卸载后查询版本历史并 POST 升级；重新 POST /api/admin/v1/extension-packages 安装同版本
+then:
+  - 未登录 401 AUTH_UNAUTHENTICATED；无权限 403 AUTH_FORBIDDEN；仅 install 可创建但列表 403；仅 manage 可列表但创建 403
+  - 创建返回 201 含 Ed25519/active/64 位指纹；重名与重复指纹 409 CONFLICT_DUPLICATE；非法 PEM 400 VALIDATION_FAILED；撤销 200 status=revoked 且重复撤销幂等、审计各 1 条
+  - 跨租户公钥不可见、删除/撤销 404 或失败、相互验签失败返回 422 EXT_SIGNATURE_INVALID；租户 B 可用自己的公钥安装
+  - 卸载后版本历史保留 2 条，卸载状态下升级 409 CONFLICT_STATE；重装复用 installation 并 201 installed，旧 active/previous 归档为 archived，仅 1 条 active、共 3 条版本行
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackagePublisherKeysIsolationAndReinstall
+    type: integration
+status: passing

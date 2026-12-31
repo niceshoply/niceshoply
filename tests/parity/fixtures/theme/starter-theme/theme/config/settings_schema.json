@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "brand_name": {
+      "type": "text",
+      "default": "NiceShoply Demo Store",
+      "maxLength": 100,
+      "labelKey": "schema.brand_name.label",
+      "info": "Shown in the header when no logo image is set."
+    },
+    "logo": {
+      "type": "image",
+      "default": "assets/logo.svg",
+      "labelKey": "schema.logo.label"
+    },
+    "accent_color": {
+      "type": "color",
+      "default": "#2563eb",
+      "labelKey": "schema.accent_color.label"
+    },
+    "show_announcement": {
+      "type": "boolean",
+      "default": true,
+      "labelKey": "schema.show_announcement.label"
+    },
+    "announcement_text": {
+      "type": "text",
+      "default": "Free shipping on orders over $50",
+      "maxLength": 200,
+      "labelKey": "schema.announcement_text.label"
+    },
+    "footer_text": {
+      "type": "textarea",
+      "default": "Demo store powered by NiceShoply. All data is mock data for preview.",
+      "maxLength": 2000,
+      "labelKey": "schema.footer_text.label"
+    },
+    "social_url": {
+      "type": "url",
+      "default": "",
+      "labelKey": "schema.social_url.label"
+    }
+  }
+}

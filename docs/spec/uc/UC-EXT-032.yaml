@@ -1,0 +1,24 @@
+id: UC-EXT-032
+title: 扩展包签名策略与 allow_unsigned 开关、负例拒绝、审计与 remote 无签名/坏签名规则
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - 存在服务端 EXTENSION_ALLOW_UNSIGNED=false（默认）与 true 的两个 API 实例，共享数据库与允许根
+  - 租户已注册至少一把 Ed25519 发布者公钥
+given:
+  - 构造未签名 sidecar ZIP、有效签名 ZIP、篡改 1 字节的 ZIP、未注册私钥签名 ZIP、已撤销公钥签名 ZIP
+  - 构造无签名 remote ZIP 与带无效 .sig 的 remote ZIP
+when:
+  - 分别通过两个实例提交上述 ZIP（含 allow_unsigned=true/false 组合）
+  - 删除/撤销已注册公钥后再次提交其签名 ZIP
+then:
+  - 未签名 sidecar 返回 422 EXT_SIGNATURE_REQUIRED 且不创建 installation/版本行
+  - 服务端开关关闭时 allow_unsigned=true 返回 400 EXT_UNSIGNED_NOT_ALLOWED；开启后未签名 sidecar 返回 201 signature_status=unsigned 且写 extension.package.unsigned_installed 审计（含 risk）
+  - 篡改 ZIP、未注册公钥、已撤销公钥及无效 .sig 均返回 422 EXT_SIGNATURE_INVALID，即使 allow_unsigned=true 也不跳过验签
+  - remote 无签名安装为 not_required；remote 带无效签名返回 422 且不落库
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_test.go
+    name: TestExtensionPackageSignaturePolicy
+    type: integration
+status: passing

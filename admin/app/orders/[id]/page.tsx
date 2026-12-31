@@ -1,7 +1,9 @@
 'use client';
+// spec: UC-EXT-017
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { api, money } from '@/lib/api';
+import { ExtensionSlotHost } from '@/components/ExtensionSlotHost';
 
 interface AdminOrder {
   id: string; order_number: string; email: string; status: string; payment_status: string; fulfillment_status: string; refund_status: string;
@@ -150,6 +152,8 @@ export default function AdminOrderDetailPage() {
           </tbody>
         </table>
       </div>
+
+      <ExtensionSlotHost slot="order.details.card" resourceId={id} title="扩展应用" />
     </div>
   );
 }

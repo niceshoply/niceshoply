@@ -41,11 +41,12 @@ type Service struct {
 	Stock     StockReader
 	Flags     *flags.Service
 	Now       func() time.Time
+	Search    SearchPort // 公开商品检索端口（New 内部构造 PostgreSQL 实现；测试可替换）
 }
 
 // New 创建目录服务。
 func New(d *db.DB, stockInit StockInitializer, stock StockReader, fl *flags.Service) *Service {
-	return &Service{D: d, StockInit: stockInit, Stock: stock, Flags: fl, Now: time.Now}
+	return &Service{D: d, StockInit: stockInit, Stock: stock, Flags: fl, Now: time.Now, Search: newPGSearch(d)}
 }
 
 func (s *Service) now() time.Time { return s.Now().UTC() }
@@ -111,6 +112,7 @@ type SKUInput struct {
 type CreateProductInput struct {
 	Handle       string
 	Brand        *string
+	BrandID      *string
 	Translations []TranslationInput
 	Images       []ImageInput
 	Options      []OptionInput
@@ -124,6 +126,8 @@ type UpdateProductInput struct {
 	Handle       *string
 	Brand        *string
 	SetBrand     bool
+	BrandID      *string
+	SetBrandID   bool
 	Translations *[]TranslationInput
 	Images       *[]ImageInput
 	Attributes   *[]AttrValueInput
@@ -176,11 +180,11 @@ func decodeCursor(c string) (time.Time, string, error) {
 
 // ---------- 加载 ----------
 
-const productCols = `id::text, handle, brand, status, version, published_at, created_at, updated_at`
+const productCols = `id::text, handle, brand, brand_id::text, status, version, published_at, created_at, updated_at`
 
 func scanProduct(row pgx.Row) (*domain.Product, error) {
 	var p domain.Product
-	err := row.Scan(&p.ID, &p.Handle, &p.Brand, &p.Status, &p.Version, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
+	err := row.Scan(&p.ID, &p.Handle, &p.Brand, &p.BrandID, &p.Status, &p.Version, &p.PublishedAt, &p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -377,6 +381,17 @@ func (s *Service) loadProduct(ctx context.Context, id string) (*domain.Product, 
 	}
 	if p.SKUs, err = s.loadSKUs(ctx, id); err != nil {
 		return nil, err
+	}
+	if p.BrandID != nil {
+		var handle, status string
+		err := s.D.Q(ctx).QueryRow(ctx, `
+			SELECT handle, status FROM catalog.brands WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, *p.BrandID).Scan(&handle, &status)
+		if err == nil {
+			p.BrandHandle = &handle
+			p.BrandVisible = status == domain.BrandStatusActive
+		} else if !db.IsNoRows(err) {
+			return nil, err
+		}
 	}
 	return p, nil
 }
@@ -690,14 +705,24 @@ func (s *Service) CreateProduct(ctx context.Context, in CreateProductInput) (*do
 	if err != nil {
 		return nil, err
 	}
+	var brandID any // nil 或规范化品牌 UUID 字符串
+	brandText := in.Brand
+	if in.BrandID != nil && strings.TrimSpace(*in.BrandID) != "" {
+		bid, brandName, err := resolveBrandForProduct(ctx, s, tenantID, *in.BrandID)
+		if err != nil {
+			return nil, err
+		}
+		brandID = *bid
+		brandText = &brandName
+	}
 	var productID string
 	err = s.D.InTx(ctx, func(ctx context.Context) error {
 		productID = ids.New()
 		now := s.now()
 		_, err := s.D.Q(ctx).Exec(ctx, `
-			INSERT INTO catalog.products (tenant_id, id, handle, brand, status, version, created_at, updated_at)
-			VALUES ($1::uuid, $2::uuid, $3, $4, 'draft', 1, $5, $5)`,
-			tenantID, productID, handle, in.Brand, now)
+			INSERT INTO catalog.products (tenant_id, id, handle, brand, brand_id, status, version, created_at, updated_at)
+			VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, 'draft', 1, $6, $6)`,
+			tenantID, productID, handle, brandText, brandID, now)
 		if err != nil {
 			if _, ok := db.IsUniqueViolation(err); ok {
 				return apperr.New(apperr.CodeConflictDuplicate, "handle already exists: "+handle)
@@ -858,6 +883,25 @@ func (s *Service) UpdateProduct(ctx context.Context, id string, in UpdateProduct
 			attrs = append(attrs, domain.AttrValue{DefinitionID: a.DefinitionID, Value: strings.TrimSpace(a.Value), DisplayValue: &display, Position: a.Position})
 		}
 	}
+	setBrandText := in.SetBrand
+	brandText := in.Brand
+	setBrandID := in.SetBrandID
+	var newBrandID any // nil 或规范化品牌 UUID 字符串
+	if in.SetBrandID {
+		raw := ""
+		if in.BrandID != nil {
+			raw = strings.TrimSpace(*in.BrandID)
+		}
+		if raw != "" {
+			bid, brandName, err := resolveBrandForProduct(ctx, s, tenantID, raw)
+			if err != nil {
+				return nil, err
+			}
+			newBrandID = *bid
+			brandText = &brandName
+			setBrandText = true // 关联品牌时同步 brand 文本为品牌名（brand_id 优先于 brand）
+		}
+	}
 	err := s.D.InTx(ctx, func(ctx context.Context) error {
 		var curVersion int64
 		var oldHandle, status string
@@ -882,9 +926,12 @@ func (s *Service) UpdateProduct(ctx context.Context, id string, in UpdateProduct
 		}
 		_, err = s.D.Q(ctx).Exec(ctx, `
 			UPDATE catalog.products
-			SET handle = $3, brand = CASE WHEN $4 THEN $5 ELSE brand END, version = version + 1, updated_at = now()
+			SET handle = $3,
+			    brand = CASE WHEN $4 THEN $5 ELSE brand END,
+			    brand_id = CASE WHEN $6 THEN $7::uuid ELSE brand_id END,
+			    version = version + 1, updated_at = now()
 			WHERE tenant_id = $1::uuid AND id = $2::uuid`,
-			tenantID, id, handle, in.SetBrand, in.Brand)
+			tenantID, id, handle, setBrandText, brandText, setBrandID, newBrandID)
 		if err != nil {
 			if _, ok := db.IsUniqueViolation(err); ok {
 				return apperr.New(apperr.CodeConflictDuplicate, "handle already exists: "+handle)

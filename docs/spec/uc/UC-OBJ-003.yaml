@@ -1,0 +1,29 @@
+id: UC-OBJ-003
+title: 预签名上传/下载：TTL 范围校验、PresignPut 真实 HTTP PUT 生效、PresignGet 命中/缺失/过期语义
+requirement: [REQ-NICESHOPLY-017, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P1
+given:
+  - MinIO 测试桶与唯一租户前缀
+  - 已存在与不存在的对象 key；LocalStore 与 S3Store 两种适配器
+when:
+  - 以 0、负值、500ms、超过 7 天等 TTL 调用 PresignPut/PresignGet
+  - PresignPut 生成请求后用 net/http 按返回 URL 与 headers 实际 PUT 上传，再 Stat/Get 验证
+  - PresignGet 对已存在对象 GET、对不存在对象 GET、对 1s TTL 过期 URL（等待 1.5s）GET
+  - 本地适配器以合法参数调用 PresignPut/PresignGet
+then:
+  - 非法 TTL 全部返回 ErrInvalidTTL；合法 PresignPut 返回 method=PUT、URL、headers 含 Content-Type、expires_in 与未来 expires_at
+  - 预签名 PUT 返回 200，对象内容与 Content-Type 一致
+  - 预签名 GET 命中返回 200 与一致内容；不存在对象返回 403/404；过期 URL 返回 403
+  - 本地适配器参数校验通过后返回 ErrPresignUnsupported，非法 TTL 优先返回 ErrInvalidTTL
+tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreS3PresignPutAndGet
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/store_test.go
+    name: TestPresignTTLValidation
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/store_test.go
+    name: TestLocalStorePresignUnsupported
+    type: unit
+status: passing

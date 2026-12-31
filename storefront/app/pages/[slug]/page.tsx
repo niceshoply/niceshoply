@@ -1,30 +1,18 @@
-'use client';
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { api } from '@/lib/api';
+// /pages/[slug]：自定义页面（page 模板）；404 -> notFound()，API 不可达 -> 页面错误态降级。
+// body_html 经 adapters.htmlToText 转纯文本，由 RichTextView 安全渲染（不使用 dangerouslySetInnerHTML）。
+import { notFound } from 'next/navigation';
+import { ThemeRenderer } from '@/components/theme/ThemeRenderer';
+import { assemblePageData } from '@/lib/route-data';
+import { isSafeSlug } from '@/lib/theme/adapters';
+import { buildThemePageProps } from '@/lib/theme/page-props';
 
-export default function ContentPage() {
-  const params = useParams<{ slug: string }>();
-  const slug = params?.slug ?? '';
-  const [page, setPage] = useState<{ title: string; body_html: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export const dynamic = 'force-dynamic';
 
-  useEffect(() => {
-    api<{ title: string; body_html: string }>(`/api/v1/content/pages/${slug}`, { headers: { 'Accept-Language': 'zh-CN,en;q=0.8' } })
-      .then((r) => {
-        if (r.status === 200) setPage(r.data);
-        else setError(r.error ?? '页面不存在');
-      })
-      .catch(() => setError('无法连接 API'));
-  }, [slug]);
-
-  if (error) return <p className="error">{error}</p>;
-  if (!page) return <p className="muted">加载中…</p>;
-  // 服务端已按白名单净化 body_html；此处仅渲染净化后的 HTML。
-  return (
-    <article className="card">
-      <h1>{page.title}</h1>
-      <div dangerouslySetInnerHTML={{ __html: page.body_html }} />
-    </article>
-  );
+export default async function ContentPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  if (!isSafeSlug(slug)) notFound();
+  const result = await assemblePageData(slug);
+  if (result.notFound) notFound();
+  const props = await buildThemePageProps('page', { params: { slug }, data: result.data, routePath: `/pages/${slug}` });
+  return <ThemeRenderer {...props} />;
 }

@@ -664,6 +664,21 @@ func (s *Service) GetByID(ctx context.Context, orderID string) (*Order, error) {
 	return s.loadOrder(ctx, orderID, false)
 }
 
+// OrderEmail 按订单 ID 查询订单邮箱（通知模块收件人解析用，只读）。订单不存在时返回空串。
+func (s *Service) OrderEmail(ctx context.Context, orderID string) (string, error) {
+	tenantID := tenant.FromContext(ctx)
+	var email string
+	err := s.D.Q(ctx).QueryRow(ctx, `
+		SELECT email FROM orders.orders WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, orderID).Scan(&email)
+	if err != nil {
+		if db.IsNoRows(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	return email, nil
+}
+
 // GetAdminOrder 管理端订单详情（含状态历史、支付、退款）。
 func (s *Service) GetAdminOrder(ctx context.Context, orderID string) (*Order, error) {
 	return s.loadOrder(ctx, orderID, true)

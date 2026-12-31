@@ -9,8 +9,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+
 	"niceshoply/api/internal/platform/apperr"
 	"niceshoply/api/internal/platform/db"
+	"niceshoply/api/internal/platform/ids"
+	"niceshoply/api/internal/platform/redisx"
 )
 
 // 常量清单：代码中禁止散落硬编码 key 字符串，必须引用此处常量并在 docs/spec/flags.md 登记。
@@ -112,6 +116,34 @@ type cached struct {
 	at  time.Time
 }
 
+// InvalidationMessage Flag 缓存失效广播消息（频道 <keyPrefix>:flags:invalidate，JSON）。
+// TenantID 为空表示全局失效（清空全部缓存）；Key 为空表示该范围下全部开关。
+type InvalidationMessage struct {
+	Type     string `json:"type"`
+	TenantID string `json:"tenant_id,omitempty"`
+	Key      string `json:"key,omitempty"`
+	Origin   string `json:"origin,omitempty"`
+	At       string `json:"at,omitempty"`
+}
+
+const (
+	invalidateMsgType = "flags.invalidate"
+	// 失效消息幂等（只清缓存）：队列满时丢弃不影响正确性，最坏由 30s TTL 兜底。
+	publishQueueSize  = 32
+	publishTimeout    = 500 * time.Millisecond
+	redisWarnInterval = 30 * time.Second
+	// 写路径（Update/SetTenantOverride）常位于调用方事务内：Update 返回后调用方才提交，
+	// 稍延迟广播可避免其他实例在提交前回源读到旧值并重新缓存（消息幂等，延迟不影响正确性）。
+	writeBroadcastDelay = 50 * time.Millisecond
+	subscribeBackoffMin = 200 * time.Millisecond
+	subscribeBackoffMax = 5 * time.Second
+)
+
+type publishRequest struct {
+	msg   InvalidationMessage
+	delay time.Duration
+}
+
 // Service 开关服务。
 type Service struct {
 	d     *db.DB
@@ -119,18 +151,257 @@ type Service struct {
 	mu    sync.RWMutex
 	cache map[string]cached
 	now   func() time.Time
+
+	// Redis 失效广播（可选；rdb 为 nil 时行为与 0.1.0 进程内缓存完全一致）。
+	rdb        redis.UniversalClient
+	channel    string
+	origin     string
+	ctx        context.Context
+	cancel     context.CancelFunc
+	ready      chan struct{}
+	readyOnce  sync.Once
+	publishCh  chan publishRequest
+	pubMu      sync.Mutex
+	pubsub     *redis.PubSub
+	warnMu     sync.Mutex
+	lastWarn   time.Time
+	suppressed int
+	closeOnce  sync.Once
 }
 
-// NewService 创建开关服务（缓存 TTL 30s）。
+// NewService 创建开关服务（缓存 TTL 30s，仅进程内缓存）。
 func NewService(d *db.DB) *Service {
 	return &Service{d: d, ttl: 30 * time.Second, cache: map[string]cached{}, now: time.Now}
 }
 
-// Invalidate 清空进程内缓存（开关更新后调用）。
+// NewServiceWithRedis 创建开关服务并启用 Redis 失效广播（ADR-021 b，DEBT-M1-001）。
+// rdb 为 nil 时等价于 NewService；keyPrefix 为全局 key 前缀（频道 <keyPrefix>:flags:invalidate）。
+// 订阅在后台 goroutine 中进行，Redis 不可达时退避重试，不阻塞 Evaluate/Update 的 DB 语义。
+func NewServiceWithRedis(d *db.DB, rdb redis.UniversalClient, keyPrefix string) *Service {
+	s := NewService(d)
+	if rdb == nil {
+		return s
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.rdb = rdb
+	s.channel = InvalidationChannel(keyPrefix)
+	s.origin = ids.RandomToken(6)
+	s.ctx = ctx
+	s.cancel = cancel
+	s.ready = make(chan struct{})
+	s.publishCh = make(chan publishRequest, publishQueueSize)
+	go s.publishLoop()
+	go s.subscribeLoop()
+	return s
+}
+
+// InvalidationChannel 返回全局 flag 失效广播频道名：<keyPrefix>:flags:invalidate。
+func InvalidationChannel(keyPrefix string) string {
+	return redisx.GlobalKey(keyPrefix, "flags", "invalidate")
+}
+
+// SubscriptionReady 返回首次成功订阅失效频道后关闭的 channel；未启用 Redis 时返回已关闭 channel。
+func (s *Service) SubscriptionReady() <-chan struct{} {
+	if s.ready == nil {
+		closed := make(chan struct{})
+		close(closed)
+		return closed
+	}
+	return s.ready
+}
+
+// Close 停止广播订阅与发布 goroutine（不关闭共享 Redis 客户端）；可重复调用。
+func (s *Service) Close() {
+	if s.cancel == nil {
+		return
+	}
+	s.closeOnce.Do(func() {
+		s.cancel()
+		s.pubMu.Lock()
+		ps := s.pubsub
+		s.pubMu.Unlock()
+		if ps != nil {
+			_ = ps.Close()
+		}
+	})
+}
+
+// Invalidate 清空进程内缓存（开关更新后调用）；启用 Redis 时同时向其它实例广播失效消息。
+// 本地清空同步完成；广播异步执行，Redis 故障不影响调用方。
 func (s *Service) Invalidate() {
+	s.invalidateAndBroadcast("", "", 0)
+}
+
+// invalidateAfterWrite 写路径后的失效：本地缓存立即清空，广播稍延迟（见 writeBroadcastDelay）。
+func (s *Service) invalidateAfterWrite(tenantID, key string) {
+	s.invalidateAndBroadcast(tenantID, key, writeBroadcastDelay)
+}
+
+func (s *Service) invalidateAndBroadcast(tenantID, key string, delay time.Duration) {
+	s.clear("", "")
+	if s.rdb == nil || s.publishCh == nil {
+		return
+	}
+	req := publishRequest{msg: InvalidationMessage{TenantID: tenantID, Key: key}, delay: delay}
+	select {
+	case s.publishCh <- req:
+	default:
+		// 队列满：失效消息幂等且被 TTL 30s 兜底，非阻塞丢弃。
+	}
+}
+
+// clear 清理本地缓存：tenantID 为空清空全部；key 为空清理该租户全部开关。
+func (s *Service) clear(tenantID, key string) {
 	s.mu.Lock()
-	s.cache = map[string]cached{}
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if tenantID == "" {
+		s.cache = map[string]cached{}
+		return
+	}
+	if key != "" {
+		delete(s.cache, tenantID+"|"+key)
+		return
+	}
+	prefix := tenantID + "|"
+	for k := range s.cache {
+		if strings.HasPrefix(k, prefix) {
+			delete(s.cache, k)
+		}
+	}
+}
+
+func (s *Service) publishLoop() {
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case req := <-s.publishCh:
+			if req.delay > 0 {
+				timer := time.NewTimer(req.delay)
+				select {
+				case <-s.ctx.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
+			}
+			s.publish(req.msg)
+		}
+	}
+}
+
+func (s *Service) publish(msg InvalidationMessage) {
+	msg.Type = invalidateMsgType
+	msg.Origin = s.origin
+	msg.At = time.Now().UTC().Format(time.RFC3339Nano)
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
+	defer cancel()
+	if err := s.rdb.Publish(ctx, s.channel, payload).Err(); err != nil {
+		s.warnThrottled("feature flag invalidation publish failed; peers rely on 30s TTL", err)
+	}
+}
+
+func (s *Service) subscribeLoop() {
+	backoff := subscribeBackoffMin
+	for {
+		if s.ctx.Err() != nil {
+			return
+		}
+		pubsub := s.rdb.Subscribe(s.ctx, s.channel)
+		s.pubMu.Lock()
+		s.pubsub = pubsub
+		s.pubMu.Unlock()
+		// 等待订阅确认后再置就绪，确保之后发布的失效消息不会丢失。
+		if _, err := pubsub.Receive(s.ctx); err != nil {
+			s.clearPubsub(pubsub)
+			if s.ctx.Err() != nil {
+				return
+			}
+			s.warnThrottled("feature flag invalidation subscribe failed; retrying", err)
+			if !sleepCtx(s.ctx, backoff) {
+				return
+			}
+			if backoff *= 2; backoff > subscribeBackoffMax {
+				backoff = subscribeBackoffMax
+			}
+			continue
+		}
+		backoff = subscribeBackoffMin
+		s.readyOnce.Do(func() { close(s.ready) })
+		for {
+			msg, err := pubsub.ReceiveMessage(s.ctx)
+			if err != nil {
+				if s.ctx.Err() != nil {
+					s.clearPubsub(pubsub)
+					return
+				}
+				s.warnThrottled("feature flag invalidation subscription interrupted; resubscribing", err)
+				break
+			}
+			s.handleMessage([]byte(msg.Payload))
+		}
+		s.clearPubsub(pubsub)
+		if !sleepCtx(s.ctx, backoff) {
+			return
+		}
+	}
+}
+
+func (s *Service) clearPubsub(pubsub *redis.PubSub) {
+	s.pubMu.Lock()
+	if s.pubsub == pubsub {
+		s.pubsub = nil
+	}
+	s.pubMu.Unlock()
+	_ = pubsub.Close()
+}
+
+// handleMessage 处理收到的失效消息：只清本地缓存，绝不再次发布（无自触发循环）。
+// 无法解析的消息保守地视为全局失效；未知类型忽略。
+func (s *Service) handleMessage(payload []byte) {
+	var msg InvalidationMessage
+	if err := json.Unmarshal(payload, &msg); err != nil {
+		s.clear("", "")
+		return
+	}
+	if msg.Type != invalidateMsgType {
+		return
+	}
+	s.clear(msg.TenantID, msg.Key)
+}
+
+func (s *Service) warnThrottled(msg string, err error) {
+	s.warnMu.Lock()
+	now := time.Now()
+	if now.Sub(s.lastWarn) < redisWarnInterval {
+		s.suppressed++
+		s.warnMu.Unlock()
+		return
+	}
+	suppressed := s.suppressed
+	s.suppressed = 0
+	s.lastWarn = now
+	s.warnMu.Unlock()
+	if suppressed > 0 {
+		slog.Warn(msg, "error", err, "suppressed", suppressed)
+		return
+	}
+	slog.Warn(msg, "error", err)
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
 }
 
 // Evaluate 评估开关（读缓存，未命中回源数据库；出错时返回默认安全值）。
@@ -327,7 +598,7 @@ func (s *Service) Update(ctx context.Context, tenantID, key string, in UpdateInp
 		return nil, apperr.NotFound("feature flag not found")
 	}
 	// 租户覆盖优先于全局：修改全局默认值不清除租户覆盖（覆盖需通过 SetTenantOverride 显式调整）。
-	s.Invalidate()
+	s.invalidateAfterWrite("", key)
 	return s.Get(ctx, tenantID, key)
 }
 
@@ -356,6 +627,6 @@ func (s *Service) SetTenantOverride(ctx context.Context, tenantID, key string, e
 	if err != nil {
 		return err
 	}
-	s.Invalidate()
+	s.invalidateAfterWrite(tenantID, key)
 	return nil
 }

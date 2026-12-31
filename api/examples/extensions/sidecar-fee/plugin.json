@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1",
+  "id": "com.example.sidecar-fee",
+  "name": "Example Sidecar Checkout Fee",
+  "description": "示例 Sidecar 费用函数：通过 Sidecar RPC v1 实现 checkout.fee Hook，订单小计低于 5000（最小货币单位）时加收 200 小额订单费。",
+  "vendor": "NiceShoply Examples",
+  "version": "1.0.0",
+  "license": "MIT",
+  "compatibility": {
+    "niceshoply": ">=1.0.0 <2.0.0",
+    "pluginApi": "1"
+  },
+  "runtime": {
+    "type": "sidecar",
+    "entry": "registry.example.com/example-sidecar-fee:1.0.0",
+    "healthcheck": "/healthz",
+    "timeoutMs": 3000
+  },
+  "capabilities": ["checkout:fee"],
+  "hooks": [
+    {
+      "name": "checkout.fee",
+      "mode": "sync",
+      "timeoutMs": 200,
+      "onFailure": "use_default"
+    }
+  ]
+}

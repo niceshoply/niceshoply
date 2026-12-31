@@ -1,0 +1,28 @@
+id: UC-EXT-047
+title: 示例 Sidecar sidecar-fee 故障隔离：EXAMPLE_FAULT=hang 超时（reject→ErrTimeout、use_default→Fallback 且远小于 5s）→ crash-on-invoke 崩溃自动重启（新 PID/新端口，重拉干净实例可调用）→ MaxRestarts 耗尽 StateFailed 且调用 ErrUnavailable → crash-on-start Start 返回 ErrStartFailed 不注册 → Disable 后 ErrDisabled
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 测试内编译的真实示例 sidecar-fee 二进制，支持 EXAMPLE_FAULT=hang/crash-on-invoke/crash-on-start/bad-token 故障注入（服务端单测可用注入 Exit 与短 HangDelay）
+  - sidecar.NewSupervisor 使用短健康间隔/重启退避、MaxRestarts=2（常态）与独立 MaxRestarts=1（耗尽）实例；CircuitFailureThreshold 设高避免熔断干扰
+when:
+  - 以 env EXAMPLE_FAULT=hang 分别启动 checkout.fee（timeoutMs=120）onFailure=reject 与 use_default 两个实例并 InvokeHook(subtotalMinor=4000)；超时后调用 Health；随后 Disable
+  - 以 env EXAMPLE_FAULT=crash-on-invoke 启动实例子并 InvokeHook → 等待自动重启到 healthy 且 PID 变化、Addr 变化 → 请求 Health → Disable → 用无故障 env 的干净 Spec 重拉同一 InstallationID 并 InvokeHook
+  - 用 MaxRestarts=1 的新 Supervisor 以 crash-on-invoke 启动实例：第 1 次 InvokeHook（use_default）→ 等待新 PID healthy；第 2 次 InvokeHook → 等待 StateFailed/Done 关闭/PID=0 → 再次 InvokeHook 与 Health
+  - 以 env EXAMPLE_FAULT=crash-on-start 调用 Supervisor.Start，校验返回错误并查询 Get；服务端单测以 hang/crash-on-invoke/bad-token/未知方法/并发调用直接验证 RPC 语义
+then:
+  - hang + reject：InvokeHook 返回 errors.Is(err, sidecar.ErrTimeout) 且 Fallback=false，耗时 >=100ms 且 <=2s（远小于示例 5s 睡眠）；Health 仍返回 SERVING
+  - hang + use_default：InvokeHook 返回 nil error、Fallback=true、Output=nil，耗时 <=2s；Disable 正常终止两实例
+  - crash-on-invoke：首次调用失败且 errors.Is(err, sidecar.ErrUnavailable)，实例自动重启到 StateHealthy 且 PID 与旧值不同、Addr 与旧值不同，Health 返回 SERVING；Disable 后干净 Spec 重拉同一 InstallationID 成功且 InvokeHook(4000) 返回 amountMinor=200
+  - MaxRestarts=1 耗尽：第 1 次崩溃回落 Fallback=true/nil error 并自动重启（新 PID healthy）；第 2 次崩溃回落 Fallback=true/nil error，随后 State=StateFailed、Done 关闭、PID=0；此后 InvokeHook 返回 ErrUnavailable 且 Fallback=false、Health 返回 ErrUnavailable；Disable 成功
+  - crash-on-start：Start 返回 errors.Is(err, sidecar.ErrStartFailed)，耗时 <=3s（进程立刻退出，不等满 StartupTimeout），Supervisor.Get 不含该 InstallationID
+  - 服务端单测：hang 延迟 >=100ms 且调用方 ctx 取消时 20ms 级别立即返回；crash-on-invoke 触发 Exit(2) 且仅触发一次；bad-token 接受任意令牌并返回 fee output；未知方法 404 NOT_FOUND、GET RPC 405；16 并发 InvokeHook 全部 200
+tests:
+  - path: niceshoply/api/tests/integration/extension_examples_test.go
+    name: TestExampleSidecarFeeSupervisorIsolation
+    type: integration
+  - path: niceshoply/api/examples/extensions/sidecar-fee/server/server_test.go
+    name: TestFaultInjectionEnv
+    type: unit
+status: passing

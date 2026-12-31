@@ -1,0 +1,29 @@
+id: UC-OBJ-001
+title: 对象 key 约定与安全校验：租户/扩展前缀正确生成，非法 key 与非法 tenant/plugin 一律 ErrInvalidKey
+requirement: [REQ-NICESHOPLY-017, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - 合法 key 样本（租户前缀 t/{tenant_id}/...、扩展前缀 t/{tenant_id}/extensions/{plugin_id}/...、含 -_. 的名称、恰好 1024 字节的 key）与非法 key 样本（空、绝对路径、.. 与 . 段、反斜杠、%2e%2e 等百分号编码、重复斜杠、控制字符、空格、非 ASCII、尾斜杠、超过 1024 字节）
+  - 合法 UUID 租户（含大写形式）、非法租户、合法小写 pluginID 与非法 pluginID/对象名
+when:
+  - 调用 ValidateKey 校验上述 key
+  - 调用 TenantPrefix、ExtensionPrefix、ExtensionKey 生成前缀与扩展对象 key
+then:
+  - 合法 key 全部通过；非法 key 全部返回可用 errors.Is 判定的 ErrInvalidKey
+  - TenantPrefix 返回 t/{tenant_id}/，ExtensionPrefix 返回 t/{tenant_id}/extensions/{plugin_id}/
+  - ExtensionKey 规范化为小写 UUID 并生成以该扩展前缀开头的 key；非法 tenant/plugin/name（含 ..、绝对路径、反斜杠、百分号编码、双斜杠、超长）返回 ErrInvalidKey
+tests:
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestValidateKeyAcceptsSafeKeys
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestValidateKeyRejectsUnsafeKeys
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestTenantAndExtensionKeyPrefixes
+    type: unit
+  - path: niceshoply/api/internal/platform/objstore/key_test.go
+    name: TestExtensionKeyRejectsUnsafeSegments
+    type: unit
+status: passing

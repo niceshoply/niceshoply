@@ -1,0 +1,31 @@
+id: UC-EXT-039
+title: 扩展升级/回滚同步 Webhook 订阅与 Admin Slot session
+requirement: [REQ-NICESHOPLY-055, REQ-NICESHOPLY-053, REQ-NICESHOPLY-052]
+system: niceshoply
+priority: P0
+preconditions:
+  - remote 扩展通过包管理安装 v1（manifest 声明 webhooks 与 adminUi）并启用，存在 active 订阅与管理员 slot session
+  - 租户 B 存在同构扩展、active 订阅与 slot session，用于验证租户隔离
+given:
+  - v2 manifest（显式授权）将 webhooks 更新为 order.paid 新 path 并新增 order.created 订阅
+  - v3 manifest 新增 capability 且未显式授权（升级降级为 installed），且存在 pending/retrying 投递
+  - 另一组 v1（无 webhooks）→ v2（有 webhooks + adminUi）→ v3（无 webhooks 且无 adminUi）版本序列
+when:
+  - 依次调用 POST /api/admin/v1/extensions/{installationId}/upgrade（v2 显式授权、v3 未授权）与 enable
+  - 调用 POST /api/admin/v1/extensions/{installationId}/rollback 回滚至 v2 与 v3
+  - 升级/回滚到无 webhooks 或目标结果状态 installed 的版本
+then:
+  - v2 保持 enabled：order.paid 复用订阅行并更新 url、轮换 secret，新增 order.created 订阅；Dispatcher 向新 path 投递且验签通过；旧 path 无 active 订阅
+  - v3 能力扩大未授权降为 installed：该 installation 全部订阅 active=FALSE，pending/retrying 投递置 dead 且 last_error='subscription_disabled'，未撤销 slot session 被置 revoked_at；审计 extension.upgraded 记录计数
+  - 重新 enable v3：按 v3 manifest 重建订阅（order.paid 更新 url 并再次轮换 secret，未声明的 order.created 保持 inactive）
+  - 回滚 v2（结果 enabled）：订阅恢复 v2 manifest 语义并再次轮换 secret，已签发 slot session 保持未撤销（TTL 语义）
+  - 回滚 v3（结果 installed）或回滚到无 webhooks 版本：订阅全部停用；installed 分支同时停用 pending/retrying 投递并撤销 slot session
+  - enabled 升级/回滚中 manifest 移除 adminUi 不提前撤销已签发 slot session；租户 B 的订阅与 session 不受租户 A 升级/回滚影响；任一步失败与状态更新同事务回滚
+tests:
+  - path: niceshoply/api/tests/integration/extension_packages_webhooks_test.go
+    name: TestExtensionPackageUpgradeRollbackWebhookSlotSync
+    type: integration
+  - path: niceshoply/api/tests/integration/extension_packages_webhooks_test.go
+    name: TestExtensionPackageUpgradeRollbackNoWebhooks
+    type: integration
+status: passing

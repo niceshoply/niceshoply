@@ -1,0 +1,32 @@
+id: UC-THEME-004
+title: 设计 Tokens、多语言回退、全局设置合并与受限富文本
+requirement:
+- REQ-NICESHOPLY-054
+system: niceshoply
+priority: P0
+given:
+- theme.json 声明完整 --ns-* tokens，locales 含 en 默认语言与 zh-CN 翻译，settings_schema 声明字段与默认值
+when:
+- 渲染器注入 CSS 变量、解析 label/文案、合并 settings_data、渲染 richtext
+then:
+- tokens 映射为与 @niceshoply/ui 同名的 --ns-* 变量（数值补 px、倍率无单位）
+- 非默认语言缺键回退 en，最终回退键名，不抛异常
+- settings 合并 schema 默认值与合法数据，未知键与非法值记录错误且不覆盖默认
+- richtext 仅解析换行、**粗体**与白名单协议链接，危险协议不生成链接节点
+tests:
+- path: niceshoply/storefront/tests/platform.test.ts
+  name: maps tokens to aligned --ns CSS variables
+  type: unit
+- path: niceshoply/storefront/tests/platform.test.ts
+  name: flattens nested locale dictionaries and falls back to English
+  type: unit
+- path: niceshoply/storefront/tests/platform.test.ts
+  name: merges schema defaults with settings_data and reports unknown keys
+  type: unit
+- path: niceshoply/storefront/tests/platform.test.ts
+  name: restricts richtext to bold, newlines and safe links
+  type: unit
+- path: niceshoply/storefront/tests/renderer.test.tsx
+  name: injects --ns-* CSS variables on the theme root
+  type: unit
+status: passing

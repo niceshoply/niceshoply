@@ -1,0 +1,37 @@
+{
+  "template": "blog",
+  "sections": [
+    {
+      "key": "header",
+      "type": "header",
+      "settings": {
+        "logo": "assets/logo.svg",
+        "menu": "main",
+        "show_search": true,
+        "show_cart": true,
+        "sticky": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "posts",
+      "type": "blog-posts",
+      "settings": {
+        "limit": 6,
+        "columns": "2",
+        "show_excerpt": true
+      },
+      "blocks": []
+    },
+    {
+      "key": "footer",
+      "type": "footer",
+      "settings": {
+        "menu": "footer",
+        "text": "Demo store powered by NiceShoply.",
+        "show_payment_icons": true
+      },
+      "blocks": []
+    }
+  ]
+}

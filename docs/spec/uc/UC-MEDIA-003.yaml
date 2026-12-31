@@ -1,0 +1,20 @@
+id: UC-MEDIA-003
+title: 媒体资产管理：列表游标分页、详情、硬删除（行+文件）与跨租户隔离
+requirement: [REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P1
+given:
+  - 租户 A 已上传多个媒体资产；租户 B 已上传独立资产
+when:
+  - 租户 A 管理员 GET /api/admin/v1/media/assets（limit=1 分页）与 GET /api/admin/v1/media/assets/{assetId}
+  - 租户 A 管理员读取/删除租户 B 的资产；公开 URL 使用租户 B 前缀访问租户 A 资产
+  - 租户 A 管理员 DELETE /api/admin/v1/media/assets/{assetId} 后访问公开 URL、详情并再次删除
+then:
+  - 列表包含已上传资产且 limit=1 返回 next_cursor、第二页条目不同；详情字段与上传响应一致
+  - 租户 A 读取/删除租户 B 资产返回 404 NOT_FOUND，列表不泄漏租户 B 资产；错误租户前缀公开 URL 返回 404
+  - 删除返回 204，公开 URL 与详情均 404，磁盘文件被移除，再次删除 404；写入审计 media.asset.deleted
+tests:
+  - path: niceshoply/api/tests/integration/brand_media_test.go
+    name: TestMediaAdminLifecycleAndTenantIsolation
+    type: integration
+status: passing

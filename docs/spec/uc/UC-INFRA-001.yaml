@@ -1,0 +1,29 @@
+id: UC-INFRA-001
+title: 多实例下 Feature Flag 更新通过 Redis pub/sub 立即失效其他实例缓存
+requirement: [REQ-NICESHOPLY-059]
+system: niceshoply
+priority: P0
+preconditions:
+  - 两个 flags.Service 实例连接同一 Redis，并订阅同一失效频道 <keyPrefix>:flags:invalidate
+  - 平台已登记开关 niceshoply.checkout.express（默认关闭）
+given:
+  - 实例 A 与实例 B 均已预热同一租户开关的本地缓存（TTL 30s，值为关闭）
+when:
+  - 绕过应用层直接改库为开启后，经实例 A 的 Update 方法更新该开关
+  - 直接改库为关闭后调用实例 A 的 Invalidate()
+then:
+  - 实例 B 在旧缓存未过期时仍返回旧值（证明命中本地缓存）
+  - 实例 A 更新后 ≤2 秒内实例 B 的 Evaluate 读到新值（远小于 30s TTL，证明是广播失效而非过期）
+  - 收到失效消息的一侧只清本地缓存、不再次发布，无自触发循环
+  - 订阅确认后才置 Ready；Redis 不可达时订阅后台退避重试，不阻塞 Evaluate/Update
+tests:
+  - path: niceshoply/api/internal/platform/flags/flags_redis_test.go
+    name: TestInvalidationMessageScopedCacheClear
+    type: unit
+  - path: niceshoply/api/internal/platform/flags/flags_redis_test.go
+    name: TestInvalidationChannelNaming
+    type: unit
+  - path: niceshoply/api/tests/integration/infra_redis_test.go
+    name: TestFlagInvalidationBroadcastAcrossInstances
+    type: integration
+status: passing

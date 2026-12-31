@@ -1,0 +1,22 @@
+{
+  "template": "search",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {
+      "q": "tshirt"
+    },
+    "data": {
+      "query": "tshirt",
+      "products": [
+        {
+          "id": "p-1",
+          "name": "Example T-Shirt",
+          "slug": "example-tshirt",
+          "price": 19900,
+          "currency": "CNY"
+        }
+      ]
+    }
+  }
+}

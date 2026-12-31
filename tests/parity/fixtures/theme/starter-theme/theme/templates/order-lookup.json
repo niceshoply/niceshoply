@@ -1,0 +1,20 @@
+{
+  "template": "order-lookup",
+  "sections": {
+    "header": {
+      "type": "header",
+      "settings": { "logo": "assets/logo.svg", "menu": "main", "show_search": true, "show_cart": true, "sticky": true }
+    },
+    "lookup": {
+      "type": "order-lookup-form",
+      "settings": {
+        "instructions": "Enter your order number and email to view status."
+      }
+    },
+    "footer": {
+      "type": "footer",
+      "settings": { "menu": "footer", "text": "Demo store powered by NiceShoply.", "show_payment_icons": true }
+    }
+  },
+  "order": ["header", "lookup", "footer"]
+}

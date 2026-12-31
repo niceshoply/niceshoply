@@ -1,0 +1,35 @@
+{
+  "template": "collection",
+  "ctx": {
+    "locale": "en",
+    "params": { "slug": "apparel" },
+    "searchParams": { "sort": "price_asc" },
+    "data": {
+      "collection": {
+        "id": "c-1",
+        "name": "Apparel",
+        "description": "Clothing and basics.",
+        "image": ""
+      },
+      "filters": [
+        {
+          "key": "color",
+          "label": "Color",
+          "type": "checkbox",
+          "options": [
+            { "value": "black", "label": "Black", "count": 12 },
+            { "value": "white", "label": "White", "count": 8 }
+          ]
+        },
+        {
+          "key": "price",
+          "label": "Price",
+          "type": "range",
+          "min": 0,
+          "max": 100000
+        }
+      ],
+      "products": []
+    }
+  }
+}

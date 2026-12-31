@@ -1,0 +1,31 @@
+{
+  "template": "product",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "main": {
+      "type": "product-detail",
+      "settings": {
+        "show_sku": true,
+        "media_layout": "gallery-left",
+        "show_attributes": true,
+        "show_description": true
+      },
+      "blocks": {
+        "price": { "type": "product-price", "settings": { "show_compare_at_price": true } },
+        "variants": { "type": "product-variant-picker", "settings": { "style": "buttons" } },
+        "buy": { "type": "product-buy-button", "settings": { "show_quantity": true, "show_dynamic_checkout": false } },
+        "description": { "type": "product-description", "settings": { "heading": "商品描述" } },
+        "attributes": { "type": "product-attributes", "settings": { "heading": "规格参数", "show_long_text": true } },
+        "share": { "type": "product-share", "settings": { "show_copy_link": true } }
+      },
+      "blockOrder": ["price", "variants", "buy", "description", "attributes", "share"]
+    },
+    "recommendations": {
+      "type": "product-recommendations",
+      "settings": { "heading": "猜你喜欢", "limit": 4 }
+    },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "main", "recommendations", "footer"]
+}

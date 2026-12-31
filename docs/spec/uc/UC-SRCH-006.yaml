@@ -1,0 +1,30 @@
+id: UC-SRCH-006
+title: 非法查询参数统一返回 400
+requirement: [REQ-NICESHOPLY-016]
+system: niceshoply
+priority: P0
+given:
+- 默认租户有已上架商品；已创建 number 类型属性定义
+when:
+- 列表与搜索接口传畸形 attributes（缺冒号、空值、空 key、.. 无边界、非数值区间、min>max、畸形多段、重复区间、精确与区间混用、超过 50 项）
+- 传非法 sort、负价格、非整数价格、min_price>max_price、缺失或空白 q、非法游标
+then:
+- 均返回 400：attributes/sort/负价格/min>max 为 VALIDATION_FAILED，非整数价格为 VALIDATION_INVALID_FORMAT，缺 q 为 VALIDATION_REQUIRED_FIELD
+- 畸形 attributes 在列表与搜索接口均 400；非法请求后合法查询仍正常返回结果
+tests:
+- path: niceshoply/api/tests/integration/catalog_search_test.go
+  name: TestCatalogSearchRejectsInvalidParams
+  type: integration
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParseSearchSortValidation
+  type: unit
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestParsePriceBoundValidation
+  type: unit
+- path: niceshoply/api/internal/catalog/app/search_port_test.go
+  name: TestSearchCursorV2RoundTripAndLegacyCompat
+  type: unit
+- path: niceshoply/api/internal/catalog/http/search_params_test.go
+  name: TestSearchParamsFromRequestRejectsInvalidValues
+  type: unit
+status: passing

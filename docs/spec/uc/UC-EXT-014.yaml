@@ -1,0 +1,25 @@
+id: UC-EXT-014
+title: Admin Slot session 签发：POST /api/ext/v1/slot-session 仅管理员 extensions:manage 可为已启用且声明该 slot 的扩展签发短期 admin:slot session，DB 只存 hash
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 已启用 remote 扩展 A（manifest.adminUi 含 order.details.card，capabilities 与 granted_capabilities 均含 admin:slot）
+  - 已启用扩展 C 声明 adminUi 但 granted_capabilities 仅含 storage:kv；另有不存在 plugin_id、仅有 order:read 权限的管理员、匿名请求、扩展 access token
+when:
+  - 管理员 POST /api/ext/v1/slot-session 提交 JSON {plugin_id, slot=order.details.card, resource_id}
+  - 查询 extension.slot_sessions；提交未知 plugin_id、未声明 slot、非法 slot、空/超长 resource_id、未知请求字段
+  - 用扩展 access token（nsat_）、匿名、仅 order:read 管理员、C 分别调用 slot-session；禁用 A 后再次调用并查看既有 session 行；卸载后再次调用
+then:
+  - 合法请求 200：scope=admin:slot、expires_in=300、session_token 以 nsss_ 开头且为 64 位 hex、plugin_id/slot/resource_id 回显正确
+  - DB 中 slot_sessions 只存 token 的 SHA-256 hex（不等于明文）、scope=admin:slot、expires_at 在约 4~6 分钟窗口内、revoked_at 为空
+  - 未知 plugin_id 404 NOT_FOUND；未声明 slot 400 VALIDATION_FAILED；非法 slot/resource_id/未知字段 400；扩展令牌与匿名 401；无 extensions:manage 管理员 403 AUTH_FORBIDDEN；未授予 admin:slot 403 AUTH_FORBIDDEN
+  - 禁用后既有 session 全部置 revoked_at，再次调用 403 EXT_PLUGIN_DISABLED（卸载后同样 403）
+tests:
+  - path: niceshoply/api/internal/extension/domain/webhooks_slots_test.go
+    name: TestSlotSessionTokenAndValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_remote_e2e_test.go
+    name: TestExtensionAdminSlotSession
+    type: integration
+status: passing

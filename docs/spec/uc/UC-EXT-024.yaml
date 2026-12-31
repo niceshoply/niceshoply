@@ -1,0 +1,24 @@
+id: UC-EXT-024
+title: 熔断器：连续可用性失败达到阈值后开路并快速失败/按 onFailure 降级，冷却后半开探测成功关闭、失败重开
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 实例 CircuitFailureThreshold=2、CircuitCooldown=300ms、MaxRestarts=1，Hooks 声明 payment.filter(reject) 与 checkout.fee(use_default)
+  - helper 的 Health version 暴露 InvokeHook 调用计数，可用于验证开路期间未发起 RPC
+when:
+  - 交替成功与单次 500 INTERNAL 失败，确认单次失败不开路且成功清零连续失败
+  - 连续两次 500 失败开路；开路期间分别调用 payment.filter（reject）与 checkout.fee（use_default）
+  - 等待超过冷却时间后调用 payment.filter 作为半开探测并成功，再调用一次
+  - 再次连续失败两次开路后，等待冷却并用失败调用作探测；立即再次调用；再等待冷却并用成功调用作探测
+then:
+  - 单次失败后调用正常成功，不开路
+  - 开路期间 reject 调用在 150ms 内快速返回 ErrCircuitOpen 且 Fallback=false；use_default 调用返回 Fallback=true 且 err=nil；两者均不增加 helper 的 InvokeHook 调用计数
+  - 冷却后第一个调用作为唯一半开探测发出 RPC（调用计数 +1）并成功，熔断关闭；随后调用继续成功（计数再 +1）
+  - 半开探测遇到可用性失败时熔断重新打开，立即再调用返回 ErrCircuitOpen 且调用计数不变
+  - 再次冷却后的成功探测关闭熔断，后续调用成功
+tests:
+  - path: niceshoply/api/internal/extension/sidecar/resilience_test.go
+    name: TestCircuitBreakerOpenHalfOpenClose
+    type: unit
+status: passing

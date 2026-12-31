@@ -1,0 +1,19 @@
+{
+  "template": "blog",
+  "ctx": {
+    "locale": "en",
+    "params": {},
+    "searchParams": {},
+    "data": {
+      "posts": [
+        {
+          "id": "post-1",
+          "slug": "hello-world",
+          "title": "Hello world",
+          "excerpt": "Welcome to our store.",
+          "publishedAt": "2026-01-10"
+        }
+      ]
+    }
+  }
+}

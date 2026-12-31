@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1",
+  "id": "com.example.remote-notify",
+  "name": "Example Remote Notify Channel",
+  "description": "示例 Remote App 通知渠道：接收 order.paid Webhook（验签 + 去重），可选转发下游并把已处理事件写入扩展 KV 与 notification_log Records。",
+  "vendor": "NiceShoply Examples",
+  "version": "1.0.0",
+  "license": "MIT",
+  "compatibility": {
+    "niceshoply": ">=1.0.0 <2.0.0",
+    "pluginApi": "1"
+  },
+  "runtime": {
+    "type": "remote",
+    "entry": "https://remote-notify.example.com/",
+    "timeoutMs": 5000
+  },
+  "oauth": {
+    "authorizeUrl": "https://remote-notify.example.com/oauth/authorize",
+    "tokenUrl": "https://remote-notify.example.com/oauth/token",
+    "scopes": ["storage:kv", "storage:records", "webhooks:subscribe"]
+  },
+  "capabilities": ["storage:kv", "storage:records", "webhooks:subscribe"],
+  "webhooks": [
+    {
+      "topic": "order.paid",
+      "eventVersion": "1",
+      "path": "/webhooks/order-paid"
+    }
+  ],
+  "data": {
+    "kv": true,
+    "disposition": "delete",
+    "records": [
+      {
+        "collection": "notification_log",
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event_id", "event_type", "order_id", "sent_at"],
+          "properties": {
+            "event_id": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "event_type": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "order_id": { "type": "string", "maxLength": 100 },
+            "sent_at": { "type": "string", "minLength": 1, "maxLength": 64 }
+          }
+        }
+      }
+    ]
+  }
+}

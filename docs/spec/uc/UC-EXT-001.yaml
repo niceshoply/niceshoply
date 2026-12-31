@@ -1,0 +1,32 @@
+id: UC-EXT-001
+title: 管理员安装扩展：合法 Manifest（remote/sidecar/wasm）安装成功，非法 Manifest 被拒，重复安装冲突，列表分页
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 管理员拥有 extensions:install 与 extensions:manage 权限（super_admin 默认拥有）
+  - 另一管理员仅有 order:read 权限
+when:
+  - 管理员 POST /api/admin/v1/extensions 提交合法 remote、sidecar、wasm Manifest（携带 Idempotency-Key）
+  - 同 plugin 用新幂等键再次安装；提交缺少 runtime/oauth、未知 capability 等非法 Manifest；提交 granted_capabilities 子集或非子集
+  - 无权限管理员安装与列表；管理员按 status 过滤与 limit/cursor 分页查询列表并读取详情
+then:
+  - 合法 Manifest 返回 201，status 为 installed，capabilities/granted_capabilities/data_disposition/source/时间戳正确且不含 manifest 原文或密钥
+  - 同幂等键重放返回同一 installation；新幂等键重复安装 409 CONFLICT_DUPLICATE
+  - 非法 Manifest 返回 400 VALIDATION_FAILED 且 details 非空；granted_capabilities 非子集 400；显式子集仅可授权该子集 scope
+  - 缺失 Idempotency-Key 400 VALIDATION_REQUIRED_FIELD；未知请求体字段 400 VALIDATION_FAILED
+  - 无权限管理员 403 AUTH_FORBIDDEN；列表游标分页返回 next_cursor 且第二页条目不同
+tests:
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestValidateManifestAcceptsValidRuntimes
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestValidateManifestRejectsInvalid
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/manifest_test.go
+    name: TestSemVerAndCompatibilityRange
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionInstallAndManifestValidation
+    type: integration
+status: passing

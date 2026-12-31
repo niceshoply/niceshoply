@@ -1,0 +1,20 @@
+id: UC-EXT-022
+title: 并发限额：MaxConcurrency 满载时第二个并发 Hook 调用立即被拒 ErrBusy，helper 观测最大在途并发不超过限额
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 实例 MaxConcurrency=1，checkout.fee 声明 timeoutMs=800 且 onFailure=use_default
+when:
+  - 第一个 goroutine 发起 sleep(300ms) 的 Hook 调用并占用唯一并发槽
+  - 在槽位占用期间主测试线程发起第二个 Hook 调用（echo）
+  - 第一个调用完成后再次发起 echo 调用
+then:
+  - 第二个调用立即（小于 250ms）返回 ErrBusy 且 errors.Is 同时匹配 ErrConcurrencyLimit，Fallback=false（并发拒绝不套 onFailure）
+  - 第一个调用成功返回非 Fallback 结果，输出中 inFlight=1、maxInFlight=1，证明子进程观测最大并发未超过 MaxConcurrency
+  - 信号量释放后可再次成功调用
+tests:
+  - path: niceshoply/api/internal/extension/sidecar/supervisor_test.go
+    name: TestInvokeHookConcurrencyLimit
+    type: unit
+status: passing

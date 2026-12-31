@@ -1,0 +1,25 @@
+id: UC-OBJ-004
+title: 租户隔离硬约束：跨租户读写/删除/预签名/列举一律 ErrInvalidKey，扩展前缀布局正确
+requirement: [REQ-NICESHOPLY-017, REQ-NICESHOPLY-060]
+system: niceshoply
+priority: P0
+given:
+  - 两个不同租户 A/B；租户 A 在 t/{tenantA}/extensions/com.test.w9/ 下已写入对象
+  - S3 适配器与本地磁盘适配器各一份
+when:
+  - 用租户 B 的 context 对租户 A 的 key 执行 Put/Get/Stat/Delete/PresignPut/PresignGet，并以租户 A 的前缀或租户前缀调用 List
+  - 用租户 A 的 context 访问租户 B 的 key、无租户前缀的 key；使用非法租户 ID 的 context；使用无租户 context 访问 DefaultTenantID 的 key
+  - 调用 ExtensionKey 生成扩展对象 key
+then:
+  - 所有跨租户操作返回 ErrInvalidKey，租户 A 的对象未被删除或修改且仍可读取
+  - ExtensionKey 返回 t/{tenant_id}/extensions/{plugin_id}/ 前缀下的 key，非法 name 返回 ErrInvalidKey
+  - 非法租户 ID 返回 ErrInvalidKey；无租户 context 按平台约定回退 DefaultTenantID，其他租户上下文无法访问
+  - 本地与 S3 适配器行为一致
+tests:
+  - path: niceshoply/api/tests/integration/objstore_test.go
+    name: TestObjstoreS3TenantIsolationAndExtensionKeyLayout
+    type: integration
+  - path: niceshoply/api/internal/platform/objstore/local_test.go
+    name: TestLocalStoreRejectsCrossTenantKeys
+    type: unit
+status: passing

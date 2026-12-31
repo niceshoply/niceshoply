@@ -1,0 +1,25 @@
+id: UC-EXT-023
+title: 崩溃隔离与自动重启：Hook 崩溃或连续健康失败触发自动重启（新进程、新令牌），超过 MaxRestarts 后状态 failed 且调用返回 ErrUnavailable
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 崩溃用例实例 MaxRestarts=1、RestartBackoff=30ms、RestartBackoffMax=100ms、CircuitFailureThreshold=100，Hooks 声明 payment.filter(reject) 与 checkout.fee(use_default)
+  - 健康失败用例实例 HealthInterval=50ms、HealthFailureThreshold=2、HealthTimeout=100ms、MaxRestarts=2、RestartBackoff=30ms
+when:
+  - 正常 echo 后调用 payment.filter 且 helper 以 crash 行为 os.Exit(1) 退出；等待自动重启后再次 echo 并记录 Health version 摘要
+  - 再次调用 crash Hook 触发第二次崩溃
+  - 健康失败用例中调用 checkout.fee 且 helper 以 sicken 行为令 Health 持续返回 503
+then:
+  - 崩溃 Hook 返回错误且 errors.Is ErrUnavailable（传输失败），主测试进程不受影响
+  - Supervisor 自动重启：状态恢复 healthy 且 PID 与首次不同，令牌摘要变化（新令牌），echo 调用成功
+  - 超过 MaxRestarts 后状态为 failed、PID=0、端口可重新绑定、原进程已退出；InvokeHook（即使 use_default）/Health/DeliverEvent 均返回 ErrUnavailable，实例仍可被 Get/List 查到；Disable 后转为 disabled 且调用 ErrDisabled
+  - 连续健康失败先进入 unhealthy，达到阈值后触发重启，新 PID 且令牌摘要变化、恢复 healthy 并可再次 echo
+tests:
+  - path: niceshoply/api/internal/extension/sidecar/resilience_test.go
+    name: TestCrashIsolationAutoRestartAndFailedState
+    type: unit
+  - path: niceshoply/api/internal/extension/sidecar/resilience_test.go
+    name: TestHealthFailuresTriggerRestart
+    type: unit
+status: passing

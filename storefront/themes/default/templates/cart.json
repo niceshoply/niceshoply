@@ -1,0 +1,19 @@
+{
+  "template": "cart",
+  "version": "1",
+  "sections": {
+    "header": { "type": "header", "settings": {} },
+    "items": {
+      "type": "cart-items",
+      "settings": { "show_image": true, "show_sku": true, "show_quantity_edit": true }
+    },
+    "summary": {
+      "type": "cart-summary",
+      "settings": { "show_note": true, "show_coupon": true }
+    },
+    "checkout": { "type": "cart-checkout-button", "settings": { "label": "去结算" } },
+    "recommendations": { "type": "product-recommendations", "settings": { "heading": "你可能还喜欢", "limit": 4 } },
+    "footer": { "type": "footer", "settings": {} }
+  },
+  "order": ["header", "items", "summary", "checkout", "recommendations", "footer"]
+}

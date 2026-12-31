@@ -1,0 +1,20 @@
+id: UC-EXT-008
+title: 读取 installation 的权限边界：扩展令牌只能读自己，管理员 extensions:manage 可读本租户任意安装，无权限/未认证/跨租户被拒
+requirement: [REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+given:
+  - 租户内有两个已启用扩展（plugin1、plugin2），持有 plugin1 的 scope=storage:kv 令牌
+  - 管理员 super_admin 与仅有 extensions:install 权限的管理员
+when:
+  - 扩展令牌 GET /api/ext/v1/installations/{id} 读取自己与他人的 installation
+  - 管理员（extensions:manage）读取两个 installation、不存在 UUID，以及 Admin 详情端点；无 Authorization 访问；仅 extensions:install 权限管理员读取 installation、列出扩展与调用 authorize
+then:
+  - 扩展令牌读取自己返回 200，字段仅包含契约定义的 id/plugin_id/version/runtime_type/status/capabilities（为 granted 摘要）/installed_at/updated_at；读取他人 404 NOT_FOUND
+  - 管理员读取任意本租户 installation 200；不存在 404 NOT_FOUND；无认证 401 AUTH_UNAUTHENTICATED
+  - 仅 extensions:install 权限的管理员读取 installation 与列表 403 AUTH_FORBIDDEN，但批准 authorize 成功 201
+tests:
+  - path: niceshoply/api/tests/integration/extension_test.go
+    name: TestExtensionInstallationReadPermissions
+    type: integration
+status: passing

@@ -19,11 +19,16 @@ import (
 	contenthttp "niceshoply/api/internal/content/http"
 	customerapp "niceshoply/api/internal/customer/app"
 	customerhttp "niceshoply/api/internal/customer/http"
+	extensionapp "niceshoply/api/internal/extension/app"
+	extensionhttp "niceshoply/api/internal/extension/http"
 	pub "niceshoply/api/internal/gen/contracts/publicapi"
 	identityapp "niceshoply/api/internal/identity/app"
 	identityhttp "niceshoply/api/internal/identity/http"
 	inventoryapp "niceshoply/api/internal/inventory/app"
 	inventoryhttp "niceshoply/api/internal/inventory/http"
+	mediaapp "niceshoply/api/internal/media/app"
+	mediahttp "niceshoply/api/internal/media/http"
+	notificationapp "niceshoply/api/internal/notification/app"
 	ordersapp "niceshoply/api/internal/orders/app"
 	ordershttp "niceshoply/api/internal/orders/http"
 	paymentapp "niceshoply/api/internal/payment/app"
@@ -35,8 +40,12 @@ import (
 	"niceshoply/api/internal/platform/httpapi"
 	"niceshoply/api/internal/platform/httpx"
 	"niceshoply/api/internal/platform/metrics"
+	"niceshoply/api/internal/platform/objstore"
+	"niceshoply/api/internal/platform/redisx"
 	"niceshoply/api/internal/platform/webhook"
 	pricingapp "niceshoply/api/internal/pricing/app"
+	themeapp "niceshoply/api/internal/theme/app"
+	themehttp "niceshoply/api/internal/theme/http"
 )
 
 // Server 聚合各模块服务与 HTTP 处理器。
@@ -46,17 +55,22 @@ type Server struct {
 	Log   *slog.Logger
 	Flags *flags.Service
 
-	Identity  *identityapp.Service
-	Catalog   *catalogapp.Service
-	Inventory *inventoryapp.Service
-	Pricing   *pricingapp.Service
-	Cart      *cartapp.Service
-	Orders    *ordersapp.Service
-	Payment   *paymentapp.Service
-	Content   *contentapp.Service
-	Customers *customerapp.Service
-	Webhooks  *webhook.Dispatcher
-	Metrics   *metrics.Metrics
+	Identity      *identityapp.Service
+	Catalog       *catalogapp.Service
+	Inventory     *inventoryapp.Service
+	Pricing       *pricingapp.Service
+	Cart          *cartapp.Service
+	Orders        *ordersapp.Service
+	Payment       *paymentapp.Service
+	Content       *contentapp.Service
+	Customers     *customerapp.Service
+	Webhooks      *webhook.Dispatcher
+	Notifications *notificationapp.Service
+	Extensions    *extensionapp.Service
+	ExtensionPkgs *extensionapp.PackageService
+	Media         *mediaapp.Service
+	Themes        *themeapp.Service
+	Metrics       *metrics.Metrics
 
 	handler http.Handler
 }
@@ -67,6 +81,12 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 		logger = slog.Default()
 	}
 	fl := flags.NewService(d)
+	if rdb, err := redisx.New(cfg.RedisURL, cfg.RedisKeyPrefix); err != nil {
+		logger.Warn("redis disabled for feature flags: invalid REDIS_URL", "error", err)
+	} else if rdb != nil {
+		// Redis 可用性不阻塞启动：客户端惰性连接，广播订阅在后台重试；不可达时缓存在本实例内仍有效。
+		fl = flags.NewServiceWithRedis(d, rdb, cfg.RedisKeyPrefix)
+	}
 	inv := inventoryapp.New(d)
 	cat := catalogapp.New(d, inv, inv, fl)
 	inv.SKUExists = cat.SKUExists
@@ -79,10 +99,35 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 	ident := identityapp.New(d, cfg)
 	disp := webhook.NewDispatcher(d)
 
+	notif := notificationapp.New(d, orders)
+	ext := extensionapp.New(d)
+	ext.Log = logger
+	extPkgs := extensionapp.NewPackageService(d, cfg.ExtensionRegistryDir, cfg.ExtensionSourceRoots, cfg.ExtensionAllowUnsigned)
+	extPkgs.Log = logger
+	med := mediaapp.New(d, cfg)
+	var objStore objstore.Store
+	if store, err := objstore.New(cfg); err != nil {
+		logger.Warn("extension objects storage unavailable", "error", err)
+	} else {
+		ext.Objects = store
+		objStore = store
+	}
+	themes := themeapp.New(d, objStore, logger)
+	notif.From = cfg.SMTPFrom
+	notif.Log = logger
+	if cfg.SMTPHost != "" {
+		notif.Sender = notificationapp.NewSMTPSender(notificationapp.SMTPConfig{
+			Host:     cfg.SMTPHost,
+			Port:     cfg.SMTPPort,
+			Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword,
+		})
+	}
+
 	s := &Server{
 		Cfg: cfg, DB: d, Log: logger, Flags: fl,
 		Identity: ident, Catalog: cat, Inventory: inv, Pricing: pr, Cart: cart, Orders: orders,
-		Payment: pay, Content: content, Customers: customers, Webhooks: disp, Metrics: metrics.New(),
+		Payment: pay, Content: content, Customers: customers, Webhooks: disp, Notifications: notif, Extensions: ext, ExtensionPkgs: extPkgs, Media: med, Themes: themes, Metrics: metrics.New(),
 	}
 	s.handler = s.buildRouter()
 	return s
@@ -122,6 +167,10 @@ func (s *Server) buildRouter() http.Handler {
 	contentH := contenthttp.New(s.Content)
 	invH := inventoryhttp.New(s.Inventory)
 	platH := httpapi.New(s.DB, s.Flags, s.Webhooks)
+	extH := extensionhttp.New(s.Extensions)
+	pkgH := extensionhttp.NewPackageHandler(s.ExtensionPkgs)
+	medH := mediahttp.New(s.Media)
+	thH := themehttp.New(s.Themes)
 
 	optionalCustomer := idH.OptionalCustomer
 	requireCustomer := idH.RequireCustomer
@@ -136,6 +185,8 @@ func (s *Server) buildRouter() http.Handler {
 	custH.RegisterPublicRoutes(r, requireCustomer)
 	contentH.RegisterPublicRoutes(r)
 	platH.RegisterPublicRoutes(r)
+	medH.RegisterPublicRoutes(r)
+	thH.RegisterPublicRoutes(r)
 
 	// 管理 API
 	idH.RegisterAdminRoutes(r)
@@ -143,6 +194,17 @@ func (s *Server) buildRouter() http.Handler {
 	ordH.RegisterAdminRoutes(r, requireAdmin)
 	invH.RegisterAdminRoutes(r, requireAdmin)
 	platH.RegisterAdminRoutes(r, requireAdmin)
+	medH.RegisterAdminRoutes(r, requireAdmin)
+	// 主题管理 API（RFC-2027-006 / DEBT-M2-001）
+	thH.RegisterRoutes(r, requireAdmin)
+
+	// 扩展宿主 API（/api/admin/v1/extensions*、/api/ext/v1/*）
+	extH.RegisterRoutes(r, requireAdmin)
+	extH.RegisterAdminRoutes(r, requireAdmin)
+	// 扩展 Admin Slot session 与 Webhook 订阅摘要（/api/ext/v1/slot-session、/api/admin/v1/admin-slots、扩展 webhooks 摘要）
+	extH.RegisterSlotRoutes(r, requireAdmin)
+	// 扩展包管理与本地 Registry（RFC-2027-005）
+	pkgH.RegisterPackageRoutes(r, requireAdmin)
 
 	return r
 }
