@@ -1,26 +1,188 @@
-# niceshoply/deploy/compose.yaml
-# 本产品单独开发时的本地依赖（与仓库根 deploy/compose.yaml 等价的最小集合）。
-# 推荐从仓库根执行 `make dev`；本文件用于 `make -C niceshoply dev` 场景。
-name: niceshoply-local
+name: niceshoply
+
+# NiceShoply 自托管一键部署（postgres/redis + migrate/seed/api/worker + storefront/admin）。
+# 在仓库根目录执行：
+#   cp deploy/.env.example deploy/.env    # 按服务器 IP/域名与安全要求修改
+#   docker compose -f deploy/compose.yaml --profile deps --profile app --profile web up -d --build
+# 仅后端 API（自有前端/App/小程序）：去掉 --profile web
+# 可选：--profile otel（可观测）、--profile extras（对象存储/邮件测试）
+# 预构建镜像模式（免本机构建）：追加 -f deploy/compose.images.yaml
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-production}
+  HTTP_ADDR: ":8080"
+  DATABASE_URL: postgres://niceshoply:${POSTGRES_PASSWORD:?请在 deploy/.env 设置 POSTGRES_PASSWORD（见 deploy/.env.example）}@postgres:5432/niceshoply?sslmode=disable
+  REDIS_URL: redis://redis:6379/0
+  DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-00000000-0000-7000-8000-000000000000}
+  PUBLIC_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+  ADMIN_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+  JWT_SECRET: ${JWT_SECRET:?请在 deploy/.env 设置 JWT_SECRET（见 deploy/.env.example）}
+  PAYMENT_SANDBOX_SECRET: ${PAYMENT_SANDBOX_SECRET:?请在 deploy/.env 设置 PAYMENT_SANDBOX_SECRET（见 deploy/.env.example）}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
+  SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.test}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?请在 deploy/.env 设置 SEED_ADMIN_PASSWORD（见 deploy/.env.example）}
+  SEED_OIDC_REDIRECT_URIS: ${SEED_OIDC_REDIRECT_URIS:-http://localhost:3000/auth/callback}
+
 services:
+  # ---------- 基础依赖（profile: deps） ----------
   postgres:
-    image: postgres:18
+    image: postgres:18-alpine
+    profiles: ["deps"]
+    restart: unless-stopped
     environment:
       POSTGRES_USER: niceshoply
-      POSTGRES_PASSWORD: niceshoply_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 deploy/.env 设置 POSTGRES_PASSWORD（见 deploy/.env.example）}
       POSTGRES_DB: niceshoply
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niceshoply -d niceshoply"]
       interval: 5s
       timeout: 3s
       retries: 20
+
   redis:
     image: redis:8
-    ports: ["127.0.0.1:6379:6379"]
+    profiles: ["deps"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     command: ["redis-server", "--appendonly", "yes"]
     volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------- 可选依赖（profile: extras） ----------
+  object-storage:
+    image: rustfs/rustfs:latest
+    profiles: ["extras"]
+    environment:
+      RUSTFS_ACCESS_KEY: niceshoply
+      RUSTFS_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-replace-me-local-only}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes: ["objectdata:/data"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: ["extras"]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    profiles: ["otel"]
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - "./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro"
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+
+  # ---------- 应用栈（profile: app） ----------
+  migrate:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    profiles: ["app"]
+    entrypoint: ["/app/migrate"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seed:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    profiles: ["app"]
+    entrypoint: ["/app/seed"]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    profiles: ["app"]
+    restart: unless-stopped
+    entrypoint: ["/app/api"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: niceshoply-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports: ["${API_PORT:-8080}:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    profiles: ["app"]
+    restart: unless-stopped
+    entrypoint: ["/app/worker"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: niceshoply-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+
+  # ---------- Web 前端（profile: web；依赖 app） ----------
+  storefront:
+    build:
+      context: ..
+      dockerfile: storefront/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+    profiles: ["web"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+    ports: ["${STOREFRONT_PORT:-3000}:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  admin:
+    build:
+      context: ..
+      dockerfile: admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+    profiles: ["web"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+      PORT: "3001"
+    ports: ["${ADMIN_PORT:-3001}:3001"]
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata: {}
   redisdata: {}
+  objectdata: {}

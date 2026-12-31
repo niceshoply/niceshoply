@@ -17,3 +17,5 @@
 - 特性开关：`internal/platform/flags`（DB + 进程缓存 30s + 主动失效 + 租户覆盖优先 + 过期关闭）、3 个已登记 flag（`storefront.new_nav`、`catalog.search_v2`、`checkout.express`）、管理端更新（必填 reason + 审计）、客户端白名单端点。
 - 前端：`storefront/`（默认主题 + 组件 registry v1 骨架，商品/购物车/结算/登录/OIDC 回调/订单/内容页）与 `admin/`（商品/订单/发货/退款/特性开关）。
 - 规格与测试：35 张 M1 UC 规格卡（AUTH-001～005、CAT-001～005、CART-001～004、ORD-001～005、PAY-001～005、RF-001～004、TENANT-001～003、FLAG-001～004）全部 `passing`；14 个包单元测试 + 35 个集成测试函数；SDK TS 消费方编译测试。
+
+- 自托管一键部署（ADR-020）：`deploy/compose.yaml`（deps/app/web/otel/extras profile，必填密钥缺失即报错）、`deploy/compose.images.yaml`（GHCR 预构建镜像覆盖）、`deploy/otel-collector.yaml`、`deploy/.env.example`；`storefront/Dockerfile`、`admin/Dockerfile`（Next standalone，非 root）；`.github/workflows/release.yml`（`v*` tag 发布 `niceshoply-api`/`niceshoply-storefront`/`niceshoply-admin`）；`SEED_OIDC_REDIRECT_URIS` 可配置 OIDC 回调；README 改为部署优先；`make verify` 自包含、`make verify-full` 额外调用共享仓库工具、新增 `up/up-images/down/logs`。

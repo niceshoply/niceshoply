@@ -23,6 +23,18 @@ func envOr(k, def string) string {
 	return def
 }
 
+// splitCSV 拆分逗号分隔的环境变量值（去空白与空项）。
+func splitCSV(v string) []string {
+	parts := strings.Split(v, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // Run 幂等写入基线数据（管理员、OIDC 客户端、示例商品/分类/属性、页面与博客）。
 func Run(ctx context.Context, d *db.DB, cfg config.Config) error {
 	tid := cfg.DefaultTenantID
@@ -64,13 +76,15 @@ func Run(ctx context.Context, d *db.DB, cfg config.Config) error {
 		return err
 	}
 
-	// 2. OIDC 公开客户端（storefront 使用授权码 + PKCE）
+	// 2. OIDC 公开客户端（storefront 使用授权码 + PKCE）；回调地址可由 SEED_OIDC_REDIRECT_URIS 配置（逗号分隔），
+	//    每次 seed 与配置同步，便于自托管用户更改域名/IP 后重新 up 生效。
+	redirectURIs := splitCSV(envOr("SEED_OIDC_REDIRECT_URIS", "http://localhost:3000/auth/callback,http://127.0.0.1:3000/auth/callback"))
 	if _, err := q.Exec(ctx, `
 		INSERT INTO identity.oauth_clients (tenant_id, id, client_id, name, redirect_uris, scopes, is_public)
 		VALUES ($1::uuid, $2::uuid, 'storefront-web', 'NiceShoply Storefront Web',
-		        ARRAY['http://localhost:3000/auth/callback', 'http://127.0.0.1:3000/auth/callback'],
+		        $3::text[],
 		        ARRAY['openid', 'profile', 'email', 'offline_access'], TRUE)
-		ON CONFLICT (tenant_id, client_id) DO NOTHING`, tid, ids.New()); err != nil {
+		ON CONFLICT (tenant_id, client_id) DO UPDATE SET redirect_uris = EXCLUDED.redirect_uris`, tid, ids.New(), redirectURIs); err != nil {
 		return err
 	}
 

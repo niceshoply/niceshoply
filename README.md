@@ -1,28 +1,133 @@
-# niceshoply
+# NiceShoply
 
-NiceShoply 主商城（交易事实源与平台核心）：Go 模块化单体 API + Worker、Next.js 默认 Web 商城（storefront）与管理后台（admin）。
-本仓库是独立产品仓库，目录为扁平布局；契约、SDK、检查工具与规划文档位于同工作区的共享仓库 `../niceshoply-shared`。
+NiceShoply 是一个**免费、开源的电商主商城**（Go 后端 + Next.js 前台/管理后台）：商品、购物车、下单、库存、沙箱支付、发货、退款、特性开关一应俱全。
+代码全部在本仓库中，**部署只需要 Docker**，不需要安装 Go/Node，也不需要二次开发——`git clone`（或下载压缩包）后一条命令即可启动。
 
-## 目录
+## 一键部署（Docker）
 
-- `api/` — Go 模块 `niceshoply/api`（`cmd/{api,worker,migrate,seed,sandbox-pay}`、`internal/<module>`、`migrations/`、`tests/integration/`）
-- `admin/` — 管理后台（Next.js）
-- `storefront/` — 默认 Web 商城 + 主题组件 registry 骨架（Next.js）
-- `docs/spec/`、`docs/ai/` — 产品 UC 规格卡、traceability、flags 登记、AI 规则与技术债
-- `deploy/compose.yaml` — 本产品单独开发时的依赖（PG/Redis/RustFS/Mailpit）
-- `tests/`、`e2e/` — 契约/parity 夹具与浏览器 E2E 预留目录
-
-## 常用命令
+前置条件：已安装 Docker（包含 Docker Compose v2），建议 2 核 4G 内存以上。
 
 ```bash
-make test-unit            # cd api && go test ./...
-make test-integration     # 需要本地 PG（见 deploy/compose.yaml 或 ../niceshoply-shared/deploy/compose.yaml）
-make lint fmt             # go vet / gofmt
-make arch traceability    # 调用 ../niceshoply-shared/tools（同工作区检出共享仓库时可用）
-make gen                  # 从 ../niceshoply-shared/contracts 重新生成 api/internal/gen
-make verify               # 本产品全量校验
-pnpm install && make build-web   # 构建 admin 与 storefront
+git clone <本仓库地址> niceshoply
+cd niceshoply
+
+# 1. 生成部署配置，并按下面说明修改
+cp deploy/.env.example deploy/.env
+
+# 2. 启动（首次会自动构建镜像 → 建表迁移 → 初始化管理员与示例数据 → 启动 API/Worker/前台/后台）
+docker compose -f deploy/compose.yaml --profile deps --profile app --profile web up -d --build
 ```
 
-工作区布局（8 个独立仓库）：`niceshoply`、`niceshoply-shared`、`niceshoply-app`、`niceshoply-mini-program`、`niceshoply-market`、`niceshoply-network`、`niceshoply-plugin-kit`、`niceshoply-theme-kit`。
-规划文档与 ADR 见 `../niceshoply-shared/docs/`。
+启动完成后：
+
+| 入口 | 默认地址 | 说明 |
+|---|---|---|
+| 商城前台 | http://服务器IP:3000 | 顾客浏览/注册/加购/下单/查看订单 |
+| 管理后台 | http://服务器IP:3001 | 商品/订单/发货/退款/特性开关；账号为 `.env` 中 `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` |
+| API | http://服务器IP:8080 | 前端/App/小程序调用的公开与管理接口；`/healthz`、`/readyz`、`/metrics` |
+
+> 首次启动需要构建镜像和初始化数据，通常 2～5 分钟；可执行
+> `docker compose -f deploy/compose.yaml --profile deps --profile app --profile web logs -f api` 观察进度。
+
+### 必须修改的配置（`deploy/.env`）
+
+若通过服务器 IP 或域名访问（而非只在本机使用），启动前请把以下项里的 `localhost` 改成实际地址，并修改所有密码/密钥：
+
+| 变量 | 说明 | 示例 |
+|---|---|---|
+| `PUBLIC_API_URL` | 浏览器/手机能访问到的 API 地址（会内联进前端构建，改动后需重新 `--build`） | `http://192.168.1.10:8080` 或 `https://api.example.com` |
+| `STOREFRONT_URL` / `ADMIN_URL` | 前台/后台对外地址 | `http://192.168.1.10:3000` / `http://192.168.1.10:3001` |
+| `CORS_ALLOWED_ORIGINS` | 允许跨域的前端来源（逗号分隔，需与上面一致） | `http://192.168.1.10:3000,http://192.168.1.10:3001` |
+| `SEED_OIDC_REDIRECT_URIS` | OIDC 登录回调地址（`STOREFRONT_URL` + `/auth/callback`，逗号分隔） | `http://192.168.1.10:3000/auth/callback` |
+| `POSTGRES_PASSWORD` | 数据库密码（建议只用字母数字） | 随机强密码 |
+| `JWT_SECRET` | 管理端令牌签名密钥 | `openssl rand -hex 32` 生成 |
+| `PAYMENT_SANDBOX_SECRET` | 沙箱支付回调签名密钥 | `openssl rand -hex 32` 生成 |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | 初始超级管理员（**仅首次初始化时写入**，请启动前设置好） | `admin@example.com` / 强密码 |
+
+其它可选：`API_PORT`、`STOREFRONT_PORT`、`ADMIN_PORT`、`POSTGRES_PORT`、`REDIS_PORT`（默认 8080/3000/3001/5432/6379）；
+`OTEL_EXPORTER_OTLP_ENDPOINT`（启用 `--profile otel` 时设为 `http://otel-collector:4318`）。
+
+### 常用操作
+
+```bash
+# 仅部署后端 API（自有前端 / App / 小程序接入）：去掉 --profile web
+docker compose -f deploy/compose.yaml --profile deps --profile app up -d --build
+
+# 停止（保留数据）
+docker compose -f deploy/compose.yaml --profile deps --profile app --profile web down
+
+# 查看日志
+docker compose -f deploy/compose.yaml --profile deps --profile app --profile web logs -f api worker
+
+# 更新到新版本后重新部署（自动执行增量迁移与种子同步）
+git pull && docker compose -f deploy/compose.yaml --profile deps --profile app --profile web up -d --build
+
+# 备份数据库
+docker compose -f deploy/compose.yaml --profile deps exec postgres pg_dump -U niceshoply niceshoply > backup-$(date +%F).sql
+
+# 恢复数据库（先停止 api/worker）
+docker compose -f deploy/compose.yaml --profile deps --profile app --profile web stop api worker
+docker compose -f deploy/compose.yaml --profile deps exec -T postgres psql -U niceshoply -d niceshoply < backup-2026-01-01.sql
+docker compose -f deploy/compose.yaml --profile deps --profile app --profile web start api worker
+
+# 彻底卸载（含删除数据库/Redis 数据卷，谨慎）
+docker compose -f deploy/compose.yaml --profile deps --profile app --profile web down -v
+```
+
+### 使用预构建镜像（免本机编译）
+
+本仓库在推送 `v*` tag 时会通过 `.github/workflows/release.yml` 发布镜像到 GHCR（`ghcr.io/<owner>/niceshoply-api|niceshoply-storefront|niceshoply-admin`）。
+在 `deploy/.env` 设置 `NICESHOPLY_IMAGE_PREFIX=ghcr.io/<owner>` 与 `NICESHOPLY_VERSION=<版本号>` 后：
+
+```bash
+docker compose -f deploy/compose.yaml -f deploy/compose.images.yaml \
+  --profile deps --profile app --profile web up -d
+```
+
+低配服务器或不想在本机编译时使用；想审计源码/自行修改时用上面的默认源码构建方式即可。
+
+### 常见问题
+
+- **端口被占用**：修改 `deploy/.env` 的 `API_PORT` / `STOREFRONT_PORT` / `ADMIN_PORT` / `POSTGRES_PORT` / `REDIS_PORT` 后重新 `up -d`。
+- **前台能打开但数据加载失败**：`PUBLIC_API_URL` 必须填浏览器实际能访问的 API 地址；修改后需要重新构建前端（`up -d --build`）。
+- **OIDC（第三方登录）回调报错**：`SEED_OIDC_REDIRECT_URIS` 必须等于 `STOREFRONT_URL + /auth/callback`；修改后执行一次 `up -d`（`seed` 会同步回调地址）。
+- **改了 `SEED_ADMIN_PASSWORD` 但登录密码没变**：种子只在首次初始化时创建管理员；如忘记密码，可在初始化前设置好 `.env`，或清空数据卷重新初始化（会丢失数据）。
+- **公网部署安全建议**：使用 Nginx/Caddy 等反向代理提供 HTTPS；修改 `.env` 中全部默认密钥；PostgreSQL/Redis 默认只绑定 `127.0.0.1`，不要暴露到公网；定期备份数据库。
+- **数据存储**：PostgreSQL 数据在 Docker 卷 `pgdata`、Redis 在 `redisdata`（`docker compose ... down` 不会删除卷）。
+
+## 功能范围（0.1.0）
+
+商品与 SKU、类型化属性、选项（含自由文本）、多语言、分类、内容页；游客/会员购物车与合并、服务端计价；幂等下单、订单快照、原子库存预占与防超卖、超时自动取消；沙箱支付与回调验签；后台发货、确认收货、未支付取消、全额/部分退款；租户字段预留；特性开关；管理后台。
+当前支付为**沙箱网关**（不接真实支付渠道），插件/主题生态与真实支付网关在后续版本提供。
+
+## 目录结构
+
+```text
+api/              Go 模块 niceshoply/api：cmd/{api,worker,migrate,seed,sandbox-pay}、internal/、migrations/、tests/
+admin/            管理后台（Next.js）
+storefront/       默认商城前台（Next.js，含主题组件 registry 骨架）
+deploy/           自托管部署：compose.yaml、compose.images.yaml、otel-collector.yaml、.env.example
+docs/spec/        产品 UC 规格卡、traceability、特性开关登记；docs/ai/ 为 AI 开发规则与技术债
+tests/            parity/契约夹具；e2e/ 为浏览器端 E2E 预留
+```
+
+## 开发
+
+需要 Go 1.26+、Node 24+、pnpm 12+；本地集成测试需要 PostgreSQL（可用 `docker compose -f deploy/compose.yaml --profile deps up -d` 启动依赖）。
+
+```bash
+make test-unit            # Go 单元测试
+make test-integration     # 集成测试（需要 PostgreSQL；默认连接 localhost:55433 可用 TEST_DATABASE_URL 覆盖）
+make lint fmt             # go vet / gofmt
+make build-web            # 构建 admin 与 storefront（先 pnpm install）
+make verify               # 自包含校验：fmt + lint + test-unit + test-integration
+
+pnpm --filter @niceshoply/admin dev      # 管理后台开发（:3001）
+pnpm --filter @niceshoply/storefront dev # 前台开发（:3000）
+```
+
+契约生成（`make gen`）、架构检查（`make arch`）、规格追踪（`make traceability`）与 `make verify-full` 依赖同工作区的开发共享仓库 `../niceshoply-shared`（`contracts/`、`tools/`、规划文档），**部署与日常构建不需要它**。
+
+## 许可证
+
+本仓库以 MIT 许可证开源（P-001 拍板后落盘 `LICENSE` 文件）。

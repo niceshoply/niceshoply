@@ -1,0 +1,10 @@
+# 构建上下文为仓库根（admin/storefront Dockerfile）；排除无关与本地构建产物。
+.git
+**/node_modules
+**/.next
+*.tsbuildinfo
+docs
+tests
+e2e
+api
+deploy

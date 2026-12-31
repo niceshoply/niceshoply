@@ -1,0 +1,24 @@
+# 预构建镜像覆盖（与 deploy/compose.yaml 叠加使用，免本机从源码构建）：
+#   docker compose -f deploy/compose.yaml -f deploy/compose.images.yaml \
+#     --profile deps --profile app --profile web up -d
+# 在 deploy/.env 中设置 NICESHOPLY_IMAGE_PREFIX（如 ghcr.io/<your-org>）与 NICESHOPLY_VERSION。
+# 镜像由 .github/workflows/release.yml 在推送 v* tag 时发布。
+services:
+  migrate:
+    image: ${NICESHOPLY_IMAGE_PREFIX:-ghcr.io/niceshoply}/niceshoply-api:${NICESHOPLY_VERSION:-0.1.0}
+    pull_policy: always
+  seed:
+    image: ${NICESHOPLY_IMAGE_PREFIX:-ghcr.io/niceshoply}/niceshoply-api:${NICESHOPLY_VERSION:-0.1.0}
+    pull_policy: always
+  api:
+    image: ${NICESHOPLY_IMAGE_PREFIX:-ghcr.io/niceshoply}/niceshoply-api:${NICESHOPLY_VERSION:-0.1.0}
+    pull_policy: always
+  worker:
+    image: ${NICESHOPLY_IMAGE_PREFIX:-ghcr.io/niceshoply}/niceshoply-api:${NICESHOPLY_VERSION:-0.1.0}
+    pull_policy: always
+  storefront:
+    image: ${NICESHOPLY_IMAGE_PREFIX:-ghcr.io/niceshoply}/niceshoply-storefront:${NICESHOPLY_VERSION:-0.1.0}
+    pull_policy: always
+  admin:
+    image: ${NICESHOPLY_IMAGE_PREFIX:-ghcr.io/niceshoply}/niceshoply-admin:${NICESHOPLY_VERSION:-0.1.0}
+    pull_policy: always
