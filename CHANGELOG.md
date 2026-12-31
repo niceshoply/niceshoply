@@ -15,5 +15,5 @@
 - Webhook：签名 v1、退避重试、DLQ（`dead`）与重放、投递列表管理端点。
 - 可观测与部署：OTel Trace/Metrics（`OTEL_EXPORTER_OTLP_ENDPOINT` 为空时 no-op）、访问日志 `trace_id`/`span_id`、`/metrics` Prometheus 端点、`/readyz`；多阶段 `Dockerfile`；`deploy/compose.yaml` 新增 `app`（migrate/seed/api/worker）与 `otel` profile、`deploy/otel-collector.yaml`。
 - 特性开关：`internal/platform/flags`（DB + 进程缓存 30s + 主动失效 + 租户覆盖优先 + 过期关闭）、3 个已登记 flag（`storefront.new_nav`、`catalog.search_v2`、`checkout.express`）、管理端更新（必填 reason + 审计）、客户端白名单端点。
-- 前端：`niceshoply/storefront`（默认主题 + 组件 registry v1 骨架，商品/购物车/结算/登录/OIDC 回调/订单/内容页）与 `niceshoply/admin`（商品/订单/发货/退款/特性开关）。
+- 前端：`storefront/`（默认主题 + 组件 registry v1 骨架，商品/购物车/结算/登录/OIDC 回调/订单/内容页）与 `admin/`（商品/订单/发货/退款/特性开关）。
 - 规格与测试：35 张 M1 UC 规格卡（AUTH-001～005、CAT-001～005、CART-001～004、ORD-001～005、PAY-001～005、RF-001～004、TENANT-001～003、FLAG-001～004）全部 `passing`；14 个包单元测试 + 35 个集成测试函数；SDK TS 消费方编译测试。

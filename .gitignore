@@ -1,0 +1,29 @@
+# 密钥与环境
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# 构建产物
+dist/
+build/
+coverage/
+*.out
+*.tsbuildinfo
+*.exe
+.next/
+# 依赖
+node_modules/
+.pnpm-store/
+# 本地覆盖
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+# 工具临时
+tmp/
+.tmp/
+# 工具本地二进制
+tools/gen/bin/
+tools/gen/.prep/

@@ -1,4 +1,4 @@
-# UC ↔ 测试追踪表（与 niceshoply/docs/spec/uc/*.yaml 保持一致；由 make traceability 校验）
+# UC ↔ 测试追踪表（与本仓库 docs/spec/uc/*.yaml 保持一致；测试 path 为工作区相对路径，niceshoply/ 即本仓库；由 make traceability 校验）
 version: 1
 entries:
 - uc: UC-AUTH-001

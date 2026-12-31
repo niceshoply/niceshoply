@@ -1,0 +1,11 @@
+title = "niceshoply gitleaks config"
+[extend]
+useDefault = true
+
+[allowlist]
+description = "测试夹具占位值（禁止真实密钥）"
+paths = [
+  '''niceshoply/api/tests/contract/fixtures/.*''',
+  '''contracts/tests/fixtures/.*''',
+  '''contracts/connector/v1/signature-vectors/.*''',
+]

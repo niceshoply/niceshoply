@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # NiceShoply API/Worker/Migrate/Seed 统一镜像（TASK-M1-09 本地部署基线）。
-# 构建上下文：niceshoply/api
+# 构建上下文：api（独立仓库 niceshoply 的 api/ 目录；共享仓库 deploy/compose.yaml 使用 ../../niceshoply/api）
 FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
