@@ -1,5 +1,11 @@
 # Changelog — niceshoply
 
+## [Unreleased]
+- 许可证（P-001 关闭，2026-12-31）：新增 `LICENSE`（Apache License 2.0），`README.md` 许可证节更新为 Apache-2.0。
+- 迁移修正：`20270101000001_platform_init.sql` 中 `platform.outbox`、`platform.audit_logs` 主键改为表级 `PRIMARY KEY (tenant_id, id)`（ADR-012 对齐，archcheck 0 warning）；`api/internal/gen/contracts/*/server.gen.go` 因契约 embedded spec 的 `info.license` 更新为 `Apache-2.0` 而重新生成；`contracts.lock` 生成时间更新。
+- 部署：`deploy/compose.yaml` 移除 `api` 对尚未使用的 `redis` 的 `depends_on` 并加注（Redis 为 0.2.0 预留，ADR-021）。
+- 规格与债务：新增 `docs/spec/domain/order.md`、`docs/spec/features/orders.md`、`docs/spec/extensions/README.md`（修复 `docs/ai/INDEX.md` 死链）；`docs/ai/debt.md` 登记 `DEBT-M1-007`（邮件通知 REQ-NICESHOPLY-051）、`DEBT-M1-008`（搜索筛选/FTS REQ-NICESHOPLY-016）、`DEBT-M1-009`（品牌实体/媒体上传 REQ-NICESHOPLY-011），目标 0.2.0；`docs/ai/INDEX.md` 更新。
+
 ## [0.1.0] — 2026-12-31
 
 ### Added

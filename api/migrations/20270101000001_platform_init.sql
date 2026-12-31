@@ -29,7 +29,7 @@ CREATE TABLE platform.feature_flag_tenant_overrides (
 );
 
 CREATE TABLE platform.outbox (
-    id             UUID PRIMARY KEY,
+    id             UUID NOT NULL,
     tenant_id      UUID NOT NULL,
     aggregate_type TEXT NOT NULL,
     aggregate_id   UUID NOT NULL,
@@ -43,7 +43,8 @@ CREATE TABLE platform.outbox (
     last_error     TEXT,
     available_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    published_at   TIMESTAMPTZ
+    published_at   TIMESTAMPTZ,
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE INDEX outbox_pending_idx ON platform.outbox (status, available_at)
     WHERE status IN ('pending', 'processing');
@@ -61,7 +62,7 @@ CREATE TABLE platform.idempotency_keys (
 );
 
 CREATE TABLE platform.audit_logs (
-    id             UUID PRIMARY KEY,
+    id             UUID NOT NULL,
     tenant_id      UUID NOT NULL,
     actor_type     TEXT NOT NULL,
     actor_id       UUID,
@@ -72,7 +73,8 @@ CREATE TABLE platform.audit_logs (
     after_summary  JSONB,
     request_id     TEXT,
     ip             TEXT,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, id)
 );
 CREATE INDEX audit_logs_tenant_time_idx ON platform.audit_logs (tenant_id, created_at DESC);
 

@@ -40,6 +40,7 @@ services:
       timeout: 3s
       retries: 20
 
+  # Redis 8 为目标基线组件（ADR-021）：0.1.0 API/worker 尚未使用，仅随 deps profile 预启动供运维/0.2.0 使用。
   redis:
     image: redis:8
     profiles: ["deps"]
@@ -119,8 +120,6 @@ services:
     ports: ["${API_PORT:-8080}:8080"]
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       seed:
         condition: service_completed_successfully

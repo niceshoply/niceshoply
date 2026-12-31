@@ -130,4 +130,4 @@ pnpm --filter @niceshoply/storefront dev # 前台开发（:3000）
 
 ## 许可证
 
-本仓库以 MIT 许可证开源（P-001 拍板后落盘 `LICENSE` 文件）。
+本仓库以 [Apache License 2.0](LICENSE) 开源（Copyright 2026 NiceShoply）。
