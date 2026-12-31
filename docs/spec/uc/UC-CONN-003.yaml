@@ -1,0 +1,24 @@
+id: UC-CONN-003
+title: 全量 Feed 同步：connect 后 worker 拉取配置、签名心跳并按 generation 分批发送 Feed 批次，幂等不重发，手动同步触发新代次
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用 Connector 并 connect 成功（generation=1、生成 full_sync_id）
+  - 已上架含中文/英文翻译与 SKU 价格的测试商品
+given:
+  - 假 Network 服务端校验 X-Nodeshop-Node-Id/X-Nodeshop-Timestamp/X-Nodeshop-Signature（v1=HMAC-SHA256(secret, "{timestamp}.{raw_body}")）并返回 BatchAck
+when:
+  - worker 执行一轮 ProcessOnce
+  - 无新代次时再次执行 ProcessOnce
+  - 管理员调用 POST /api/admin/v1/network-connector/sync（202 queued=true）后执行 ProcessOnce
+then:
+  - 首轮拉取一次已签名 /connector/v1/config、发送一次已签名 heartbeat（protocol_version=v1、node_id）、发送 generation=1 的 FeedBatch（新 batch_id 与 full_sync_id，items ≤ 500）
+  - Feed item 字段正确：item_id/node_product_id=商品 ID、title、price_minor/currency、availability=in_stock、official_url={STOREFRONT_PUBLIC_URL}/products/{id}、status=active、updated_at/sequence 合法，且不含 email/customer/compare_at/rank 等 PII 或比价字段
+  - 第二轮 ProcessOnce 不重复生成/发送批次、不重发未到间隔的心跳
+  - /sync 返回 202 {queued:true} 且同键重放一致；下一轮 ProcessOnce 发送 generation=2、新 full_sync_id 与新 batch_id 的 Feed 批次；状态显示 full_sync_generation=2、last_sync_at/last_heartbeat_at 非空；DB 中 2 个 feed 批次为 sent
+tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorFullSync
+    type: integration
+status: passing

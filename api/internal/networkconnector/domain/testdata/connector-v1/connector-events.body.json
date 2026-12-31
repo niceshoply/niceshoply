@@ -1,0 +1,1 @@
+{"batch_id":"0192f1a0-0000-7000-8000-000000000102","events":[{"event_id":"0192f1a0-0000-7000-8000-000000000301","type":"product.deleted","occurred_at":"2027-01-01T00:00:20Z","payload":{"offer_id":"0192f1a0-0000-7000-8000-000000000202","node_product_id":"TEE-M-BLK","reason":"product_deleted","occurred_at":"2027-01-01T00:00:20Z","sequence":2}}]}

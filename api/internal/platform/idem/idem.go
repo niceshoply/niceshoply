@@ -95,6 +95,43 @@ func Begin(ctx context.Context, d *db.DB, tenantID, scope, key, requestHash stri
 	return &Result{Status: *status, Body: body}, nil
 }
 
+// Replay 只读检查幂等记录（用于事务外存在外部 HTTP 调用的写流程，避免事务内调用外部服务）：
+//   - 命中已完成且请求摘要一致：返回首次响应（调用方带 Idempotency-Replayed: true 回放）；
+//   - 记录不存在或已过期：返回 (nil, nil)；
+//   - 同键不同请求或首次请求仍在进行中：返回 409 CONFLICT_IDEMPOTENCY。
+//
+// 注意：Replay 不加行锁；首次请求最终仍需在业务事务内调用 Begin 完成占位/冲突仲裁与 Complete 保存响应。
+func Replay(ctx context.Context, d *db.DB, tenantID, scope, key, requestHash string) (*Result, error) {
+	if err := ValidateKey(key); err != nil {
+		return nil, err
+	}
+	var storedHash string
+	var status *int
+	var body []byte
+	var expired bool
+	err := d.Q(ctx).QueryRow(ctx, `
+		SELECT request_hash, response_status, response_body, expires_at < now()
+		FROM platform.idempotency_keys
+		WHERE tenant_id = $1::uuid AND scope = $2 AND idempotency_key = $3`,
+		tenantID, scope, key).Scan(&storedHash, &status, &body, &expired)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if expired {
+		return nil, nil
+	}
+	if storedHash != requestHash {
+		return nil, apperr.New(apperr.CodeConflictIdempotent, "Idempotency-Key reused with a different request")
+	}
+	if status == nil {
+		return nil, apperr.New(apperr.CodeConflictIdempotent, "request with this Idempotency-Key is still in progress")
+	}
+	return &Result{Status: *status, Body: body}, nil
+}
+
 // Complete 保存首次响应（在 Begin 所在同一事务内提交）。
 func Complete(ctx context.Context, d *db.DB, tenantID, scope, key string, status int, body []byte) error {
 	if len(body) == 0 {

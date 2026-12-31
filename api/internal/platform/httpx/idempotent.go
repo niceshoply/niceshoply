@@ -75,3 +75,24 @@ func RunIdempotent(w http.ResponseWriter, r *http.Request, d *db.DB, scope, key,
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
 }
+
+// ReplayIdempotent 只读检查幂等记录（用于需在数据库事务外执行外部 HTTP 的写流程，如 Market 下载）：
+//   - 命中已完成且请求摘要一致：返回首次响应（调用方用 WriteIdempotentReplay 回放并带 Idempotency-Replayed: true）；
+//   - 记录不存在或已过期：返回 (nil, nil)，调用方继续执行业务；
+//   - 同键不同请求或首次请求仍在进行中：返回 409 CONFLICT_IDEMPOTENCY。
+//
+// 后续仍须在业务事务内用 RunIdempotent（idem.Begin/Complete）完成占位仲裁与首次响应保存。
+func ReplayIdempotent(ctx context.Context, d *db.DB, scope, key, fingerprint string) (*idem.Result, error) {
+	return idem.Replay(ctx, d, tenant.FromContext(ctx), scope, key, fingerprint)
+}
+
+// WriteIdempotentReplay 回放已完成的幂等首次响应并设置 Idempotency-Replayed: true。
+func WriteIdempotentReplay(w http.ResponseWriter, res *idem.Result) {
+	if res == nil {
+		return
+	}
+	w.Header().Set("Idempotency-Replayed", "true")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(res.Status)
+	_, _ = w.Write(res.Body)
+}

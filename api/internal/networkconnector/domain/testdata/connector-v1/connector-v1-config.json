@@ -1,0 +1,12 @@
+{
+  "id": "connector-v1-config",
+  "description": "Connector v1 配置拉取（POST /connector/v1/config）签名向量（夹具占位密钥，禁止用于生产）",
+  "algorithm": "HMAC-SHA256",
+  "signed_payload": "{timestamp}.{raw_body}",
+  "node_id": "0192f1a0-0000-7000-8000-000000000001",
+  "secret": "connector_local_test_secret_do_not_use",
+  "timestamp": 1798761605,
+  "body_file": "connector-config.body.json",
+  "signature_header": "X-Nodeshop-Signature",
+  "signature": "v1=eb9a63f02b0bc25fa36c7a4aed35b2d68ead61153926c64d01075564c88463ce"
+}

@@ -28,6 +28,8 @@ import (
 	inventoryhttp "niceshoply/api/internal/inventory/http"
 	mediaapp "niceshoply/api/internal/media/app"
 	mediahttp "niceshoply/api/internal/media/http"
+	networkconnectorapp "niceshoply/api/internal/networkconnector/app"
+	networkconnectorhttp "niceshoply/api/internal/networkconnector/http"
 	notificationapp "niceshoply/api/internal/notification/app"
 	ordersapp "niceshoply/api/internal/orders/app"
 	ordershttp "niceshoply/api/internal/orders/http"
@@ -39,6 +41,7 @@ import (
 	"niceshoply/api/internal/platform/flags"
 	"niceshoply/api/internal/platform/httpapi"
 	"niceshoply/api/internal/platform/httpx"
+	"niceshoply/api/internal/platform/marketclient"
 	"niceshoply/api/internal/platform/metrics"
 	"niceshoply/api/internal/platform/objstore"
 	"niceshoply/api/internal/platform/redisx"
@@ -70,7 +73,11 @@ type Server struct {
 	ExtensionPkgs *extensionapp.PackageService
 	Media         *mediaapp.Service
 	Themes        *themeapp.Service
-	Metrics       *metrics.Metrics
+	// NetworkConnector 是内置的 Network Connector 客户端（默认关闭；M4-02 / RFC-2027-007）。
+	NetworkConnector *networkconnectorapp.Service
+	// Market 是 Market Public API 客户端（可选上游；M5-03 / RFC-2027-008；MARKET_BASE_URL 为空时未配置）。
+	Market  *marketclient.Client
+	Metrics *metrics.Metrics
 
 	handler http.Handler
 }
@@ -104,6 +111,9 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 	ext.Log = logger
 	extPkgs := extensionapp.NewPackageService(d, cfg.ExtensionRegistryDir, cfg.ExtensionSourceRoots, cfg.ExtensionAllowUnsigned)
 	extPkgs.Log = logger
+	// NiceShoply × Market 集成（M5-03 / RFC-2027-008）：可选上游；MARKET_BASE_URL 为空表示未配置（返回 503 MARKET_UNAVAILABLE）。
+	marketClient := marketclient.New(cfg.MarketBaseURL, cfg.MarketHTTPTimeout, cfg.MarketMaxArtifactBytes)
+	extPkgs.Market = marketClient
 	med := mediaapp.New(d, cfg)
 	var objStore objstore.Store
 	if store, err := objstore.New(cfg); err != nil {
@@ -113,6 +123,9 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 		objStore = store
 	}
 	themes := themeapp.New(d, objStore, logger)
+	themes.Market = marketClient
+	nc := networkconnectorapp.New(d, cfg, logger)
+	nc.Catalog = cat
 	notif.From = cfg.SMTPFrom
 	notif.Log = logger
 	if cfg.SMTPHost != "" {
@@ -127,7 +140,7 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 	s := &Server{
 		Cfg: cfg, DB: d, Log: logger, Flags: fl,
 		Identity: ident, Catalog: cat, Inventory: inv, Pricing: pr, Cart: cart, Orders: orders,
-		Payment: pay, Content: content, Customers: customers, Webhooks: disp, Notifications: notif, Extensions: ext, ExtensionPkgs: extPkgs, Media: med, Themes: themes, Metrics: metrics.New(),
+		Payment: pay, Content: content, Customers: customers, Webhooks: disp, Notifications: notif, Extensions: ext, ExtensionPkgs: extPkgs, Media: med, Themes: themes, NetworkConnector: nc, Market: marketClient, Metrics: metrics.New(),
 	}
 	s.handler = s.buildRouter()
 	return s
@@ -169,8 +182,10 @@ func (s *Server) buildRouter() http.Handler {
 	platH := httpapi.New(s.DB, s.Flags, s.Webhooks)
 	extH := extensionhttp.New(s.Extensions)
 	pkgH := extensionhttp.NewPackageHandler(s.ExtensionPkgs)
+	marketH := extensionhttp.NewMarketHandler(s.DB, s.Market)
 	medH := mediahttp.New(s.Media)
 	thH := themehttp.New(s.Themes)
+	nchH := networkconnectorhttp.New(s.NetworkConnector)
 
 	optionalCustomer := idH.OptionalCustomer
 	requireCustomer := idH.RequireCustomer
@@ -198,6 +213,9 @@ func (s *Server) buildRouter() http.Handler {
 	// 主题管理 API（RFC-2027-006 / DEBT-M2-001）
 	thH.RegisterRoutes(r, requireAdmin)
 
+	// Network Connector 管理 API（/api/admin/v1/network-connector*，RFC-2027-007 / M4-02）
+	nchH.RegisterRoutes(r, requireAdmin)
+
 	// 扩展宿主 API（/api/admin/v1/extensions*、/api/ext/v1/*）
 	extH.RegisterRoutes(r, requireAdmin)
 	extH.RegisterAdminRoutes(r, requireAdmin)
@@ -205,6 +223,8 @@ func (s *Server) buildRouter() http.Handler {
 	extH.RegisterSlotRoutes(r, requireAdmin)
 	// 扩展包管理与本地 Registry（RFC-2027-005）
 	pkgH.RegisterPackageRoutes(r, requireAdmin)
+	// Market 列表代理（GET /api/admin/v1/market/listings，RFC-2027-008 / M5-03）
+	marketH.RegisterRoutes(r, requireAdmin)
 
 	return r
 }

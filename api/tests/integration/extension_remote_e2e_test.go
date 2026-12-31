@@ -311,11 +311,22 @@ func insertOrderOutboxEvent(t *testing.T, tenantID, eventType string, payload ma
 func runWebhooksOnce(t *testing.T, tenantID string) (int, int) {
 	t.Helper()
 	ctx := tenant.WithTenant(context.Background(), tenantID)
-	published, attempts, err := env.srv.Webhooks.RunOnce(ctx)
-	if err != nil {
-		t.Fatalf("webhook RunOnce: %v", err)
+	// 集成测试共享默认租户：字母序靠前的用例（目录/购物车/搜索等）会遗留大量 pending outbox 事件，
+	// 而 Dispatcher 每批最多处理 Batch(50) 条。循环执行直到队列排空（published < Batch），
+	// 确保本用例新插入的事件被发布/投递，避免依赖队列余量的偶发失败。
+	totalPublished, totalAttempts := 0, 0
+	for round := 0; round < 100; round++ {
+		published, attempts, err := env.srv.Webhooks.RunOnce(ctx)
+		if err != nil {
+			t.Fatalf("webhook RunOnce: %v", err)
+		}
+		totalPublished += published
+		totalAttempts += attempts
+		if published < env.srv.Webhooks.Batch {
+			break
+		}
 	}
-	return published, attempts
+	return totalPublished, totalAttempts
 }
 
 func slotListContains(items []any, pluginID string) (map[string]any, bool) {

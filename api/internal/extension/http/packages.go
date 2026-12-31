@@ -18,6 +18,7 @@ import (
 	"niceshoply/api/internal/extension/domain"
 	adm "niceshoply/api/internal/gen/contracts/adminapi"
 	"niceshoply/api/internal/platform/apperr"
+	"niceshoply/api/internal/platform/db"
 	"niceshoply/api/internal/platform/httpx"
 	"niceshoply/api/internal/platform/idem"
 )
@@ -61,6 +62,8 @@ type packageRequestPayload struct {
 	Subdir              *string   `json:"subdir,omitempty"`
 	ID                  *string   `json:"id,omitempty"`
 	Version             *string   `json:"version,omitempty"`
+	MarketListingID     *string   `json:"market_listing_id,omitempty"`
+	MarketVersion       *string   `json:"market_version,omitempty"`
 	AllowUnsigned       *bool     `json:"allow_unsigned,omitempty"`
 	Signature           *string   `json:"signature,omitempty"`
 	GrantedCapabilities *[]string `json:"granted_capabilities,omitempty"`
@@ -75,14 +78,16 @@ func derefString(p *string) string {
 
 func (p packageRequestPayload) toDomain() domain.PackageRequest {
 	req := domain.PackageRequest{
-		SourceType: strings.TrimSpace(p.SourceType),
-		Path:       strings.TrimSpace(derefString(p.Path)),
-		URL:        strings.TrimSpace(derefString(p.URL)),
-		Ref:        strings.TrimSpace(derefString(p.Ref)),
-		Subdir:     strings.TrimSpace(derefString(p.Subdir)),
-		ID:         strings.TrimSpace(derefString(p.ID)),
-		Version:    strings.TrimSpace(derefString(p.Version)),
-		Signature:  derefString(p.Signature),
+		SourceType:      strings.TrimSpace(p.SourceType),
+		Path:            strings.TrimSpace(derefString(p.Path)),
+		URL:             strings.TrimSpace(derefString(p.URL)),
+		Ref:             strings.TrimSpace(derefString(p.Ref)),
+		Subdir:          strings.TrimSpace(derefString(p.Subdir)),
+		ID:              strings.TrimSpace(derefString(p.ID)),
+		Version:         strings.TrimSpace(derefString(p.Version)),
+		MarketListingID: strings.TrimSpace(derefString(p.MarketListingID)),
+		MarketVersion:   strings.TrimSpace(derefString(p.MarketVersion)),
+		Signature:       derefString(p.Signature),
 	}
 	if p.AllowUnsigned != nil {
 		req.AllowUnsigned = *p.AllowUnsigned
@@ -166,13 +171,54 @@ func (h *PackageHandler) installPackage(w http.ResponseWriter, r *http.Request) 
 	req := payload.toDomain()
 	fp := idem.Fingerprint("admin.ext.package.install",
 		req.SourceType, req.Path, req.URL, req.Ref, req.Subdir, req.ID, req.Version,
+		req.MarketListingID, req.MarketVersion,
 		req.AllowUnsigned, req.Signature, req.GrantedProvided, req.GrantedCapabilities)
+	if req.SourceType == domain.SourceTypeMarket {
+		runMarketPackageWrite(w, r, h.Svc.D, "admin.ext.package.install", key, fp, http.StatusCreated,
+			func(ctx context.Context) (*extapp.PreparedPackage, error) { return h.Svc.Resolve(ctx, req) },
+			func(ctx context.Context, prepared *extapp.PreparedPackage) (*extapp.PackageOutcome, error) {
+				return h.Svc.InstallPrepared(ctx, prepared, req.GrantedCapabilities, req.GrantedProvided,
+					actorIDFrom(ctx), httpx.RequestIDFrom(ctx), httpx.ClientIPFrom(ctx))
+			})
+		return
+	}
 	httpx.RunIdempotent(w, r, h.Svc.D, "admin.ext.package.install", key, fp, func(ctx context.Context) (int, any, error) {
 		out, err := h.Svc.Install(ctx, req, actorIDFrom(ctx), httpx.RequestIDFrom(ctx), httpx.ClientIPFrom(ctx))
 		if err != nil {
 			return 0, nil, err
 		}
 		return http.StatusCreated, toPackageResult(out), nil
+	})
+}
+
+// runMarketPackageWrite 处理 source_type=market 的幂等写流程（安装/升级，RFC-2027-008 §4.8.1）：
+//  1. 事务外只读检查幂等记录（已完成且同键同请求直接回放并带 Idempotency-Replayed: true）；
+//  2. 事务外执行 Market 下载与校验（Resolve：外部 HTTP 不得进入数据库事务）；
+//  3. 在幂等事务内完成写入并保存首次响应（失败时事务回滚，幂等占位一并回滚，可重试；失败不缓存）。
+func runMarketPackageWrite(w http.ResponseWriter, r *http.Request, d *db.DB, scope, key, fingerprint string, status int,
+	prepare func(ctx context.Context) (*extapp.PreparedPackage, error),
+	write func(ctx context.Context, prepared *extapp.PreparedPackage) (*extapp.PackageOutcome, error)) {
+	ctx := r.Context()
+	rep, err := httpx.ReplayIdempotent(ctx, d, scope, key, fingerprint)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if rep != nil {
+		httpx.WriteIdempotentReplay(w, rep)
+		return
+	}
+	prepared, err := prepare(ctx)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.RunIdempotent(w, r, d, scope, key, fingerprint, func(ctx context.Context) (int, any, error) {
+		out, err := write(ctx, prepared)
+		if err != nil {
+			return 0, nil, err
+		}
+		return status, toPackageResult(out), nil
 	})
 }
 
@@ -254,7 +300,17 @@ func (h *PackageHandler) upgradeExtension(w http.ResponseWriter, r *http.Request
 	req := payload.toDomain()
 	fp := idem.Fingerprint("admin.ext.package.upgrade", id,
 		req.SourceType, req.Path, req.URL, req.Ref, req.Subdir, req.ID, req.Version,
+		req.MarketListingID, req.MarketVersion,
 		req.AllowUnsigned, req.Signature, req.GrantedProvided, req.GrantedCapabilities)
+	if req.SourceType == domain.SourceTypeMarket {
+		runMarketPackageWrite(w, r, h.Svc.D, "admin.ext.package.upgrade", key, fp, http.StatusOK,
+			func(ctx context.Context) (*extapp.PreparedPackage, error) { return h.Svc.Resolve(ctx, req) },
+			func(ctx context.Context, prepared *extapp.PreparedPackage) (*extapp.PackageOutcome, error) {
+				return h.Svc.UpgradePrepared(ctx, id, prepared, req.GrantedCapabilities, req.GrantedProvided,
+					actorIDFrom(ctx), httpx.RequestIDFrom(ctx), httpx.ClientIPFrom(ctx))
+			})
+		return
+	}
 	httpx.RunIdempotent(w, r, h.Svc.D, "admin.ext.package.upgrade", key, fp, func(ctx context.Context) (int, any, error) {
 		out, err := h.Svc.Upgrade(ctx, id, req, actorIDFrom(ctx), httpx.RequestIDFrom(ctx), httpx.ClientIPFrom(ctx))
 		if err != nil {

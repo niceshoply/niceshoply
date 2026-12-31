@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"niceshoply/api/internal/platform/audit"
 	"niceshoply/api/internal/platform/db"
 	"niceshoply/api/internal/platform/ids"
+	"niceshoply/api/internal/platform/marketclient"
 	"niceshoply/api/internal/platform/tenant"
 )
 
@@ -31,6 +33,7 @@ const publisherKeyCols = `id::text, name, algorithm, public_key_pem, fingerprint
 
 // PackageService 扩展包管理与本地 Registry 应用服务（M2-05）。
 // 所有包先完成来源/解包/Manifest/摘要/签名校验后才写入数据库。
+// Market 为可选上游客户端（M5-03 / RFC-2027-008）：nil 或未配置时 market 来源返回 503 MARKET_UNAVAILABLE。
 type PackageService struct {
 	D             *db.DB
 	Log           *slog.Logger
@@ -38,6 +41,7 @@ type PackageService struct {
 	RegistryDir   string
 	SourceRoots   []string
 	AllowUnsigned bool
+	Market        *marketclient.Client
 }
 
 // NewPackageService 创建扩展包管理服务。
@@ -226,8 +230,108 @@ func (s *PackageService) resolvePackage(ctx context.Context, req domain.PackageR
 		if strings.TrimSpace(sigInput) == "" {
 			sigInput = regSig
 		}
+	case domain.SourceTypeMarket:
+		// Market 在线来源（RFC-2027-008）：外部 HTTP 下载在这单次调用内完成（不写数据库）；
+		// 请求体显式 signature 优先，否则使用 Market 版本元数据 signature（在下方统一按既有 Ed25519 策略校验）。
+		var marketSig string
+		zipBytes, marketSig, sourceRef, expectedID, expectedVersion, err = s.resolveMarket(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(sigInput) == "" {
+			sigInput = marketSig
+		}
 	}
 	return s.prepareFromZip(ctx, zipBytes, sourceType, sourceRef, sigInput, req.AllowUnsigned, expectedID, expectedVersion)
+}
+
+// resolveMarket 通过 Market Public API 解析并下载扩展制品：
+//  1. GET /api/v1/listings/{id} 获取条目（须 type=plugin 且已发布）；
+//  2. 目标版本：显式 market_version，或省略时取满足当前 NiceShoply 核心版本兼容范围的最高已发布版本；
+//  3. GET /api/v1/listings/{id}/versions/{version} 获取版本元数据（checksum 与可选 signature）；
+//  4. GET .../download 下载 ZIP（受 MARKET_MAX_ARTIFACT_BYTES 上限保护）；
+//  5. 校验 X-Market-Checksum 响应头格式/实际字节 sha256/版本元数据 checksum 三者一致。
+//
+// 本方法只执行外部 HTTP 与内存校验，不写数据库；调用方（Install/Upgrade/Resolve）须确保不在数据库事务内调用。
+func (s *PackageService) resolveMarket(ctx context.Context, req domain.PackageRequest) ([]byte, string, string, string, string, error) {
+	if s.Market == nil || !s.Market.Configured() {
+		return nil, "", "", "", "", apperr.MarketUnavailable("market is not configured (MARKET_BASE_URL)")
+	}
+	listingID := ids.Normalize(req.MarketListingID)
+	detail, err := s.Market.GetListing(ctx, listingID)
+	if err != nil {
+		return nil, "", "", "", "", s.marketResolveError(err)
+	}
+	if detail.Type != "plugin" {
+		return nil, "", "", "", "", apperr.MarketListingNotFound("market listing is not a plugin listing")
+	}
+	version := strings.TrimSpace(req.MarketVersion)
+	if version == "" {
+		v, ok := selectLatestCompatibleMarketVersion(detail.Versions)
+		if !ok {
+			return nil, "", "", "", "", apperr.MarketListingNotFound("market listing has no published version compatible with NiceShoply " + domain.CurrentCoreVersion)
+		}
+		version = v
+	}
+	meta, err := s.Market.GetVersion(ctx, listingID, version)
+	if err != nil {
+		return nil, "", "", "", "", s.marketResolveError(err)
+	}
+	if meta.PublishedAt == nil || strings.TrimSpace(*meta.PublishedAt) == "" {
+		return nil, "", "", "", "", apperr.MarketListingNotFound("market version is not published")
+	}
+	artifact, err := s.Market.DownloadVersion(ctx, listingID, version)
+	if err != nil {
+		return nil, "", "", "", "", s.marketResolveError(err)
+	}
+	if err := marketclient.VerifyArtifact(artifact, meta.Checksum); err != nil {
+		s.logger().Warn("extension_package_market_checksum_mismatch", "listing_id", listingID, "version", version, "error", err.Error())
+		return nil, "", "", "", "", packageErr(domain.CodePackageChecksumMismatch, http.StatusBadRequest, "market artifact failed checksum verification")
+	}
+	sig := ""
+	if meta.Signature != nil {
+		sig = *meta.Signature
+	}
+	actual := domain.PackageChecksum(artifact.Bytes)
+	sourceRef := listingID + "@" + version + "#" + actual
+	return artifact.Bytes, sig, sourceRef, detail.Identifier, version, nil
+}
+
+// selectLatestCompatibleMarketVersion 在 Market 已发布版本中选取满足当前核心版本兼容范围的最高 SemVer
+// （market_version 省略时的候选选择规则，与 Market 更新检查候选选择一致）。
+func selectLatestCompatibleMarketVersion(versions []marketclient.ListingVersion) (string, bool) {
+	best := ""
+	for i := range versions {
+		v := versions[i]
+		if v.PublishedAt == nil || strings.TrimSpace(*v.PublishedAt) == "" {
+			continue
+		}
+		if !domain.ValidSemVer(v.Version) || !domain.SatisfiesCurrentCoreRange(v.CompatRange) {
+			continue
+		}
+		if best == "" {
+			best = v.Version
+			continue
+		}
+		if cmp, err := domain.CompareSemVer(v.Version, best); err == nil && cmp > 0 {
+			best = v.Version
+		}
+	}
+	return best, best != ""
+}
+
+// marketResolveError 将 Market 客户端错误映射为扩展包管理错误码（RFC-2027-008 §5）：
+// 404/410 → 404 MARKET_LISTING_NOT_FOUND；制品超限 → 400 EXT_PACKAGE_INVALID；其余（未配置/不可达/超时/5xx/429/非预期响应）→ 503 MARKET_UNAVAILABLE。
+func (s *PackageService) marketResolveError(err error) error {
+	switch {
+	case errors.Is(err, marketclient.ErrNotFound), errors.Is(err, marketclient.ErrGone):
+		return apperr.MarketListingNotFound("market listing or version not found")
+	case errors.Is(err, marketclient.ErrArtifactTooLarge):
+		return packageErr(domain.CodePackageInvalid, http.StatusBadRequest, "market artifact exceeds size limit")
+	default:
+		s.logger().Warn("extension_package_market_unavailable", "error", err.Error())
+		return apperr.MarketUnavailable("market is unavailable")
+	}
 }
 
 func readRootManifest(extractDir string) ([]byte, error) {
@@ -266,7 +370,7 @@ func (s *PackageService) prepareFromZip(ctx context.Context, zipBytes []byte, so
 	}
 	if expectedID != "" {
 		if m.ID != expectedID || (expectedVersion != "" && m.Version != expectedVersion) {
-			return nil, packageErr(domain.CodePackageInvalid, http.StatusBadRequest, "manifest id/version does not match registry metadata")
+			return nil, packageErr(domain.CodePackageInvalid, http.StatusBadRequest, "manifest id/version does not match source metadata")
 		}
 	}
 	checksum := domain.PackageChecksum(zipBytes)
@@ -649,13 +753,30 @@ func (s *PackageService) installPrepared(ctx context.Context, p *PreparedPackage
 	return out, nil
 }
 
-// Install 从本地目录/ZIP/Git/Registry 安装扩展包。
+// Install 从本地目录/ZIP/Git/Registry/Market 安装扩展包。
 func (s *PackageService) Install(ctx context.Context, req domain.PackageRequest, actorID, requestID, ip string) (*PackageOutcome, error) {
 	prepared, err := s.resolvePackage(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	return s.installPrepared(ctx, prepared, req.GrantedCapabilities, req.GrantedProvided, actorID, requestID, ip)
+}
+
+// Resolve 解析并校验包来源（含 market 的外部 HTTP 下载与 checksum 校验），返回 PreparedPackage，不写数据库。
+// HTTP 处理器可在幂等事务外先调用 Resolve（market 来源），再在事务内调用 InstallPrepared/UpgradePrepared，
+// 保证数据库事务内不执行外部 HTTP（RFC-2027-008 §4.8.1 / 平台硬约束）。
+func (s *PackageService) Resolve(ctx context.Context, req domain.PackageRequest) (*PreparedPackage, error) {
+	return s.resolvePackage(ctx, req)
+}
+
+// InstallPrepared 使用已通过 Resolve 的包执行安装写入（与 Install 相同的写入逻辑）。
+func (s *PackageService) InstallPrepared(ctx context.Context, prepared *PreparedPackage, granted []string, grantedProvided bool, actorID, requestID, ip string) (*PackageOutcome, error) {
+	return s.installPrepared(ctx, prepared, granted, grantedProvided, actorID, requestID, ip)
+}
+
+// UpgradePrepared 使用已通过 Resolve 的包升级已有安装（与 Upgrade 相同的写入逻辑）。
+func (s *PackageService) UpgradePrepared(ctx context.Context, installationID string, prepared *PreparedPackage, granted []string, grantedProvided bool, actorID, requestID, ip string) (*PackageOutcome, error) {
+	return s.upgradePrepared(ctx, installationID, prepared, granted, grantedProvided, actorID, requestID, ip)
 }
 
 // InstallUploadedZip 安装后台上传的 ZIP 包（source_type 记录为 zip_file，source_ref=upload:<checksum>）。
@@ -675,14 +796,18 @@ func (s *PackageService) InstallUploadedZip(ctx context.Context, zipBytes []byte
 
 // Upgrade 升级已有安装：校验通过后原子更新 installation、版本历史、授权与令牌。
 func (s *PackageService) Upgrade(ctx context.Context, installationID string, req domain.PackageRequest, actorID, requestID, ip string) (*PackageOutcome, error) {
-	tenantID := tenant.FromContext(ctx)
 	prepared, err := s.resolvePackage(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+	return s.upgradePrepared(ctx, installationID, prepared, req.GrantedCapabilities, req.GrantedProvided, actorID, requestID, ip)
+}
+
+func (s *PackageService) upgradePrepared(ctx context.Context, installationID string, prepared *PreparedPackage, granted []string, grantedProvided bool, actorID, requestID, ip string) (*PackageOutcome, error) {
+	tenantID := tenant.FromContext(ctx)
 	caps := uniqueStrings(prepared.Manifest.Capabilities)
 	var out *PackageOutcome
-	err = s.D.InTx(ctx, func(ctx context.Context) error {
+	err := s.D.InTx(ctx, func(ctx context.Context) error {
 		q := s.D.Q(ctx)
 		inst, err := scanInstallation(q.QueryRow(ctx, `SELECT `+installationCols+` FROM extension.installations WHERE tenant_id = $1::uuid AND id = $2::uuid FOR UPDATE`, tenantID, installationID))
 		if err != nil {
@@ -714,9 +839,9 @@ func (s *PackageService) Upgrade(ctx context.Context, installationID string, req
 		oldStatus := inst.Status
 		var newGranted []string
 		newStatus := oldStatus
-		explicitGrant := req.GrantedProvided
+		explicitGrant := grantedProvided
 		if explicitGrant {
-			newGranted, err = normalizeGranted(caps, req.GrantedCapabilities, true)
+			newGranted, err = normalizeGranted(caps, granted, true)
 			if err != nil {
 				return err
 			}

@@ -1,0 +1,15 @@
+{
+  "id": "connector-v1-negative-timestamp-out-of-window",
+  "description": "签名本身正确，但验证时刻与 X-Nodeshop-Timestamp 相差 301 秒（超过 ±300 秒重放窗口）：必须按 AUTH_TIMESTAMP_OUT_OF_WINDOW 拒绝",
+  "algorithm": "HMAC-SHA256",
+  "signed_payload": "{timestamp}.{raw_body}",
+  "node_id": "0192f1a0-0000-7000-8000-000000000001",
+  "secret": "connector_local_test_secret_do_not_use",
+  "timestamp": 1798761600,
+  "verification_time": 1798761901,
+  "max_clock_skew_seconds": 300,
+  "body_file": "../connector-heartbeat.body.json",
+  "signature_header": "X-Nodeshop-Signature",
+  "signature": "v1=7a08603e0c0833c7845a1552641dc04db99aa920f1ae07337e01e5eeeee7b998",
+  "expected_failure": "timestamp_out_of_window"
+}

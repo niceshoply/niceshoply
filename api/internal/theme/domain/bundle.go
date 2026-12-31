@@ -1113,5 +1113,9 @@ func AssetContentType(rel string) string {
 // IsTemplateName 判断是否为 v1 白名单模板名。
 func IsTemplateName(name string) bool { return templateNameSet[name] }
 
+// ValidSemVer 判断字符串是否为合法 SemVer（major.minor.patch[-pre][+build]），
+// 供主题管理 HTTP 层校验请求参数（如 POST /api/admin/v1/themes/market 的 version）。
+func ValidSemVer(s string) bool { return semverRe.MatchString(s) }
+
 // IsLockedTemplate 判断是否为锁定交易页模板名。
 func IsLockedTemplate(name string) bool { return lockedTemplateSet[name] }

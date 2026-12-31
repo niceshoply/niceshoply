@@ -1,0 +1,14 @@
+{
+  "id": "connector-v1-negative-tampered-body",
+  "description": "篡改请求体（pending_outbox 0→1）后沿用原始签名：验签必须失败（签名绑定 {timestamp}.{raw_body} 原始字节，禁止重序列化后验签）",
+  "algorithm": "HMAC-SHA256",
+  "signed_payload": "{timestamp}.{raw_body}",
+  "node_id": "0192f1a0-0000-7000-8000-000000000001",
+  "secret": "connector_local_test_secret_do_not_use",
+  "timestamp": 1798761600,
+  "body_file": "tampered-heartbeat.body.json",
+  "signed_body_file": "../connector-heartbeat.body.json",
+  "signature_header": "X-Nodeshop-Signature",
+  "signature": "v1=7a08603e0c0833c7845a1552641dc04db99aa920f1ae07337e01e5eeeee7b998",
+  "expected_failure": "signature_mismatch"
+}

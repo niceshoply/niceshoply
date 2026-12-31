@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞报告（私密渠道）
+    url: https://github.com/OWNER/niceshoply/security/advisories/new
+    about: 请勿通过公开 Issue 提交安全漏洞；先阅读 SECURITY.md。占位链接：发布前将 OWNER 替换为实际 GitHub 组织/用户名。
+  - name: 参与贡献与 PR 流程（CONTRIBUTING）
+    url: https://github.com/OWNER/niceshoply/blob/main/CONTRIBUTING.md
+    about: 本地开发、提交规范（Conventional Commits + DCO）、测试命令与 PR 流程。占位链接：发布前替换 OWNER。
+  - name: RFC / 架构与契约变更提案
+    url: https://github.com/OWNER/niceshoply/blob/main/CONTRIBUTING.md
+    about: 跨系统契约、架构或安全边界变更需先走 RFC/ADR（RFC 模板位于 niceshoply-shared/docs/04-实施与验收/templates/RFC模板.md）。占位链接：发布前替换 OWNER。

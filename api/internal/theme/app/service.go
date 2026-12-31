@@ -22,6 +22,7 @@ import (
 	"niceshoply/api/internal/platform/audit"
 	"niceshoply/api/internal/platform/db"
 	"niceshoply/api/internal/platform/ids"
+	"niceshoply/api/internal/platform/marketclient"
 	"niceshoply/api/internal/platform/objstore"
 	"niceshoply/api/internal/platform/tenant"
 	"niceshoply/api/internal/theme/domain"
@@ -44,11 +45,13 @@ const (
 )
 
 // Service 主题管理应用服务。Store 为 nil 时存储相关操作返回 503 THEME_STORAGE_UNAVAILABLE。
+// Market 为可选上游客户端（M5-03 / RFC-2027-008）：nil 或未配置时市场安装返回 503 MARKET_UNAVAILABLE。
 type Service struct {
-	D     *db.DB
-	Store objstore.Store
-	Log   *slog.Logger
-	Now   func() time.Time
+	D      *db.DB
+	Store  objstore.Store
+	Log    *slog.Logger
+	Now    func() time.Time
+	Market *marketclient.Client
 }
 
 // New 创建主题管理服务。
@@ -222,9 +225,20 @@ func scanVersion(row pgx.Row) (*ThemeVersion, error) {
 	return &v, nil
 }
 
+// publishMeta 发布来源元信息（仅用于审计 after 字段；theme_versions.source 列仍记录包格式 artifact_zip/theme_zip）。
+type publishMeta struct {
+	auditSource     string // 审计 after.source：普通上传为空（沿用 bundle.Source）；Market 安装为 "market"
+	marketListingID string
+	marketVersion   string
+}
+
 // Publish 发布主题版本包：解析校验 → 事务内串行化 → 写对象存储 → 写 DB → 审计。
 // 同 theme_key+version 且 checksum 相同幂等返回既有版本；checksum 不同返回 409 CONFLICT_DUPLICATE。
 func (s *Service) Publish(ctx context.Context, zipBytes []byte, actorID, requestID, ip string) (*PublishResult, error) {
+	return s.publish(ctx, zipBytes, publishMeta{}, actorID, requestID, ip)
+}
+
+func (s *Service) publish(ctx context.Context, zipBytes []byte, meta publishMeta, actorID, requestID, ip string) (*PublishResult, error) {
 	if err := s.requireStore(); err != nil {
 		return nil, err
 	}
@@ -351,10 +365,19 @@ func (s *Service) Publish(ctx context.Context, zipBytes []byte, actorID, request
 			WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, themeID, bundle.Name, bundle.Vendor); err != nil {
 			return err
 		}
-		if err := s.audit(txCtx, tenantID, actorID, ActionVersionPublished, "theme_version", versionID, requestID, ip, map[string]any{
+		auditAfter := map[string]any{
 			"theme_key": bundle.ThemeKey, "version": bundle.Version, "checksum": bundle.Checksum,
 			"file_count": len(bundle.Files), "size_bytes": bundle.TotalSize, "source": bundle.Source,
-		}); err != nil {
+		}
+		if meta.auditSource != "" {
+			auditAfter["source"] = meta.auditSource
+		}
+		if meta.marketListingID != "" {
+			auditAfter["market_listing_id"] = meta.marketListingID
+			auditAfter["market_version"] = meta.marketVersion
+			auditAfter["package_format"] = bundle.Source
+		}
+		if err := s.audit(txCtx, tenantID, actorID, ActionVersionPublished, "theme_version", versionID, requestID, ip, auditAfter); err != nil {
 			return err
 		}
 		out = &PublishResult{
@@ -374,6 +397,109 @@ func (s *Service) Publish(ctx context.Context, zipBytes []byte, actorID, request
 		return nil, txErr
 	}
 	return out, nil
+}
+
+// MarketThemePackage 已从 Market 下载并通过原始字节 checksum 校验的主题制品（尚未发布入库）。
+type MarketThemePackage struct {
+	ListingID        string
+	MarketVersion    string
+	DeclaredChecksum string // Market 版本元数据 checksum
+	Checksum         string // 下载 ZIP 原始字节 sha256（= Market 声明 checksum）
+	ETag             string
+	Bytes            []byte
+}
+
+// FetchMarketTheme 从 Market Public API 获取主题条目/指定版本并下载 ZIP（RFC-2027-008 §4.8.3）：
+//  1. GET listing：条目须 type=theme 且已发布，否则 404 MARKET_LISTING_NOT_FOUND；
+//  2. GET version：版本须已发布（published_at 非空），否则 404 MARKET_LISTING_NOT_FOUND；
+//  3. GET download 并按 MARKET_MAX_ARTIFACT_BYTES 限制读取；
+//  4. 校验 X-Market-Checksum 响应头、下载字节 sha256 与版本元数据 checksum 三者一致，不符 409 THEME_CHECKSUM_MISMATCH。
+//
+// 仅执行外部 HTTP 与内存校验，不写数据库/对象存储；调用方必须保证不在数据库事务内调用
+// （HTTP 处理器在幂等事务外调用本方法，再在幂等事务内调用 PublishMarketTheme）。
+func (s *Service) FetchMarketTheme(ctx context.Context, listingID, version string) (*MarketThemePackage, error) {
+	if s.Market == nil || !s.Market.Configured() {
+		return nil, apperr.MarketUnavailable("market is not configured (MARKET_BASE_URL)")
+	}
+	listingID = strings.ToLower(strings.TrimSpace(listingID))
+	version = strings.TrimSpace(version)
+	detail, err := s.Market.GetListing(ctx, listingID)
+	if err != nil {
+		return nil, s.marketThemeError(err)
+	}
+	if detail.Type != "theme" || detail.Status != "published" {
+		return nil, apperr.MarketListingNotFound("market listing is not a published theme listing")
+	}
+	meta, err := s.Market.GetVersion(ctx, listingID, version)
+	if err != nil {
+		return nil, s.marketThemeError(err)
+	}
+	if meta.PublishedAt == nil || strings.TrimSpace(*meta.PublishedAt) == "" {
+		return nil, apperr.MarketListingNotFound("market theme version is not published")
+	}
+	artifact, err := s.Market.DownloadVersion(ctx, listingID, version)
+	if err != nil {
+		return nil, s.marketThemeError(err)
+	}
+	if err := marketclient.VerifyArtifact(artifact, meta.Checksum); err != nil {
+		if s.Log != nil {
+			s.Log.Warn("theme_market_checksum_mismatch", "listing_id", listingID, "version", version, "error", err.Error())
+		}
+		return nil, themeErr(CodeThemeChecksumMismatch, 409, "market theme artifact checksum mismatch")
+	}
+	return &MarketThemePackage{
+		ListingID: listingID, MarketVersion: version, DeclaredChecksum: meta.Checksum,
+		Checksum: marketclient.ChecksumBytes(artifact.Bytes), ETag: artifact.ETag, Bytes: artifact.Bytes,
+	}, nil
+}
+
+// marketThemeError 将 Market 客户端错误映射为主题管理错误码（RFC-2027-008 §5）：
+// 404/410 → 404 MARKET_LISTING_NOT_FOUND；制品超限 → 400 VALIDATION_FAILED（field=file）；
+// 其余（未配置/不可达/超时/5xx/429/非预期响应）→ 503 MARKET_UNAVAILABLE。
+func (s *Service) marketThemeError(err error) error {
+	switch {
+	case errors.Is(err, marketclient.ErrNotFound), errors.Is(err, marketclient.ErrGone):
+		return apperr.MarketListingNotFound("market theme listing or version not found")
+	case errors.Is(err, marketclient.ErrArtifactTooLarge):
+		return &apperr.Error{
+			Code: apperr.CodeValidationFailed, Message: "theme package validation failed",
+			Details: []apperr.Detail{{Field: "file", Reason: "downloaded theme package exceeds maximum allowed size"}}, Status: 400,
+		}
+	default:
+		if s.Log != nil {
+			s.Log.Warn("theme_market_unavailable", "error", err.Error())
+		}
+		return apperr.MarketUnavailable("market is unavailable")
+	}
+}
+
+// PublishMarketTheme 将已下载并通过 checksum 校验的 Market 主题制品写入对象存储与 theme.theme_versions
+// （不自动激活；checksum 为 NiceShoply 规范化主题包校验和，与 theme-kit computeThemeChecksum 同构）。
+// 幂等/冲突语义与 Publish 相同：同 theme_key+version 且规范化 checksum 相同 → Created=false（HTTP 200 幂等，
+// 不重复写对象存储/审计）；不同 → 409 CONFLICT_DUPLICATE。审计 theme.version.published 的 after 记录
+// source=market、market_listing_id、market_version、checksum、file_count。
+// 本方法只做本地存储与数据库写入，由调用方以幂等事务包裹；不得在事务内执行外部 HTTP。
+func (s *Service) PublishMarketTheme(ctx context.Context, pkg *MarketThemePackage, actorID, requestID, ip string) (*PublishResult, error) {
+	if pkg == nil {
+		return nil, fmt.Errorf("theme: market package is nil")
+	}
+	// 写入前完整性复算：pkg.Checksum 必须等于实际字节 sha256 且等于 Market 声明 checksum。
+	if err := marketclient.VerifyArtifact(&marketclient.Artifact{Bytes: pkg.Bytes, Checksum: pkg.Checksum}, pkg.DeclaredChecksum); err != nil {
+		return nil, themeErr(CodeThemeChecksumMismatch, 409, "theme package failed checksum verification before publish")
+	}
+	return s.publish(ctx, pkg.Bytes, publishMeta{
+		auditSource: "market", marketListingID: pkg.ListingID, marketVersion: pkg.MarketVersion,
+	}, actorID, requestID, ip)
+}
+
+// PublishFromMarket 下载并发布 Market 主题版本的便捷入口（= FetchMarketTheme + PublishMarketTheme，不含 HTTP 幂等包装）。
+// HTTP 处理器使用拆分后的两步——事务外 FetchMarketTheme、幂等事务内 PublishMarketTheme——以保证事务内无外部 HTTP。
+func (s *Service) PublishFromMarket(ctx context.Context, listingID, version, actorID, requestID, ip string) (*PublishResult, error) {
+	pkg, err := s.FetchMarketTheme(ctx, listingID, version)
+	if err != nil {
+		return nil, err
+	}
+	return s.PublishMarketTheme(ctx, pkg, actorID, requestID, ip)
 }
 
 func (s *Service) cleanupObjects(tenantID string, keys []string) {

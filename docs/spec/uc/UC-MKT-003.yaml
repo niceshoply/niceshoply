@@ -1,0 +1,30 @@
+id: UC-MKT-003
+title: 主题市场安装 POST /api/admin/v1/themes/market（从 Market 下载主题 ZIP、校验 checksum 后走既有发布入库流程，201/200 幂等，不自动激活，可 preview/activate，错误码映射与降级）
+requirement: [REQ-MARKET-006, REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - MARKET_BASE_URL 指向可达的假 Market，租户管理员拥有 themes:manage 权限
+  - Market listing 为 type=theme 且已发布，版本为合法 theme-kit 产物（1.0.0、1.1.0）或非法主题包（1.3.0 含禁止的 assets/app.js）
+given:
+  - 已发布主题 listing 含版本 1.0.0、1.1.0（theme.json + 模板/语言/资源，可计算规范化 BundleChecksum）与 1.3.0（非法包）
+  - 用于类型不符的 plugin listing；checksum 响应头错误与版本元数据 checksum 错误的 theme listing
+when:
+  - POST /api/admin/v1/themes/market 请求体 {market_listing_id, version:1.0.0} 并带 Idempotency-Key
+  - 同 Idempotency-Key 重放、新 Idempotency-Key 重复安装同版本、同版本不同内容（Market 字节变化）、安装 1.1.0
+  - 对已发布版本调用 activate / preview / 再次 activate
+  - 未知 listing、未知版本、plugin 条目、非法主题包 1.3.0、checksum 不一致、Market 503、超时、MARKET_BASE_URL 为空
+  - 未认证、仅有 extensions:manage 的管理员、缺字段/非法 UUID/非法 SemVer/缺 Idempotency-Key
+then:
+  - 首次安装返回 201 ThemeVersion（theme_key、version=1.0.0、checksum=规范化 BundleChecksum、file_count、size_bytes、created_by 非空），不自动激活（active/previous/preview 均为 null）
+  - 主题列表与详情可见；审计 theme.version.published 的 after 含 source=market、market_listing_id、market_version、checksum、file_count
+  - 同 Idempotency-Key 重放回放首次响应并带响应头 Idempotency-Replayed=true，不重复下载与审计；同键不同请求 → 409 CONFLICT_IDEMPOTENCY；新键同版本同内容 → 200 既有版本且不新增版本/审计；同版本不同内容 → 409 CONFLICT_DUPLICATE
+  - 1.1.0 安装返回 201；market 安装的版本可 activate 与 preview（完整性复算通过），再次 activate 后 previous 指向 1.0.0
+  - 未知 listing/未知版本/plugin 条目 → 404 MARKET_LISTING_NOT_FOUND；非法主题包 → 400 VALIDATION_FAILED 且 details 非空；checksum 不一致 → 409 THEME_CHECKSUM_MISMATCH 且不创建主题
+  - Market 503/超时/未配置 → 503 MARKET_UNAVAILABLE（未配置消息含 MARKET_BASE_URL），不改变既有主题版本与指针；未认证 401 AUTH_UNAUTHENTICATED，缺 themes:manage 403 AUTH_FORBIDDEN
+  - 缺 market_listing_id/version → 400 VALIDATION_REQUIRED_FIELD，非法 UUID → 400 VALIDATION_INVALID_FORMAT，非法 SemVer → 400 VALIDATION_FAILED（details 含对应字段），缺 Idempotency-Key → 400 VALIDATION_REQUIRED_FIELD
+tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketThemeInstall
+    type: integration
+status: passing

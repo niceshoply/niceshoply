@@ -38,7 +38,11 @@ func main() {
 	}
 	defer d.Close()
 	srv := server.New(d, cfg, logger)
-	w := &worker.Worker{Orders: srv.Orders, Payment: srv.Payment, Dispatcher: srv.Webhooks, Notifications: srv.Notifications, Log: logger}
+	w := &worker.Worker{
+		Orders: srv.Orders, Payment: srv.Payment, Dispatcher: srv.Webhooks, Notifications: srv.Notifications,
+		NetworkConnector: srv.NetworkConnector, NetworkConnectorInterval: cfg.NetworkConnectorWorkerInterval,
+		Log: logger,
+	}
 	logger.Info("worker_started", "interval_ms", cfg.WorkerInterval.Milliseconds())
 	if err := w.Run(ctx, cfg.WorkerInterval); err != nil && ctx.Err() == nil {
 		logger.Error("worker_exited", "error", err)

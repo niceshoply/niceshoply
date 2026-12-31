@@ -1,0 +1,24 @@
+id: UC-CONN-002
+title: 管理员绑定连接/断开 Network：绑定码校验、凭据加密落库、幂等与冲突、Network 不可达不落库、断开离线成功
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用 NETWORK_CONNECTOR_ENABLED 并配置 base64 32 字节 NETWORK_CONNECTOR_SECRET_KEY 与 https STOREFRONT_PUBLIC_URL
+  - 假 Network 服务端（httptest TLS）实现 POST /connector/v1/nodes/register 与 POST /api/admin/v1/nodes/{nodeId}/revoke
+given:
+  - 管理员已登录且具有 network-connector:manage 权限
+when:
+  - 以非 https 的 network_base_url、错误绑定码、Network 503 不可达分别调用 connect
+  - 以正确的 network_base_url 与 binding_code 调用 connect（Idempotency-Key 必填），并重放同键请求、换新键重复 connect
+  - 以 NETWORK_CONNECTOR_NETWORK_ADMIN_TOKEN 调用 disconnect（远端撤销失败）并重复 disconnect
+then:
+  - 非 https 返回 400 VALIDATION_FAILED（details.field=network_base_url）且不请求 Network；绑定码无效返回 400 VALIDATION_FAILED（details.field=binding_code）；Network 不可达返回 503 NETWORK_UNAVAILABLE；三种失败均不落库连接行
+  - connect 成功返回 200 与 NetworkConnectorStatus（connected、node_id、node_name、network_base_url、connected_at、full_sync_generation=1），响应不含 node_secret；register 请求含 binding_code/node_name/official_domain（由 STOREFRONT_PUBLIC_URL 推导）/protocol_version=v1/node_url；node_secret 以 AES-256-GCM 密文存库不含明文；写入 network_connector.connected 审计
+  - 同幂等键重放返回原结果且不重复调用 register；换键重复 connect 返回 409 CONFLICT_STATE
+  - disconnect 远端撤销失败仍返回 200 disconnected 且 last_error 记录远端撤销失败；本地凭据清除（node_secret_encrypted IS NULL）、批次置 dead、写 disconnected 审计；断开后 worker 不再出站；重复 disconnect 幂等返回 disconnected
+tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorConnectAndDisconnect
+    type: integration
+status: passing

@@ -1,0 +1,82 @@
+# NiceShoply API / Worker 最小监控告警规则（Prometheus 兼容格式，TASK-M5-05）。
+# 指标来源：niceshoply API 的 /metrics（internal/platform/metrics：niceshoply_http_requests_total、
+#   niceshoply_http_errors_total、niceshoply_http_in_flight、niceshoply_process_uptime_seconds）。
+# 使用方式（示例 prometheus.yml）：
+#   rule_files:
+#     - /etc/prometheus/rules/niceshoply-alerts.yml
+#   scrape_configs:
+#     - job_name: niceshoply-api
+#       metrics_path: /metrics
+#       static_configs:
+#         - targets: ["api:8080"]
+# 说明：worker 进程目前不暴露 /metrics（见 docs/ai/debt.md DEBT-M5-001）；以 api 指标 + 容器健康检查 + 日志告警兜底。
+groups:
+  - name: niceshoply-api-availability
+    rules:
+      - alert: NiceShoplyApiTargetDown
+        expr: up{job="niceshoply-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: niceshoply-api
+        annotations:
+          summary: "NiceShoply API 抓取失败（实例 {{ $labels.instance }}）"
+          description: "Prometheus 连续 2 分钟无法抓取 {{ $labels.instance }} 的 /metrics；请检查 api 容器健康状态、/healthz 与 /readyz。"
+      - alert: NiceShoplyApiRestartLoop
+        expr: niceshoply_process_uptime_seconds < 300 and changes(niceshoply_process_uptime_seconds[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: niceshoply-api
+        annotations:
+          summary: "NiceShoply API 频繁重启（{{ $labels.instance }}）"
+          description: "进程 uptime 小于 5 分钟且 15 分钟内发生变化；检查容器退出原因、数据库/Redis 连通性与最近发布。"
+
+  - name: niceshoply-api-errors
+    rules:
+      - alert: NiceShoplyApiHighErrorRate
+        expr: |
+          (
+            increase(niceshoply_http_errors_total[5m])
+            /
+            clamp_min(increase(niceshoply_http_requests_total[5m]), 1)
+          ) > 0.02
+          and
+          increase(niceshoply_http_errors_total[5m]) >= 5
+        for: 5m
+        labels:
+          severity: warning
+          service: niceshoply-api
+        annotations:
+          summary: "NiceShoply API 5xx 比例超过 2%（{{ $labels.instance }}）"
+          description: "5 分钟内 5xx 响应占比 {{ $value | humanizePercentage }}。排查：/readyz、数据库连接、最近发布与依赖（Redis/S3）可用性。"
+      - alert: NiceShoplyApiServerErrorsBurst
+        expr: increase(niceshoply_http_errors_total[5m]) >= 50
+        for: 5m
+        labels:
+          severity: critical
+          service: niceshoply-api
+        annotations:
+          summary: "NiceShoply API 5xx 错误在 5 分钟内超过 50 次（{{ $labels.instance }}）"
+          description: "短时间内大量 5xx；优先查看 /readyz 与 api 日志中的 error/panic（httpx.Recover 会记录堆栈）。"
+
+  - name: niceshoply-api-saturation
+    rules:
+      - alert: NiceShoplyApiInFlightSaturated
+        expr: niceshoply_http_in_flight > 200
+        for: 5m
+        labels:
+          severity: warning
+          service: niceshoply-api
+        annotations:
+          summary: "NiceShoply API 并发请求持续偏高（{{ $labels.instance }}）"
+          description: "在途请求 {{ $value }} 持续 5 分钟超过 200；检查慢查询、外部依赖（Market/Network 超时）与实例资源。"
+      - alert: NiceShoplyApiNoTraffic
+        expr: sum(increase(niceshoply_http_requests_total[10m])) == 0 and up{job="niceshoply-api"} == 1
+        for: 10m
+        labels:
+          severity: info
+          service: niceshoply-api
+        annotations:
+          summary: "NiceShoply API 10 分钟内无任何请求"
+          description: "进程存活但没有流量；检查反向代理/storefront/admin 配置与 DNS。"

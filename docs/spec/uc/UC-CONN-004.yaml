@@ -1,0 +1,23 @@
+id: UC-CONN-004
+title: 商品事件同步：Outbox 商品上下架/变更/删除事件映射为 Connector 事件并签名批量发送
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用 Connector 并完成首次全量同步（Outbox 游标已初始化）
+  - 已上架测试商品
+given:
+  - catalog 模块在商品上架/下架时写入 platform.outbox 的 product.changed / product.unpublished 事件
+when:
+  - 对已上架商品执行下架再重新上架
+  - 为不存在的商品写入 product.changed Outbox 事件（模拟已删除商品）
+  - worker 执行 ProcessOnce 并再次执行 ProcessOnce
+then:
+  - 相关 Outbox 事件被消费入 event_queue 并打包为 1 个已签名 /connector/v1/events 批次（batch_id 为 UUID，每个 event_id 唯一为 UUID，occurred_at 为 RFC3339）
+  - product.unpublished 载荷含 offer_id=商品 ID、node_product_id、reason=product_unpublished；product.changed 载荷含 node_product_id、title、price_minor/currency、availability、official_url、status=active 且不含 item_id；不存在的商品映射为 product.deleted（reason=product_deleted）
+  - 发送成功后 event_queue 全部 sent、sync_batches(kind=events) 记录 sent 且 item_count=3；再次 ProcessOnce 不重复发送事件或生成空事件批次
+tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorEventSync
+    type: integration
+status: passing

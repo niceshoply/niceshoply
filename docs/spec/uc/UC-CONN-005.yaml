@@ -1,0 +1,25 @@
+id: UC-CONN-005
+title: Network 不可用/节点撤销时的重试退避与降级：失败批次按退避重试至成功，交易路径不受影响，NODE_REVOKED 置 error 不崩溃
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P0
+preconditions:
+  - 已启用 Connector 并 connect 成功（退避基数与上限已缩短注入测试）
+  - 已上架测试商品
+given:
+  - 假 Network 对 /connector/v1/feed-batches 前 2 次返回 503，之后恢复成功
+  - 随后假 Network 对已签名端点返回 401 NODE_REVOKED
+when:
+  - worker 连续执行 ProcessOnce（中间等待退避到期）
+  - 失败期间访问公开商品 API 与 /healthz
+  - 节点撤销后触发 POST /sync 并执行 ProcessOnce，再执行一次 ProcessOnce，最后调用 disconnect
+then:
+  - 第一次失败后 Feed 批次为 failed、attempts=1、next_attempt_at 非空，连接仍 connected 且 last_error 非空；期间公开商品详情与 /healthz 仍返回 200（Connector 不阻塞交易路径）
+  - 退避到期重试第 2 次仍失败，再到期后第 3 次成功：批次 sent、attempts=3，假 Network 共收到 3 次 feed-batches 请求
+  - 节点撤销时批次置 dead、连接置 error 且 last_error 含 revoked 原因，ProcessOnce 不返回错误；error 状态下不再出站请求
+  - disconnect 清除凭据后恢复为 disconnected
+tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorRetryAndDegrade
+    type: integration
+status: passing

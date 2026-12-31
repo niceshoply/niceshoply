@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"os"
 	"strconv"
 	"strings"
@@ -57,6 +58,27 @@ type Config struct {
 	ExtensionRegistryDir   string
 	ExtensionSourceRoots   []string
 	ExtensionAllowUnsigned bool
+
+	// NiceShoply × Market 集成（M5-03 / RFC-2027-008）：Market 是可选上游。
+	// MarketBaseURL（MARKET_BASE_URL）为空表示未配置：market 端点返回 503 MARKET_UNAVAILABLE，不影响本地/离线安装；
+	// MarketMaxArtifactBytes（MARKET_MAX_ARTIFACT_BYTES）为下载制品上限（默认 16 MiB，略大于 Market 上传上限 15 MiB）；
+	// MarketHTTPTimeout（MARKET_HTTP_TIMEOUT_SECONDS）为元数据请求超时（默认 5s；下载超时放宽至 30s）。
+	MarketBaseURL          string
+	MarketMaxArtifactBytes int64
+	MarketHTTPTimeout      time.Duration
+
+	// Network Connector 客户端（M4-02 / RFC-2027-007）：默认关闭，仅在部署配置显式启用后由管理员 connect 才出站。
+	// NetworkConnectorSecretKey 为 AES-256-GCM 主密钥（base64 编码的 32 字节）；无效时保持 nil，connect 返回清晰错误且不落库。
+	NetworkConnectorEnabled           bool
+	NetworkConnectorBaseURL           string
+	NetworkConnectorSecretKey         []byte
+	NetworkConnectorNetworkAdminToken string
+	NetworkConnectorHeartbeatInterval time.Duration
+	NetworkConnectorSyncBatchSize     int
+	// NetworkConnectorWorkerInterval 是 worker 循环中执行 Connector ProcessOnce 的最小间隔。
+	NetworkConnectorWorkerInterval time.Duration
+	// StorefrontPublicURL 用于生成 Feed item 的 official_url：{STOREFRONT_PUBLIC_URL}/products/{productId}。
+	StorefrontPublicURL string
 }
 
 func env(key, def string) string {
@@ -133,7 +155,35 @@ func Load() Config {
 		ExtensionRegistryDir:   env("EXTENSION_REGISTRY_DIR", ""),
 		ExtensionSourceRoots:   splitCSV(env("EXTENSION_SOURCE_ROOTS", "")),
 		ExtensionAllowUnsigned: envBool("EXTENSION_ALLOW_UNSIGNED", false),
+
+		MarketBaseURL:          strings.TrimRight(env("MARKET_BASE_URL", ""), "/"),
+		MarketMaxArtifactBytes: envInt64("MARKET_MAX_ARTIFACT_BYTES", 16<<20),
+		MarketHTTPTimeout:      time.Duration(envInt("MARKET_HTTP_TIMEOUT_SECONDS", 5)) * time.Second,
+
+		NetworkConnectorEnabled:           envBool("NETWORK_CONNECTOR_ENABLED", false),
+		NetworkConnectorBaseURL:           strings.TrimRight(env("NETWORK_CONNECTOR_BASE_URL", ""), "/"),
+		NetworkConnectorSecretKey:         decodeBase64Key32(env("NETWORK_CONNECTOR_SECRET_KEY", "")),
+		NetworkConnectorNetworkAdminToken: env("NETWORK_CONNECTOR_NETWORK_ADMIN_TOKEN", ""),
+		NetworkConnectorHeartbeatInterval: time.Duration(envInt("NETWORK_CONNECTOR_HEARTBEAT_INTERVAL_SECONDS", 60)) * time.Second,
+		NetworkConnectorSyncBatchSize:     envInt("NETWORK_CONNECTOR_SYNC_BATCH_SIZE", 500),
+		NetworkConnectorWorkerInterval:    time.Duration(envInt("NETWORK_CONNECTOR_WORKER_INTERVAL_SECONDS", 5)) * time.Second,
+		StorefrontPublicURL:               strings.TrimRight(env("STOREFRONT_PUBLIC_URL", "http://localhost:3000"), "/"),
 	}
+}
+
+// decodeBase64Key32 解码 base64 编码的 32 字节密钥（兼容标准/URL 安全与无填充变体）；无效时返回 nil，
+// 由使用方在真正需要密钥时返回清晰错误（不阻止服务启动）。
+func decodeBase64Key32(v string) []byte {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return nil
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if b, err := enc.DecodeString(v); err == nil && len(b) == 32 {
+			return b
+		}
+	}
+	return nil
 }
 
 // IsProduction 判断生产环境。

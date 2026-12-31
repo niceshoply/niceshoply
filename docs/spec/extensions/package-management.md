@@ -106,6 +106,20 @@
 - **Install 保持现状**：包管理安装（含卸载后重装）结果状态为 `installed`，不会创建 Webhook 订阅；启用时由 W6 `Enable` → `syncExtensionWebhooksTx` 按 manifest 创建。
 - **审计扩展字段**：`extension.upgraded` / `extension.rolled_back` 保留既有字段，新增 `webhook_subscriptions`（`enabled` 分支同步出的订阅数）与 `deactivated_webhooks` / `cancelled_deliveries` / `revoked_slot_sessions`（非 `enabled` 分支计数）；字段命名与 W13 `extension.enabled` / `extension.disabled` / `extension.uninstalled` 一致。
 
+### 5.2 Market 在线来源 `source_type=market`（W37 / M5-03，RFC-2027-008）
+
+> 本节为 W37 最小增量：R-001 的 `source_type` 枚举扩展为 `local_dir｜zip_file｜git｜registry｜market`（`manifest` 仅历史快照行），其余全部安装/升级/签名/幂等/审计规则沿用 §5（R-002..R-019）。完整流程、列表代理与主题市场安装见 `docs/spec/features/market-integration.md`。
+
+| 规则 ID | 规则描述 | 来源/备注 |
+|---|---|---|
+| R-020 | 请求字段：`source_type=market` 时 `market_listing_id` 必填（UUID）、`market_version` 可选（SemVer）；`path`/`url`/`ref`/`subdir`/`id`/`version` 不得出现；`market_listing_id`/`market_version` 亦不得用于其它 `source_type`（400 `VALIDATION_FAILED` 带 details） | `domain/package.go#ValidatePackageRequest` |
+| R-021 | 解析与下载（事务外）：Market 未配置（`MARKET_BASE_URL` 为空）/不可达/超时/5xx → 503 `MARKET_UNAVAILABLE`；listing 须 `type=plugin`，版本须已发布；`market_version` 省略时在已发布版本中选 `compat_range` 满足当前核心版本（`CurrentCoreVersion="1.0.0"`）的最高 SemVer；listing/版本缺失/类型不符/无兼容版本 → 404 `MARKET_LISTING_NOT_FOUND`；下载上限 `MARKET_MAX_ARTIFACT_BYTES`（默认 16 MiB，超限 400 `EXT_PACKAGE_INVALID`） | `app/packages.go#resolveMarket/selectLatestCompatibleMarketVersion`、`marketclient` |
+| R-022 | checksum 三重校验：`X-Market-Checksum` 必须存在且为 `sha256:<64 hex>`、等于下载字节 sha256、并等于版本元数据 `checksum`；不符 → 400 `EXT_PACKAGE_CHECKSUM_MISMATCH`，不写任何本地状态 | `marketclient.VerifyArtifact` |
+| R-023 | 签名：请求体 `signature` 优先，否则取 Market 版本元数据 `signature`；之后沿用 R-007..R-009（sidecar/wasm 需租户 active 公钥 Ed25519 验签通过，否则 422 `EXT_SIGNATURE_REQUIRED`/`EXT_SIGNATURE_INVALID`；remote `not_required`；`allow_unsigned` 规则不变） | `app/packages.go#resolvePackage/verifyPackageSignature` |
+| R-024 | 归属与入库：解包后 `manifest.id` 必须等于 listing `identifier`、`manifest.version` 等于解析版本（否则 400 `EXT_PACKAGE_INVALID`）；`source_ref=<listing_id>@<version>#<下载字节 sha256>`；版本行 `source_type='market'`（迁移 `20270101000022_extension_market_source.sql` 放开 CHECK）；`installation.source='package:market'`；安装/升级审计沿用既有 action（after 含 `source_type`/`source_ref`） | `app/packages.go`、migration 000022 |
+| R-025 | 幂等与事务：先只读幂等回放（`httpx.ReplayIdempotent`），再事务外 `Resolve`（Market HTTP + checksum），最后 `httpx.RunIdempotent` 事务内 `InstallPrepared`/`UpgradePrepared`；失败不写幂等记录；同键同请求回放并带 `Idempotency-Replayed: true`；同键不同请求 409 `CONFLICT_IDEMPOTENCY`。Install 与 Upgrade 均支持 `source_type=market` | `http/packages.go#runMarketPackageWrite` |
+| R-026 | 降级/回退：Market 不可用不影响 R-010 的本地来源与上传；Market 故障期间本地 `zip_file`/上传安装仍 201（`source=package:zip_file`） | `tests/integration/market_integration_test.go` |
+
 ## 6. 状态机与生命周期
 
 版本行状态（`extension.installation_versions.status`）：

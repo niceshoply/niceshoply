@@ -20,6 +20,7 @@ import (
 	"niceshoply/api/internal/platform/authctx"
 	"niceshoply/api/internal/platform/httpx"
 	"niceshoply/api/internal/platform/idem"
+	"niceshoply/api/internal/platform/ids"
 	themeapp "niceshoply/api/internal/theme/app"
 	"niceshoply/api/internal/theme/domain"
 )
@@ -44,6 +45,8 @@ func (h *Handler) RegisterRoutes(r chi.Router, requireAdmin func(string) func(ht
 	mw := requireAdmin(domain.PermThemeManage)
 	r.With(mw).Get("/api/admin/v1/themes", h.listThemes)
 	r.With(mw).Post("/api/admin/v1/themes", h.publishTheme)
+	// 从 Market 安装主题版本（RFC-2027-008 §4.8.3；不自动激活）。静态路径优先于 /themes/{themeId}。
+	r.With(mw).Post("/api/admin/v1/themes/market", h.installFromMarket)
 	r.With(mw).Get("/api/admin/v1/themes/state", h.getState)
 	r.With(mw).Post("/api/admin/v1/themes/rollback", h.rollback)
 	r.With(mw).Get("/api/admin/v1/themes/{themeId}", h.getTheme)
@@ -331,6 +334,79 @@ func (h *Handler) publishTheme(w http.ResponseWriter, r *http.Request) {
 	fp := idem.Fingerprint("admin.theme.publish", domain.SHA256Hex(data))
 	httpx.RunIdempotent(w, r, h.Svc.D, "admin.theme.publish", key, fp, func(ctx context.Context) (int, any, error) {
 		out, err := h.Svc.Publish(ctx, data, actorIDFrom(ctx), httpx.RequestIDFrom(ctx), httpx.ClientIPFrom(ctx))
+		if err != nil {
+			return 0, nil, err
+		}
+		status := http.StatusOK
+		if out.Created {
+			status = http.StatusCreated
+		}
+		return status, toThemeVersion(out.Version), nil
+	})
+}
+
+type marketInstallPayload struct {
+	MarketListingID string `json:"market_listing_id"`
+	Version         string `json:"version"`
+}
+
+// installFromMarket 从 Market 安装主题版本（POST /api/admin/v1/themes/market，RFC-2027-008 §4.8.3）：
+//   - 201 首次写入主题版本库（不自动激活，需再调用 activate/preview）；200 同 theme_key+version 且规范化 checksum 相同幂等；
+//   - 400 VALIDATION_FAILED（缺字段/非法 UUID/非法 SemVer/主题包静态校验失败）；404 MARKET_LISTING_NOT_FOUND；
+//   - 409 THEME_CHECKSUM_MISMATCH / CONFLICT_DUPLICATE / CONFLICT_IDEMPOTENCY；503 MARKET_UNAVAILABLE / THEME_STORAGE_UNAVAILABLE。
+//
+// 幂等与事务边界：事务外只读检查幂等记录（命中即回放）→ 事务外执行 Market 下载与 checksum 校验
+// （FetchMarketTheme，外部 HTTP 不进入数据库事务）→ 幂等事务内发布并保存首次响应。
+func (h *Handler) installFromMarket(w http.ResponseWriter, r *http.Request) {
+	key, err := httpx.IdempotencyKey(r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	var payload marketInstallPayload
+	if err := decodeStrict(r, &payload); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	rawListingID := strings.TrimSpace(payload.MarketListingID)
+	if rawListingID == "" {
+		httpx.WriteError(w, r, apperr.Required("market_listing_id"))
+		return
+	}
+	listingID := ids.Normalize(rawListingID)
+	if listingID == "" {
+		httpx.WriteError(w, r, apperr.InvalidFormat("market_listing_id", "must be a UUID"))
+		return
+	}
+	version := strings.TrimSpace(payload.Version)
+	if version == "" {
+		httpx.WriteError(w, r, apperr.Required("version"))
+		return
+	}
+	if !domain.ValidSemVer(version) {
+		httpx.WriteError(w, r, apperr.Validation("version", "must be a valid SemVer"))
+		return
+	}
+	scope := "admin.theme.market_install"
+	fp := idem.Fingerprint(scope, listingID, version)
+	ctx := r.Context()
+	rep, err := httpx.ReplayIdempotent(ctx, h.Svc.D, scope, key, fp)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if rep != nil {
+		httpx.WriteIdempotentReplay(w, rep)
+		return
+	}
+	// 外部 HTTP 下载与 checksum 校验在数据库事务外完成；失败不写幂等记录、不产生任何本地状态。
+	pkg, err := h.Svc.FetchMarketTheme(ctx, listingID, version)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.RunIdempotent(w, r, h.Svc.D, scope, key, fp, func(ctx context.Context) (int, any, error) {
+		out, err := h.Svc.PublishMarketTheme(ctx, pkg, actorIDFrom(ctx), httpx.RequestIDFrom(ctx), httpx.ClientIPFrom(ctx))
 		if err != nil {
 			return 0, nil, err
 		}

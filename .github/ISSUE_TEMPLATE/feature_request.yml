@@ -1,0 +1,55 @@
+name: 功能建议（Feature Request）
+description: 提出新功能或改进建议（非安全漏洞；跨系统契约/架构变更需先走 RFC/ADR）
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢建议！提交前请确认：
+        - 这不是安全漏洞（安全漏洞请按 [SECURITY.md](https://github.com/OWNER/niceshoply/blob/main/SECURITY.md) 私密报告）。
+        - 涉及跨系统契约、架构约束、租户/权限/支付安全边界的提案属于 RFC/ADR 范畴，请先在下方说明，维护者会引导走 RFC 流程（RFC 模板位于 `niceshoply-shared/docs/04-实施与验收/templates/RFC模板.md`）。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 需求 / 痛点
+      description: 你想解决什么问题？当前行为为什么不够用？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 你期望的行为、交互或 API 草案
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案 / 已考虑的做法
+    validations:
+      required: false
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及范围
+      options:
+        - api（Go 后端）
+        - admin（管理后台）
+        - storefront（商城前台）
+        - deploy（Docker Compose / 部署配置）
+        - 文档 / 其他
+        - 跨系统 / 契约 / 架构（需 RFC/ADR）
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索现有 Issue，确认没有重复
+          required: true
+        - label: 我理解架构/契约/安全边界变更需先走 RFC/ADR 流程
+          required: true
+        - label: 本 Issue 不包含安全漏洞细节
+          required: true

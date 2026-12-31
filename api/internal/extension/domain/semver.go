@@ -158,3 +158,14 @@ func CheckCompatibilityRange(rng string) error {
 	}
 	return nil
 }
+
+// SatisfiesCurrentCoreRange 判断 SemVer 范围表达式（如 Market 版本的 compat_range）是否被当前核心版本
+// CurrentCoreVersion 满足（与更新检查候选选择规则同源）；表达式非法或不匹配返回 false。
+func SatisfiesCurrentCoreRange(rng string) bool {
+	v, ok := parseSemVer(CurrentCoreVersion)
+	if !ok {
+		return false
+	}
+	matched, err := SatisfiesRange(rng, v.major, v.minor, v.patch)
+	return err == nil && matched
+}

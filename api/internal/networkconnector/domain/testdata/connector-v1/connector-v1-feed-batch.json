@@ -1,0 +1,12 @@
+{
+  "id": "connector-v1-feed-batch",
+  "description": "Connector v1 Feed 批次（POST /connector/v1/feed-batches）签名向量（夹具占位密钥，禁止用于生产）",
+  "algorithm": "HMAC-SHA256",
+  "signed_payload": "{timestamp}.{raw_body}",
+  "node_id": "0192f1a0-0000-7000-8000-000000000001",
+  "secret": "connector_local_test_secret_do_not_use",
+  "timestamp": 1798761610,
+  "body_file": "connector-feed-batch.body.json",
+  "signature_header": "X-Nodeshop-Signature",
+  "signature": "v1=9c00aa83930df66276fc0d99affb66e155485b9a1bcef1d777680df372bb81e8"
+}

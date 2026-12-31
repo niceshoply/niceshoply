@@ -1,0 +1,32 @@
+id: UC-MKT-004
+title: Market 列表浏览代理 GET /api/admin/v1/market/listings（透传 type/q/cursor/limit 返回契约 MarketListingList，extensions:manage 或 themes:manage 任一权限，只读不写审计，400/429/503 错误映射）
+requirement: [REQ-MARKET-005, REQ-MARKET-006]
+system: niceshoply
+priority: P0
+preconditions:
+  - MARKET_BASE_URL 指向可达的假 Market（公开列表仅返回已发布条目，limit 上限 50）
+  - 存在 super_admin、仅有 order:read 的受限管理员、仅有 extensions:manage 与仅有 themes:manage 的受限管理员
+given:
+  - 假 Market 种子：已发布 plugin 两条（W37 Pay / W37 Ship）、已发布 theme 一条（W37 Theme）与 draft 草稿一条
+when:
+  - GET /api/admin/v1/market/listings?type=plugin&q=PAY&limit=10，以及 type=theme、无过滤、limit=1 游标翻页
+  - 无权限（order:read）与未认证访问；extensions:manage、themes:manage 访问
+  - 非法本地参数 type=extension、limit=0/101/abc、q 超过 200 字符；limit=80（超出 Market 上限 50）；q 大小写不敏感
+  - Market 返回 503、429、超时、MARKET_BASE_URL 为空
+then:
+  - 200 返回 MarketListingList，items 字段与契约 MarketListing 一致（id/type/identifier/name/summary/category/developer{id,name}/latest_version/compat_range/license/updated_at，不暴露 status），next_cursor 无更多时为显式 null
+  - type/q/cursor/limit 透传到 Market（记录查询串一致）；type=theme 仅返回主题条目；无过滤返回 3 条已发布条目且 draft 不出现；limit=1 返回 next_cursor 且下一页不重复
+  - 未认证 401 AUTH_UNAUTHENTICATED；无权限 403 AUTH_FORBIDDEN；extensions:manage 或 themes:manage 任一均可 200
+  - 本地非法参数返回 400 VALIDATION_FAILED；limit=80 透传后被 Market 以 400 拒绝并映射 400 VALIDATION_FAILED
+  - Market 503/超时/未配置返回 503 MARKET_UNAVAILABLE；Market 429 返回 429 RATE_LIMITED；成功代理调用不写审计、不落库
+tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketListingsProxy
+    type: integration
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientListListingsQueryEncoding
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientErrorsAndLimits
+    type: unit
+status: passing

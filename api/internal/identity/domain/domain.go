@@ -25,6 +25,9 @@ const (
 
 	// 主题管理权限点（由 theme 模块使用；super_admin 默认拥有全部权限）。
 	PermThemeManage = "themes:manage"
+
+	// Network Connector 管理权限点（由 networkconnector 模块使用；super_admin 默认拥有全部权限）。
+	PermNetworkConnectorManage = "network-connector:manage"
 )
 
 // SystemRoles 系统内置角色 → 权限。super_admin 拥有全部权限（"*"）。

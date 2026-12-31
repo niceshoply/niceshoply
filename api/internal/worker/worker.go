@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	networkconnectorapp "niceshoply/api/internal/networkconnector/app"
 	notificationapp "niceshoply/api/internal/notification/app"
 	"niceshoply/api/internal/orders/app"
 	paymentapp "niceshoply/api/internal/payment/app"
@@ -18,7 +19,12 @@ type Worker struct {
 	Payment       *paymentapp.Service
 	Dispatcher    *webhook.Dispatcher
 	Notifications *notificationapp.Service
-	Log           *slog.Logger
+	// NetworkConnector 内置 Network Connector 客户端（默认关闭；启用时按 NetworkConnectorInterval 节流处理）。
+	NetworkConnector         *networkconnectorapp.Service
+	NetworkConnectorInterval time.Duration
+	Log                      *slog.Logger
+
+	ncLast time.Time
 }
 
 // Result 单轮执行结果。
@@ -59,6 +65,19 @@ func (w *Worker) RunOnce(ctx context.Context) (Result, error) {
 			return res, err
 		}
 		res.Notifications = nr.Sent + nr.Skipped + nr.Failed
+	}
+	// Network Connector：仅在部署启用时运行；失败只记录日志，不影响订单/支付/通知等交易相关任务。
+	if w.NetworkConnector != nil && w.NetworkConnector.Enabled {
+		interval := w.NetworkConnectorInterval
+		if interval <= 0 {
+			interval = 5 * time.Second
+		}
+		if w.ncLast.IsZero() || now.Sub(w.ncLast) >= interval {
+			w.ncLast = now
+			if _, err := w.NetworkConnector.ProcessOnce(ctx); err != nil && ctx.Err() == nil && w.Log != nil {
+				w.Log.Warn("network_connector_worker_failed", "error", err)
+			}
+		}
 	}
 	return res, nil
 }

@@ -1982,3 +1982,112 @@ entries:
     name: falls back to local when proxied bytes do not match the manifest sha256
     type: unit
   status: passing
+- uc: UC-CONN-001
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorDisabledByDefault
+    type: integration
+  status: passing
+- uc: UC-CONN-002
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorConnectAndDisconnect
+    type: integration
+  status: passing
+- uc: UC-CONN-003
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorFullSync
+    type: integration
+  status: passing
+- uc: UC-CONN-004
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorEventSync
+    type: integration
+  status: passing
+- uc: UC-CONN-005
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorRetryAndDegrade
+    type: integration
+  status: passing
+- uc: UC-MKT-001
+  requirement:
+  - REQ-MARKET-006
+  - REQ-NICESHOPLY-053
+  tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketPackageInstallFromMarket
+    type: integration
+  - path: niceshoply/api/internal/extension/domain/market_test.go
+    name: TestValidateMarketPackageRequest
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/market_test.go
+    name: TestSatisfiesCurrentCoreRange
+    type: unit
+  - path: niceshoply/api/internal/extension/app/market_test.go
+    name: TestSelectLatestCompatibleMarketVersion
+    type: unit
+  - path: niceshoply/api/internal/extension/app/market_test.go
+    name: TestMarketResolveErrorMapping
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientGetListingAndVersion
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientDownloadAndChecksum
+    type: unit
+  status: passing
+- uc: UC-MKT-002
+  requirement:
+  - REQ-MARKET-006
+  - REQ-NICESHOPLY-055
+  tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketPackageErrorsAndDegrade
+    type: integration
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientErrorsAndLimits
+    type: unit
+  - path: niceshoply/api/internal/extension/app/market_test.go
+    name: TestMarketResolveErrorMapping
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/market_test.go
+    name: TestValidateMarketPackageRequest
+    type: unit
+  status: passing
+- uc: UC-MKT-003
+  requirement:
+  - REQ-MARKET-006
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketThemeInstall
+    type: integration
+  status: passing
+- uc: UC-MKT-004
+  requirement:
+  - REQ-MARKET-005
+  - REQ-MARKET-006
+  tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketListingsProxy
+    type: integration
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientListListingsQueryEncoding
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientErrorsAndLimits
+    type: unit
+  status: passing

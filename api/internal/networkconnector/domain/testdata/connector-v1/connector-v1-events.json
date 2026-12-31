@@ -1,0 +1,12 @@
+{
+  "id": "connector-v1-events",
+  "description": "Connector v1 事件批次（POST /connector/v1/events，含 Tombstone 载荷）签名向量（夹具占位密钥，禁止用于生产）",
+  "algorithm": "HMAC-SHA256",
+  "signed_payload": "{timestamp}.{raw_body}",
+  "node_id": "0192f1a0-0000-7000-8000-000000000001",
+  "secret": "connector_local_test_secret_do_not_use",
+  "timestamp": 1798761620,
+  "body_file": "connector-events.body.json",
+  "signature_header": "X-Nodeshop-Signature",
+  "signature": "v1=5422667494ff9c8a9f619fbabd33821f64d009516c7321738fd0cb69f6f11ab9"
+}

@@ -28,6 +28,12 @@ const (
 	CodeRateLimited        = "RATE_LIMITED"
 	CodeUpstream           = "UPSTREAM_UNAVAILABLE"
 	CodeInternal           = "INTERNAL_ERROR"
+
+	// NiceShoply × Market 集成（RFC-2027-008 / M5-03）：Market 可选上游的降级与未找到语义。
+	// MARKET_UNAVAILABLE：Market 未配置（MARKET_BASE_URL 为空）/不可达/超时/5xx，不改变既有安装或主题指针。
+	// MARKET_LISTING_NOT_FOUND：Market 条目/版本不存在、未发布或类型不符。
+	CodeMarketUnavailable     = "MARKET_UNAVAILABLE"
+	CodeMarketListingNotFound = "MARKET_LISTING_NOT_FOUND"
 )
 
 // Detail 错误明细。
@@ -58,11 +64,11 @@ func statusFor(code string) int {
 		return http.StatusUnprocessableEntity
 	case CodeConflictVersion, CodeConflictDuplicate, CodeConflictIdempotent, CodeConflictState, CodeStockUnavailable, CodePriceChanged:
 		return http.StatusConflict
-	case CodeNotFound:
+	case CodeNotFound, CodeMarketListingNotFound:
 		return http.StatusNotFound
 	case CodeRateLimited:
 		return http.StatusTooManyRequests
-	case CodeUpstream:
+	case CodeUpstream, CodeMarketUnavailable:
 		return http.StatusServiceUnavailable
 	default:
 		return http.StatusInternalServerError
@@ -97,6 +103,22 @@ func NotFound(msg string) *Error {
 }
 
 func Conflict(code, msg string) *Error { return New(code, msg) }
+
+// MarketUnavailable 返回 503 MARKET_UNAVAILABLE（Market 未配置/不可达/超时/5xx）。
+func MarketUnavailable(msg string) *Error {
+	if msg == "" {
+		msg = "market is unavailable"
+	}
+	return New(CodeMarketUnavailable, msg)
+}
+
+// MarketListingNotFound 返回 404 MARKET_LISTING_NOT_FOUND（Market 条目/版本不存在、未发布或类型不符）。
+func MarketListingNotFound(msg string) *Error {
+	if msg == "" {
+		msg = "market listing or version not found"
+	}
+	return New(CodeMarketListingNotFound, msg)
+}
 
 // As 提取应用错误；非应用错误返回 nil。
 func As(err error) *Error {

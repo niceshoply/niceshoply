@@ -1,0 +1,48 @@
+id: UC-MKT-001
+title: Market 扩展包安装与升级（source_type=market，省略版本选最高兼容已发布版本，Market 元数据签名/请求体签名沿用 Ed25519 策略，幂等重放与冲突语义）
+requirement: [REQ-MARKET-006, REQ-NICESHOPLY-053]
+system: niceshoply
+priority: P0
+preconditions:
+  - MARKET_BASE_URL 指向可达的 Market Public API（测试中为 httptest 假 Market），MARKET_HTTP_TIMEOUT_SECONDS=2
+  - 管理员拥有 extensions:install / extensions:manage 权限，且已注册 Ed25519 发布者公钥
+  - Market listing 为 type=plugin 且已发布，版本元数据含 checksum 与可选 signature
+given:
+  - Market listing id=L 含已发布版本 1.0.0、1.1.0、1.2.0（compat_range >=1.0.0 <2.0.0，与当前核心版本 1.0.0 兼容）与 2.0.0（compat_range >=2.0.0 <3.0.0，不兼容）
+  - 1.2.0 为兼容范围内最高 SemVer 且带 Market 版本元数据签名；1.3.0 元数据不提供 signature 且不兼容当前核心版本
+  - remote 运行时插件 listing（无签名要求）
+when:
+  - POST /api/admin/v1/extension-packages 请求体 {source_type:market, market_listing_id:L}（省略 market_version）并带 Idempotency-Key
+  - 同 Idempotency-Key 重放同请求、同键不同请求体、以及新键安装已装插件的不同版本
+  - POST /api/admin/v1/extensions/{installationId}/upgrade 请求体 {source_type:market, market_listing_id:L, market_version:1.3.0, signature} 及同键重放
+  - GET /api/admin/v1/extensions/{installationId} 与 GET /api/admin/v1/extensions/{installationId}/versions
+then:
+  - 省略 market_version 时在已发布版本中选择满足当前核心版本兼容范围（SatisfiesCurrentCoreRange）的最高 SemVer 1.2.0，跳过不兼容的 1.3.0 与 2.0.0
+  - 首次安装返回 201 ExtensionPackageResult：version=1.2.0、checksum=实际字节 sha256、signature_status=verified、signature_key_id=所注册公钥；installation.source=package:market、runtime_type=sidecar
+  - 版本行 source_type=market、source_ref=<listing_id>@<version>#<checksum>、status=active、checksum 与 signature 状态正确；审计 extension.package.installed 的 after 含 source_type=market、source_ref 与 checksum
+  - 同 Idempotency-Key 重放回放首次响应并带响应头 Idempotency-Replayed=true，不重复下载、不新增版本行；同键不同请求 → 409 CONFLICT_IDEMPOTENCY；新键安装已装插件的不同版本 → 409 CONFLICT_STATE
+  - 升级到 1.3.0 时请求体 signature 优先于 Market 元数据（元数据无签名），返回 200 verified；1.3.0 active、1.2.0 previous 且均 source_type=market；升级同键重放 200 且 Idempotency-Replayed=true，不重复下载
+  - remote 运行时插件经 Market 安装（无签名）返回 201 signature_status=not_required、runtime_type=remote、source=package:market
+tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketPackageInstallFromMarket
+    type: integration
+  - path: niceshoply/api/internal/extension/domain/market_test.go
+    name: TestValidateMarketPackageRequest
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/market_test.go
+    name: TestSatisfiesCurrentCoreRange
+    type: unit
+  - path: niceshoply/api/internal/extension/app/market_test.go
+    name: TestSelectLatestCompatibleMarketVersion
+    type: unit
+  - path: niceshoply/api/internal/extension/app/market_test.go
+    name: TestMarketResolveErrorMapping
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientGetListingAndVersion
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientDownloadAndChecksum
+    type: unit
+status: passing

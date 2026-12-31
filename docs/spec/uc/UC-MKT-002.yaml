@@ -1,0 +1,39 @@
+id: UC-MKT-002
+title: Market 错误映射、checksum 拒绝、签名策略与降级回退（404 MARKET_LISTING_NOT_FOUND / 400 EXT_PACKAGE_CHECKSUM_MISMATCH / 503 MARKET_UNAVAILABLE，Market 故障时本地 zip_file 与上传安装不受影响）
+requirement: [REQ-MARKET-006, REQ-NICESHOPLY-055]
+system: niceshoply
+priority: P0
+preconditions:
+  - 管理员已登录并持有 extensions:install 权限；服务端已注册 Ed25519 发布者公钥并配置 ExtensionSourceRoots
+  - 假 Market 可注入 503、延迟超时与关闭；另有一个 MARKET_BASE_URL 为空（未配置）的服务器实例
+given:
+  - 异常 listing：不存在的 listing id、存在但版本 9.9.9 不存在、theme 类型条目、只有不兼容版本 2.0.0 的条目、status=unpublished 的条目
+  - checksum 异常 listing：X-Market-Checksum 响应头值错误/缺失/格式非法（md5:...）、版本元数据 checksum 与实际字节不一致
+  - 未签名 sidecar、Market 元数据 signature 非法的 sidecar
+when:
+  - POST /api/admin/v1/extension-packages（source_type=market）命中上述异常
+  - 假 Market 注入 503、延迟超过 MARKET_HTTP_TIMEOUT_SECONDS、服务关闭；以及未配置 MARKET_BASE_URL 的实例
+  - Market 仍返回 503 时用 source_type=zip_file 与 multipart 上传本地已签名 ZIP 安装
+  - 请求 allow_unsigned=true（分别对 EXTENSION_ALLOW_UNSIGNED=false 与 =true 的两个实例）
+  - 缺 market_listing_id、非法 UUID、非法 market_version、zip_file 携带 market_listing_id、缺 Idempotency-Key
+then:
+  - 未知 listing、未知版本、theme 类型条目、无兼容已发布版本、unpublished listing 均返回 404 MARKET_LISTING_NOT_FOUND
+  - 4 种 checksum 不一致均返回 400 EXT_PACKAGE_CHECKSUM_MISMATCH，且不创建 installations / installation_versions 行
+  - Market 503、超时、连接失败以及 MARKET_BASE_URL 为空均返回 503 MARKET_UNAVAILABLE（未配置消息包含 MARKET_BASE_URL），不产生安装行、版本行或审计；失败不缓存幂等记录（同键可在 Market 恢复后重试）
+  - Market 故障期间本地 zip_file 与 multipart 上传安装仍返回 201（installation.source=package:zip_file），离线/本地来源不依赖 Market
+  - 未签名 sidecar → 422 EXT_SIGNATURE_REQUIRED；Market 元数据非法签名 → 422 EXT_SIGNATURE_INVALID；服务端 EXTENSION_ALLOW_UNSIGNED=false 时 allow_unsigned=true → 400 EXT_UNSIGNED_NOT_ALLOWED；EXTENSION_ALLOW_UNSIGNED=true 且 allow_unsigned=true → 201 signature_status=unsigned 并写 extension.package.unsigned_installed 审计
+  - 缺 market_listing_id / 非法 UUID / 非法 market_version / zip_file 携带 market_listing_id → 400 VALIDATION_FAILED 且 details 含对应字段；缺 Idempotency-Key → 400 VALIDATION_REQUIRED_FIELD
+tests:
+  - path: niceshoply/api/tests/integration/market_integration_test.go
+    name: TestMarketPackageErrorsAndDegrade
+    type: integration
+  - path: niceshoply/api/internal/platform/marketclient/client_test.go
+    name: TestMarketClientErrorsAndLimits
+    type: unit
+  - path: niceshoply/api/internal/extension/app/market_test.go
+    name: TestMarketResolveErrorMapping
+    type: unit
+  - path: niceshoply/api/internal/extension/domain/market_test.go
+    name: TestValidateMarketPackageRequest
+    type: unit
+status: passing

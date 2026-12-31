@@ -20,6 +20,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"niceshoply/api/internal/platform/ids"
 )
 
 // 扩展包来源类型（与 migration/source_type、API source_type 保持一致）。
@@ -30,6 +32,8 @@ const (
 	SourceTypeRegistry  = "registry"
 	SourceTypeManifest  = "manifest"
 	SourceTypeUploadRef = "zip_file"
+	// SourceTypeMarket 为 Market 在线来源（RFC-2027-008 / M5-03；需 market_listing_id，可选 market_version）。
+	SourceTypeMarket = "market"
 )
 
 // 版本历史状态。
@@ -89,6 +93,8 @@ type PackageRequest struct {
 	Subdir              string
 	ID                  string
 	Version             string
+	MarketListingID     string
+	MarketVersion       string
 	AllowUnsigned       bool
 	Signature           string
 	GrantedCapabilities []string
@@ -105,6 +111,14 @@ func ValidatePackageRequest(req PackageRequest) []FieldError {
 	if st == "" {
 		add("source_type", "required")
 		return errs
+	}
+	if st != SourceTypeMarket {
+		if strings.TrimSpace(req.MarketListingID) != "" {
+			add("market_listing_id", "only allowed for source_type market")
+		}
+		if strings.TrimSpace(req.MarketVersion) != "" {
+			add("market_version", "only allowed for source_type market")
+		}
 	}
 	switch st {
 	case SourceTypeLocalDir, SourceTypeZipFile:
@@ -175,8 +189,37 @@ func ValidatePackageRequest(req PackageRequest) []FieldError {
 		if strings.TrimSpace(req.Subdir) != "" {
 			add("subdir", "only allowed for source_type git")
 		}
+	case SourceTypeMarket:
+		// Market 在线来源（RFC-2027-008）：market_listing_id 必填 UUID，market_version 可选 SemVer。
+		lid := strings.TrimSpace(req.MarketListingID)
+		if lid == "" {
+			add("market_listing_id", "required for source_type market")
+		} else if !ids.Valid(lid) {
+			add("market_listing_id", "must be a valid UUID")
+		}
+		if v := strings.TrimSpace(req.MarketVersion); v != "" && !ValidSemVer(v) {
+			add("market_version", "must be a valid SemVer")
+		}
+		if strings.TrimSpace(req.Path) != "" {
+			add("path", "only allowed for source_type local_dir/zip_file")
+		}
+		if strings.TrimSpace(req.URL) != "" {
+			add("url", "only allowed for source_type git")
+		}
+		if strings.TrimSpace(req.Ref) != "" {
+			add("ref", "only allowed for source_type git")
+		}
+		if strings.TrimSpace(req.Subdir) != "" {
+			add("subdir", "only allowed for source_type git")
+		}
+		if strings.TrimSpace(req.ID) != "" {
+			add("id", "only allowed for source_type registry")
+		}
+		if strings.TrimSpace(req.Version) != "" {
+			add("version", "only allowed for source_type registry")
+		}
 	default:
-		add("source_type", "must be one of local_dir, zip_file, git, registry")
+		add("source_type", "must be one of local_dir, zip_file, git, registry, market")
 	}
 	if len(req.Signature) > PackageMaxSignatureLen {
 		add("signature", fmt.Sprintf("must be at most %d bytes", PackageMaxSignatureLen))

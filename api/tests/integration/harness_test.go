@@ -71,6 +71,11 @@ func TestMain(m *testing.M) {
 	cfg.MediaRoot = filepath.Join(os.TempDir(), "niceshoply-test-media-"+strings.ReplaceAll(ids.New(), "-", "")[:12])
 	cfg.MediaBaseURL = "/media"
 	cfg.MediaMaxBytes = 64 * 1024
+	// Market 集成（M5-03 / RFC-2027-008）：默认未配置（MARKET_BASE_URL 为空 → market 端点返回 503 MARKET_UNAVAILABLE）；
+	// market 集成测试用 pkgServer 复制 cfg 并注入假 Market 地址。
+	cfg.MarketBaseURL = ""
+	cfg.MarketHTTPTimeout = 2 * time.Second
+	cfg.MarketMaxArtifactBytes = 16 << 20
 	ctx := tenant.WithTenant(context.Background(), cfg.DefaultTenantID)
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -82,7 +87,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "integration: PostgreSQL unavailable (start deploy/compose.yaml deps or set TEST_DATABASE_URL):", err)
 		os.Exit(1)
 	}
-	for _, schema := range []string{"identity", "customer", "catalog", "inventory", "pricing", "cart", "orders", "payment", "content", "notification", "extension", "media", "theme", "platform"} {
+	for _, schema := range []string{"identity", "customer", "catalog", "inventory", "pricing", "cart", "orders", "payment", "content", "notification", "extension", "media", "theme", "platform", "networkconnector"} {
 		if _, err := pool.Exec(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
 			fmt.Fprintln(os.Stderr, "integration: drop schema failed:", err)
 			os.Exit(1)

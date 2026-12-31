@@ -98,7 +98,7 @@ docker compose -f deploy/compose.yaml -f deploy/compose.images.yaml \
 ## 功能范围（0.1.0）
 
 商品与 SKU、类型化属性、选项（含自由文本）、多语言、分类、内容页；游客/会员购物车与合并、服务端计价；幂等下单、订单快照、原子库存预占与防超卖、超时自动取消；沙箱支付与回调验签；后台发货、确认收货、未支付取消、全额/部分退款；租户字段预留；特性开关；管理后台。
-当前支付为**沙箱网关**（不接真实支付渠道），插件/主题生态与真实支付网关在后续版本提供。
+当前支付为**沙箱网关**（不接真实支付渠道）；扩展宿主/包管理/主题生态 v0.1 已交付（见 `CHANGELOG.md` 与 `docs/spec/extensions/`、`docs/spec/features/theme-runtime.md`），真实支付网关在后续版本提供。
 
 ## 目录结构
 
@@ -128,6 +128,25 @@ pnpm --filter @niceshoply/storefront dev # 前台开发（:3000）
 
 契约生成（`make gen`）、架构检查（`make arch`）、规格追踪（`make traceability`）与 `make verify-full` 依赖同工作区的开发共享仓库 `../niceshoply-shared`（`contracts/`、`tools/`、规划文档），**部署与日常构建不需要它**。
 
+## 可选集成与运维
+
+主商城**不依赖** Market 与 Network 即可独立运行；两项集成都默认关闭/未配置，失败不影响交易：
+
+| 集成 | 配置（`deploy/.env`） | 说明 |
+|---|---|---|
+| Market（插件/主题在线安装来源） | `MARKET_BASE_URL`（空=未配置）、`MARKET_MAX_ARTIFACT_BYTES`、`MARKET_HTTP_TIMEOUT_SECONDS` | 配置后扩展包安装/升级支持 `source_type=market`、主题支持 `POST /api/admin/v1/themes/market`、管理 API 提供 `GET /api/admin/v1/market/listings` 只读浏览（admin 前端 UI 尚未接入，见 `docs/ai/debt.md` DEBT-M5-004）；Market 不可用时返回 503 `MARKET_UNAVAILABLE`，本地/ZIP/Git/Registry 来源不受影响。见 `docs/spec/features/market-integration.md`。 |
+| Network Connector（出站同步商品到开放连接网络） | `NETWORK_CONNECTOR_ENABLED=false`、`NETWORK_CONNECTOR_SECRET_KEY`（base64 32 字节）、`NETWORK_CONNECTOR_NETWORK_ADMIN_TOKEN`、`STOREFRONT_PUBLIC_URL` 等 | 默认关闭；启用后仍需管理员通过 `/api/admin/v1/network-connector/connect` 授权绑定才开始出站心跳/Feed/事件同步。见 `docs/spec/features/network-connector.md`。 |
+
+运维资料：`deploy/observability/`（Prometheus 告警规则 + Grafana 看板，基于 API `/metrics`）、`docs/spec/runbook/`（备份恢复、发布回滚、Network 降级、Market 故障）。
+
 ## 许可证
 
 本仓库以 [Apache License 2.0](LICENSE) 开源（Copyright 2026 NiceShoply）。
+
+## 治理与发布
+
+- 参与贡献：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 安全披露：[SECURITY.md](SECURITY.md)（请勿通过公开 Issue 提交安全漏洞）
+- 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- 许可证：[Apache License 2.0](LICENSE)
+- 发布：镜像与制品由推送 `v*` tag 的 [`.github/workflows/release.yml`](.github/workflows/release.yml) 发布（含 SBOM、`SHA256SUMS` 与 provenance attestation）；发布检查清单与 SBOM/校验和/签名工具位于共享仓库 `niceshoply-shared/tools/release/`（`RELEASE_CHECKLIST.md`、`sbom.sh`、`checksums.sh`）。

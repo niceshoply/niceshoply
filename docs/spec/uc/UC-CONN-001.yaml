@@ -1,0 +1,23 @@
+id: UC-CONN-001
+title: Network Connector 默认关闭且管理端点受 network-connector:manage 权限保护
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P0
+preconditions:
+  - 未设置 NETWORK_CONNECTOR_ENABLED（默认 false）的部署配置
+  - 已存在 super_admin、仅有 order:read 的受限管理员与仅有 network-connector:manage 的受限管理员
+given:
+  - Connector 特性默认关闭
+when:
+  - 管理员调用 GET /api/admin/v1/network-connector 查询状态
+  - 未启用时调用 POST /api/admin/v1/network-connector/connect、/sync、/disconnect
+  - 未认证或无权限管理员访问状态端点
+then:
+  - 未启用时状态返回 enabled=false、state=disabled、pending_outbox=0，node_id/full_sync_generation 等字段显式为 null
+  - 未启用时 connect 返回 409 NETWORK_CONNECTOR_DISABLED，sync 返回 409 CONFLICT_STATE，disconnect 幂等返回 disabled 状态
+  - 未认证返回 401 AUTH_UNAUTHENTICATED，无 network-connector:manage 权限返回 403 AUTH_FORBIDDEN，具备权限的受限管理员可读
+tests:
+  - path: niceshoply/api/tests/integration/networkconnector_test.go
+    name: TestNetworkConnectorDisabledByDefault
+    type: integration
+status: passing
