@@ -26,6 +26,7 @@ type AdminUISpec struct {
 const (
 	CapWebhooksSubscribe = "webhooks:subscribe"
 	CapAdminSlot         = "admin:slot"
+	CapThemeExtension    = "theme:extension"
 )
 
 // WebhookEventVersionV1 当前宿主唯一支持的订阅事件版本。

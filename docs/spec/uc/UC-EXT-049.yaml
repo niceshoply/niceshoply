@@ -1,0 +1,29 @@
+id: UC-EXT-049
+title: Theme Block session 签发：公开端点 POST /api/ext/v1/theme-block-session 为已启用、声明该区块并获授 theme:extension 的 remote 扩展签发短期 theme_ext session，DB 只存 hash；禁用/卸载撤销，重新启用可再签发
+requirement: [REQ-NICESHOPLY-053, REQ-NICESHOPLY-061]
+system: niceshoply
+priority: P1
+given:
+  - 已启用 remote 扩展 A：manifest.themeExtensions 声明 reviews-widget 与 cart-upsell 两个区块，capabilities 与 granted_capabilities 均含 storage:kv、theme:extension
+  - 已启用 remote 扩展 B：manifest 含 theme:extension，但安装时 granted_capabilities 仅 storage:kv；已启用 remote 扩展 C：manifest capabilities 不含 theme:extension；不存在的 plugin_id
+when:
+  - 匿名（不带 Authorization）POST /api/ext/v1/theme-block-session 提交 JSON {plugin_id, block_id=reviews-widget, template=product, resource_id}
+  - 查询 extension.theme_block_sessions 与 platform.audit_logs；提交未知 plugin_id、未声明 block_id、非法 template、非法 block_id 格式、空/超长 resource_id、缺失字段、未知字段、空 body
+  - B 与 C 分别调用；禁用 A 后再次调用并查看既有 session 行与 disabled 审计；重新启用 A 后换 block_id=cart-upsell、template=index 再签发；卸载 A 后再次调用；同 plugin_id 重装 A 后查看旧 session 行
+  - 安装含重复 blockId 的 manifest 与声明 themeExtensions 的 sidecar manifest
+then:
+  - 合法请求 200：响应仅含 session_token/expires_in/scope/plugin_id/block_id 五个字段，scope=theme_ext、expires_in=300、session_token 以 nstb_ 开头且为 64 位 hex、plugin_id/block_id 回显正确
+  - DB 中 theme_block_sessions 只存 token 的 SHA-256 hex（不等于明文）、plugin_id/block_id/template/resource_id/scope=theme_ext 正确、expires_at 在约 4~6 分钟窗口内、revoked_at 为空；明文 token 不落库
+  - 审计 extension.theme_block_session.issued：actor_type=system、resource_type=extension、resource_id 为该 installation，after_summary 含 plugin_id/block_id/template/resource_id/session_id/scope/expires_in 且不含明文 token
+  - 未知 plugin_id 404 NOT_FOUND；未声明 block_id 400 VALIDATION_FAILED（field=block_id）；非法 template/block_id/resource_id/缺失字段/未知字段 400 VALIDATION_FAILED；空 body 400 VALIDATION_REQUIRED_FIELD
+  - 未授予 theme:extension（B 未授予、C manifest 未声明）403 AUTH_FORBIDDEN；禁用/卸载后 403 EXT_PLUGIN_DISABLED
+  - 禁用后既有 session 全部置 revoked_at 且 extension.disabled 审计含 revoked_theme_block_sessions>=1；重新启用后可再次签发（新 nstb_ token 与旧不同、新行未撤销），旧 session 保持已撤销；卸载后全部撤销
+  - 重复 blockId 的 manifest 安装 400 VALIDATION_FAILED；sidecar 声明 themeExtensions 安装 400；同 plugin_id 重装后旧 theme_block_sessions 行被清空
+tests:
+  - path: niceshoply/api/internal/extension/domain/theme_extensions_test.go
+    name: TestThemeBlockSessionTokenAndValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_theme_block_session_test.go
+    name: TestExtensionThemeBlockSession
+    type: integration
+status: passing

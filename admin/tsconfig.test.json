@@ -18,6 +18,8 @@
     "lib/media.ts",
     "lib/extensions.ts",
     "lib/slots.ts",
-    "lib/themes.ts"
+    "lib/themes.ts",
+    "lib/market.ts",
+    "lib/network-connector.ts"
   ]
 }

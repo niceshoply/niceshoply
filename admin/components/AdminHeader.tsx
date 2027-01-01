@@ -16,6 +16,8 @@ export function AdminHeader() {
       <a href="/media">媒体</a>
       <a href="/extensions">扩展</a>
       <a href="/themes">主题</a>
+      <a href="/market">应用市场</a>
+      <a href="/network-connector">网络连接</a>
       <a href="/flags">特性开关</a>
       <a href="/settings">设置</a>
       <span style={{ flex: 1 }} />

@@ -1,0 +1,52 @@
+id: UC-THEME-021
+title: 'settings_data 深度校验规则（10 种字段类型、HTML/URL/图片路径、未知字段、schema 形状与主题包默认设置校验）'
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 权威规则来自 niceshoply-theme-kit/sdk/validate.ts Rule 7（checkFieldValue/validateSettings/resolveImageSetting）与 sdk/util.ts（containsHtml/isAllowedUrl/findDisallowedRichTextLink/isSafeRelPath）
+  - 服务端 settings_schema 结构对齐 niceshoply-shared/contracts/manifests/theme-settings.schema.json（与 theme-kit sdk/schemas/theme-settings.schema.json 同源）
+  - 已实现 niceshoply/api/internal/theme/domain/settings_validate.go 并接入 ParseBundle
+given:
+  - 声明全部 10 种字段类型（text/textarea/richtext/boolean/number/range/select/color/image/url）的 settings_schema 与合法/非法 settings_data
+  - '形态畸形的 settings_schema（缺 type/additionalProperties/properties、未知字段类型或属性、select 缺 options、maxLength 超上限、min>max、step<=0、default 非法、required 引用未声明 key）'
+  - 主题包内含 config/settings_data.json（合法/非法值、未知 key、非对象、image 不存在或路径穿越）与 schema default image 不存在
+  - storefront 默认主题与 starter 主题样例的 config/settings_schema.json + config/settings_data.json，以及空 properties 的 parity fixture schema
+when:
+  - 调用 domain.ValidateSettingsSchemaShape / ValidateSettings / ValidateSettingsData 校验 schema 与 settings_data
+  - 调用 domain.ParseBundle 解析普通主题 ZIP（含或不含 config/settings_data.json）
+then:
+  - 每种字段类型合法值通过；非法值返回对应字段与原因（类型错、maxLength 超限、min/max/step、select 非枚举、color 非 #RRGGBB、url 非允许协议、image 路径穿越或资源不存在、text/textarea/richtext 含 HTML、richtext 链接 URL 不在白名单）
+  - 未知 settings key 一律拒绝（unknown settings key）；未提供 default 的可选字段可缺省；schema 顶层 required（兼容扩展）缺失被拒绝
+  - 'schema 形状畸形返回 config/settings_schema.json[.properties.<key>...] 前缀的 issues；schema 非法时不再继续校验 settings_data'
+  - 'ParseBundle 对含非法 settings_data 或非法 schema default 的主题包返回 *ValidationError（字段 config/settings_data.json.<key> / config/settings_schema.json.properties.<key>.default），不产生 Bundle'
+  - storefront 默认主题样例、starter 主题样例与空 properties schema 通过校验；settings_data 为 null/数组时按非对象拒绝
+tests:
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsFieldTypes
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsTextAndRichTextRules
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsImageRules
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsURLRules
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsUnknownAndRequiredKeys
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsSchemaShapeValid
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsSchemaShapeInvalid
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestParseBundleSettingsValidation
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsDefaultThemeSample
+    type: unit
+status: passing

@@ -24,8 +24,9 @@
 本轮明确不实现（不注册路由，访问返回 404；后续波次另发 RFC）：
 
 - 对象存储预签名：`POST /api/ext/v1/data/objects/presign-upload`、`POST /api/ext/v1/data/objects/presign-download`、`DELETE /api/ext/v1/data/objects`。
-- `POST /api/ext/v1/slot-session`、`POST /api/ext/v1/theme-block-session`。
-- Webhook 订阅/签名/重试/DLQ；Sidecar Supervisor 与 WASM（wazero）运行时执行；Admin Slot iframe；Theme Block 渲染；扩展市场分发/签名校验（`signature`/`checksum` 仅透传保存）；扩展升级/回滚（`upgrading` 状态、`discovered` 状态仅保留在枚举中不产生）。
+- Sidecar Supervisor 与 WASM（wazero）运行时执行；Admin Slot iframe；Theme Block 渲染（`app-block` iframe 宿主）；扩展市场分发/签名校验（`signature`/`checksum` 仅透传保存）。
+
+已由后续波次补齐（不再属于非目标）：Webhook 订阅/签名/重试/DLQ 与 `POST /api/ext/v1/slot-session`、`GET /api/admin/v1/admin-slots`、`GET /api/admin/v1/extensions/{id}/webhooks`（M2-01b，见 `extension-webhooks-slots.md`）；扩展升级/回滚与扩展包管理（见 `package-management.md`）；`POST /api/ext/v1/theme-block-session`（W40 / 波次 4，公开端点，见 `extension-webhooks-slots.md` R-016/R-017 与 UC-EXT-049/050）与 Manifest `themeExtensions[]` 解析/语义校验。
 - 扩展包上传/下载与多版本并行安装（同租户同 `plugin_id` 仅一行，见 §7）。
 
 ## 3. 角色与权限
@@ -40,7 +41,7 @@
 权限点/scope：
 
 - Admin 权限常量（追加于 `api/internal/identity/domain/domain.go`，`super_admin` 默认通过 `HasPermission`）：`extensions:install`、`extensions:manage`。
-- 扩展 scope 白名单（Manifest `capabilities` 与 OAuth `scope` 仅允许以下值，见 `04-插件与主题生态规划.md` §3.3 与 `domain.AllowedCapabilities`）：`catalog:read`、`catalog:write`、`orders:read`、`orders:write`、`customers:read`、`cart:read`、`cart:write`、`checkout:fee`、`checkout:filter`、`shipping:rates`、`payments:provider`、`storage:kv`、`storage:records`、`webhooks:receive`、`admin:slot`。其中本轮实际生效的数据面 scope：`storage:kv`（KV 端点）、`storage:records`（Records 端点）。
+- 扩展 scope 白名单（Manifest `capabilities` 与 OAuth `scope` 仅允许以下值，见 `04-插件与主题生态规划.md` §3.3 与 `domain.AllowedCapabilities`）：`catalog:read`、`catalog:write`、`orders:read`、`orders:write`、`customers:read`、`cart:read`、`cart:write`、`checkout:fee`、`checkout:filter`、`shipping:rates`、`payments:provider`、`storage:kv`、`storage:records`、`webhooks:receive`、`admin:slot`、`theme:extension`。其中本轮实际生效的数据面 scope：`storage:kv`（KV 端点）、`storage:records`（Records 端点）；后续波次生效：`webhooks:subscribe`（声明 `webhooks[]`）、`admin:slot`（`slot-session` / `admin-slots`）、`theme:extension`（`theme-block-session` 签发要求 Manifest 与 granted 均含该 capability）。
 - WASM 允许的 capabilities 子集：`catalog:read`、`checkout:fee`、`checkout:filter`、`shipping:rates`。
 
 ## 4. 用户流程与交互
@@ -130,7 +131,9 @@
 | API | `GET /api/ext/v1/installations/{installationId}` | 同上 | 扩展 Bearer 仅可读自己；管理员 `extensions:manage` 可读当前租户任意；`capabilities` 返回 granted 摘要 |
 | API | `GET/PUT/DELETE /api/ext/v1/data/kv/{key}`、`GET /api/ext/v1/data/kv` | 同上 | scope `storage:kv`；PUT 请求 `{value, ttl_seconds?}`，响应 `KvEntry`；列表 `KvList` |
 | API | `GET/POST /api/ext/v1/data/records/{collection}`、`GET/PATCH/DELETE /api/ext/v1/data/records/{collection}/{recordId}` | 同上 | scope `storage:records`；POST/PATCH 请求 `RecordInput{data}`，响应 `Record` / `RecordList` |
-| API（本轮不实现） | `POST /api/ext/v1/data/objects/presign-upload`、`presign-download`、`DELETE /api/ext/v1/data/objects`、`POST /api/ext/v1/slot-session`、`POST /api/ext/v1/theme-block-session` | 同上 | 不注册路由（404）；后续波次另发 RFC |
+| API | `POST /api/ext/v1/slot-session`（`createAdminSlotSession`） | `niceshoply-extension-api-v1` 1.0.0 | 管理员 JWT + `extensions:manage`；`SlotSessionRequest` → 200 `SlotSession`（scope `admin:slot`，TTL 300s，`nsss_` token，DB 只存 hash）；W13（M2-01b）实现，见 `extension-webhooks-slots.md` |
+| API | `POST /api/ext/v1/theme-block-session`（`createThemeBlockSession`） | `niceshoply-extension-api-v1` 1.0.0 | **公开端点**（契约无 security，由 Storefront 服务端调用）；`ThemeBlockSessionRequest` → 200 `ThemeBlockSession`（scope `theme_ext`，TTL 300s，`nstb_` token，DB 只存 hash）；W40 实现，见 `extension-webhooks-slots.md` R-016 |
+| API（本轮不实现） | `POST /api/ext/v1/data/objects/presign-upload`、`presign-download`、`DELETE /api/ext/v1/data/objects` | 同上 | 不注册路由（404）；后续波次另发 RFC（对象存储已由后续波次实现，见 `extension-objects.md`） |
 | Event | — | — | 本轮不发布领域事件（审计写 `platform.audit_logs`） |
 | Webhook | — | — | 后续波次 |
 
@@ -197,5 +200,5 @@
 | 内嵌 `plugin.schema.json` 与共享契约的同步方式（当前 SHA-256 常量 + 人工同步，建议 `go:generate` 或 CI 校验） | lead | M2 后续波次 |
 | 授权码/令牌按全局 SHA-256 hash 定位行（不先带 `tenant_id` 条件），行内绑定租户，是否需额外审计说明 | lead | 评审确认 |
 | 配额并发下可能短暂超出 1 条（无 advisory lock） | lead | 后续波次 |
-| 扩展升级/回滚、Webhook、Admin Slot、Theme Block session、objects presign、Sidecar/WASM 运行时 | lead | M2 后续波次（M2-01b/c/d、M2-05） |
+| 扩展升级/回滚、Webhook、Admin Slot、objects presign、Sidecar/WASM 运行时 | lead | M2 后续波次（M2-01b/c/d、M2-05）；其中 Webhook/Admin Slot 已由 M2-01b 实现、`POST /api/ext/v1/theme-block-session` 已由 W40 实现（见 `extension-webhooks-slots.md`） |
 | `GET /api/ext/v1/installations/{id}` 中 `capabilities` 字段按契约仅能返回 granted_capabilities 摘要（契约无独立 granted 字段），如需完整申请/授权对照需扩展契约 | lead | 评审确认 |

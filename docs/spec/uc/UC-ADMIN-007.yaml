@@ -1,0 +1,73 @@
+id: UC-ADMIN-007
+title: Admin 后台「网络连接」页（Network Connector 状态与操作）：状态卡片（全部字段，null 显示「—」）、connect 表单校验与提交、disconnect 二次确认与「立即同步」（202 queued=true）、双击守卫与 Idempotency-Key 复用、enabled=false 配置提示与错误码中文映射
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P0
+given:
+  - 管理员已登录并持有 network-connector:manage 权限（/network-connector 页面可访问）
+  - 后端已实现 GET /api/admin/v1/network-connector、POST /api/admin/v1/network-connector/connect、POST /api/admin/v1/network-connector/disconnect、POST /api/admin/v1/network-connector/sync（RFC-2027-007），写操作 Idempotency-Key 必填（16..255）
+  - 契约 NetworkConnectorStatus 字段含 enabled、state（disabled/disconnected/connected/error）、node_id、node_name、network_base_url、connected_at、last_heartbeat_at、last_sync_at、pending_outbox、last_error、full_sync_generation，未连接字段显式为 null
+  - 两个部署实例：NETWORK_CONNECTOR_ENABLED=false（默认，返回 enabled=false/state=disabled）与 =true（可 connect）
+when:
+  - 管理员打开 /network-connector 查看状态卡片（已连接/未连接/异常/未启用），点击「刷新状态」
+  - 管理员在未连接（enabled=true, state=disconnected）时填写 connect 表单（network_base_url、binding_code、node_name、可选 official_domain）并提交合法/非法输入（http 地址、带路径/查询串/userinfo 的地址、缺 binding_code、超长字段、非法 official_domain）
+  - API 返回 200 NetworkConnectorStatus（connect 成功，generation=1）、409 CONFLICT_STATE、409 NETWORK_CONNECTOR_DISABLED、503 NETWORK_UNAVAILABLE、400 VALIDATION_FAILED（details 标明字段）、500 INTERNAL_ERROR、401 AUTH_UNAUTHENTICATED、403 AUTH_FORBIDDEN
+  - 管理员在已连接（或异常）状态点击「立即同步」（202 queued=true 或 409 CONFLICT_STATE），或点击「断开连接」并在 window.confirm 二次确认后提交（200 disconnected；远端撤销失败时 last_error 保留提示）
+  - 写操作失败后管理员再次点击同一按钮（重试），或传入长度非法（<16 或 >255）的 Idempotency-Key
+  - enabled=false 时页面显示配置提示（NETWORK_CONNECTOR_ENABLED / NETWORK_CONNECTOR_SECRET_KEY / STOREFRONT_PUBLIC_URL），不显示 connect 表单
+then:
+  - getNetworkConnectorStatus 以 GET /api/admin/v1/network-connector 调用（携带 Bearer），200 时 normalizeNetworkConnectorStatus 保留全部契约字段、可空字段统一为 null、pending_outbox 负数/缺失归 0、full_sync_generation 小于 1 归 null、state 缺失时按 enabled 回退；401 清除本地管理员 token
+  - 页面状态卡片逐项展示 enabled、state（connectorStateLabel/connectorStateBadgeClass）、node_id、node_name、network_base_url、connected_at、last_heartbeat_at、last_sync_at、pending_outbox、last_error、full_sync_generation，null 字段显示「—」；加载失败显示中文错误与「重试」；enabled=false 显示部署配置提示
+  - validateConnectForm 校验 network_base_url 必填且 ≤2048、合法 URL、仅 https、无 userinfo/query/fragment、无路径；binding_code 必填且 ≤128 字符；node_name 必填且 ≤120 字符；official_domain 可选，填写时须为小写域名（≤253，不含协议与路径）；不通过时本地拦截且不发请求
+  - buildConnectRequest 去空白、base URL 去尾部「/」、official_domain 小写并在留空时省略该字段；connectNetworkConnector 发送 POST JSON 到 /api/admin/v1/network-connector/connect，携带 Accept、Authorization Bearer、Content-Type application/json 与 Idempotency-Key（16..255，缺省由 idemKey() 生成，调用方显式传入时复用；长度非法时 status=0 且不发请求）
+  - disconnectNetworkConnector 发送空 body POST 到 /api/admin/v1/network-connector/disconnect（不发送 Content-Type），携带 Bearer 与 Idempotency-Key，200 规范化返回 disconnected 状态；syncNetworkConnector 发送空 body POST 到 /api/admin/v1/network-connector/sync，接受 202 {queued:true}；连接器写操作遇 401 清除 token 并跳转 /login，错误响应体保留 code/message/details 供 connectorResultError 映射
+  - canConnect 仅在 enabled 且 state=disconnected 时为真，canSync 仅在 enabled 且 state=connected 时为真，canDisconnect 在 enabled 且 state 为 connected/error 时为真（error 状态需先断开再重新连接）；页面按钮按此禁用并给出 title 说明
+  - connectorErrorMessage 把 VALIDATION_FAILED、VALIDATION_REQUIRED_FIELD、VALIDATION_INVALID_FORMAT、VALIDATION_OUT_OF_RANGE、CONFLICT_STATE、CONFLICT_IDEMPOTENCY、NETWORK_CONNECTOR_DISABLED、NETWORK_UNAVAILABLE、RATE_LIMITED、INTERNAL_ERROR、NOT_FOUND、AUTH_* 映射为中文并保留后端 message，details 拼成 field 与 reason 组成的字段清单；connectorResultError 从 ApiResult 提取 code/message/details
+  - 页面写操作具备双击守卫（请求进行中按钮禁用且处理器直接返回），断开连接经 window.confirm 二次确认；失败重试时复用同一 Idempotency-Key（同动作同请求体），成功后清除
+tests:
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: getNetworkConnectorStatus 请求 GET 并按契约规范化显式 null 字段
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: normalizeNetworkConnectorStatus 规范化缺失字段与负的 pending_outbox
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: getNetworkConnectorStatus 遇到 401 清除本地管理员 token
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: validateConnectForm 校验 https network_base_url、binding_code、node_name 与 official_domain
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: buildConnectRequest 去空白、去尾部斜杠并省略空 official_domain
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: connectNetworkConnector 发送 POST JSON、Bearer 与 Idempotency-Key 到 connect 路径
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: connectNetworkConnector 表单校验失败时不发请求
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: connectNetworkConnector 复用调用方 Idempotency-Key 并拒绝长度非法的键
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: disconnectNetworkConnector 发送空 body POST 且不设置 Content-Type
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: syncNetworkConnector 发送空 body POST 并接受 202 queued=true
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: 连接器写操作遇到 401 清除 token 并跳转 /login
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: connectorErrorMessage 映射 Network Connector 错误码为中文并保留后端 message 与 details
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: connectorResultError 从错误响应体提取 code、message 与 details
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: connectorStateLabel 与 connectorStateBadgeClass 标注 disabled、disconnected、connected 与 error
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: canConnect、canSync 与 canDisconnect 依据 enabled 与状态判定可执行动作
+    type: unit
+status: passing

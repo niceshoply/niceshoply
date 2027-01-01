@@ -1,0 +1,32 @@
+id: UC-THEME-022
+title: '主题发布与设置更新接口的 settings_data 深度校验（非法值 400 拒绝且 DB 不落库，合法值持久化）'
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 主题管理服务已发布含 settings_schema 的主题版本；管理员拥有 themes:manage 权限（super_admin 默认拥有）
+  - domain settings_data 深度校验已接入 ParseBundle（发布）与 Preview/Activate/Rollback（设置更新）
+given:
+  - 合法 settings_data（覆盖 text/boolean/number/range/select/color/image/url/richtext）与非法值（boolean 给 string、未知字段、image 不存在/路径穿越、color 非 #RRGGBB、range step 不对齐、text 超长、含 HTML、richtext 非法链接、url 禁止协议、非对象）
+  - 非法 settings_schema（additionalProperties=true、未知字段类型、select 缺 options、default 非法）
+  - storefront 默认主题样例与 starter 主题样例 settings_schema/settings_data
+  - 同一主题 v1（全字段 schema）与 v2（另一字段集 schema，含 assets/images/hero.svg）两个已发布版本
+when:
+  - POST /api/admin/v1/themes 发布合法/非法 settings_data 或非法 settings_schema 的主题包
+  - POST /api/admin/v1/themes/{themeId}/preview 与 /activate 提交非法/合法 settings_data
+  - POST /api/admin/v1/themes/rollback 提交非法/合法 settings_data 覆盖，以及空 body 恢复快照
+then:
+  - 含合法 settings_data（含 image logo.svg、assets/logo.svg、空 image、mailto/tel URL）的主题包、默认主题样例与 starter 样例发布返回 201；不提供 settings_data.json 的主题包也返回 201
+  - 非法 settings_data/非法 settings_schema 的发布返回 400 VALIDATION_FAILED，details 指出 config/settings_data.json.<key> 或 config/settings_schema.json...，不产生主题/版本记录
+  - preview/activate 提交非法 settings_data 返回 400 VALIDATION_FAILED（details 含 settings_data.<key> 及原因），DB 中对应槽位 settings_data 不变；未建立 active 时失败 activate 不创建 active 槽位
+  - 提交合法 settings_data 返回 200 并持久化到 theme.theme_pointers.settings_data（preview/active 均断言 DB 值）
+  - '图片路径语义对齐 theme-kit resolveImageSetting：含 / 视为主题相对路径（images/hero.svg 不存在被拒，assets/images/hero.svg 存在通过）'
+  - rollback 覆盖 settings_data 按 previous 版本 schema 校验（v1 未声明的 flag 被拒绝报 unknown settings key，非法颜色被拒），失败不改变指针与快照；合法覆盖 200 持久化；空 body 恢复 previous v2 快照
+tests:
+  - path: niceshoply/api/tests/integration/theme_settings_validation_test.go
+    name: TestThemePublishSettingsValidation
+    type: integration
+  - path: niceshoply/api/tests/integration/theme_settings_validation_test.go
+    name: TestThemeSettingsUpdateValidation
+    type: integration
+status: passing

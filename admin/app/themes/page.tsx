@@ -1,8 +1,14 @@
 'use client';
-// spec: UC-ADMIN-005
+// spec: UC-ADMIN-005, UC-ADMIN-006
 import { useCallback, useEffect, useState } from 'react';
 import { ThemePointerCards } from '@/components/ThemePointerCards';
 import { formatDateTime } from '@/lib/format';
+import {
+  installThemeFromMarket,
+  marketResultError,
+  themeMarketInstallMessage,
+  validateThemeMarketInstall,
+} from '@/lib/market';
 import { formatBytes } from '@/lib/media';
 import {
   THEME_PACKAGE_MAX_BYTES,
@@ -43,6 +49,13 @@ export default function AdminThemesPage() {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
+
+  // 从应用市场安装主题（POST /api/admin/v1/themes/market；不自动激活）
+  const [showMarketInstall, setShowMarketInstall] = useState(false);
+  const [marketListingId, setMarketListingId] = useState('');
+  const [marketVersion, setMarketVersion] = useState('');
+  const [marketError, setMarketError] = useState<string | null>(null);
+  const [installingMarket, setInstallingMarket] = useState(false);
 
   const [rollingBack, setRollingBack] = useState(false);
 
@@ -126,6 +139,33 @@ export default function AdminThemesPage() {
     if (precheck) setPublishError(precheck);
   }
 
+  async function submitMarketInstall(e: React.FormEvent) {
+    e.preventDefault();
+    if (installingMarket) return;
+    const precheck = validateThemeMarketInstall(marketListingId, marketVersion);
+    if (precheck) {
+      setMarketError(precheck);
+      return;
+    }
+    setMarketError(null);
+    setInstallingMarket(true);
+    const r = await installThemeFromMarket(marketListingId, marketVersion);
+    setInstallingMarket(false);
+    if (r.status === 201 || r.status === 200) {
+      setNotice({ kind: 'ok', text: themeMarketInstallMessage(r.status, r.data) });
+      setShowMarketInstall(false);
+      setMarketListingId('');
+      setMarketVersion('');
+      await Promise.all([loadThemes(null), loadState()]);
+      return;
+    }
+    if (r.status === 401) {
+      window.location.href = '/login';
+      return;
+    }
+    setMarketError(marketResultError(r, '从市场安装主题失败'));
+  }
+
   function resetPublishForm() {
     setPublishFile(null);
     setPublishError(null);
@@ -170,19 +210,89 @@ export default function AdminThemesPage() {
     <div>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1>主题</h1>
-        <button
-          type="button"
-          onClick={() => {
-            setShowPublish((v) => !v);
-            setPublishError(null);
-          }}
-        >
-          {showPublish ? '收起发布' : '发布主题版本'}
-        </button>
+        <div className="row">
+          <a href="/market?type=theme">浏览应用市场</a>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setShowMarketInstall((v) => !v);
+              setMarketError(null);
+            }}
+          >
+            {showMarketInstall ? '收起市场安装' : '从市场安装主题'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowPublish((v) => !v);
+              setPublishError(null);
+            }}
+          >
+            {showPublish ? '收起发布' : '发布主题版本'}
+          </button>
+        </div>
       </div>
 
       {notice ? (
         <p className={notice.kind === 'ok' ? 'ok' : 'error'} role="status">{notice.text}</p>
+      ) : null}
+
+      {showMarketInstall ? (
+        <form className="card" onSubmit={submitMarketInstall}>
+          <h3 style={{ marginTop: 0 }}>从市场安装主题</h3>
+          <p className="muted" style={{ marginTop: 0 }}>
+            调用 <code>POST /api/admin/v1/themes/market</code>（需要 themes:manage 与 Idempotency-Key）：从 Market 下载主题 ZIP、校验
+            checksum 后写入主题版本库；<strong>不会自动激活</strong>（active/previous/preview 指针不变），安装后请在详情页预览或激活。
+            条目 ID 与版本号可在「应用市场」页查看（主题条目也有「安装主题」入口）。
+          </p>
+          <div className="row">
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <label htmlFor="theme-market-listing">Market 条目 ID（market_listing_id，UUID）</label>
+              <input
+                id="theme-market-listing"
+                style={{ width: '100%' }}
+                value={marketListingId}
+                onChange={(e) => {
+                  setMarketListingId(e.target.value);
+                  setMarketError(null);
+                }}
+                placeholder="0195f0c4-7c1a-7e3b-9a55-1f2e3d4c5b6a"
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 160 }}>
+              <label htmlFor="theme-market-version">版本号（version，必填 SemVer）</label>
+              <input
+                id="theme-market-version"
+                style={{ width: '100%' }}
+                value={marketVersion}
+                onChange={(e) => {
+                  setMarketVersion(e.target.value);
+                  setMarketError(null);
+                }}
+                placeholder="1.0.0"
+              />
+            </div>
+          </div>
+          {marketError ? (
+            <p className="error" role="alert" style={{ whiteSpace: 'pre-wrap' }}>{marketError}</p>
+          ) : null}
+          <div className="row" style={{ marginTop: 12 }}>
+            <button type="submit" disabled={installingMarket}>
+              {installingMarket ? '安装中…' : '安装主题'}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setShowMarketInstall(false);
+                setMarketError(null);
+              }}
+            >
+              取消
+            </button>
+          </div>
+        </form>
       ) : null}
 
       {showPublish ? (

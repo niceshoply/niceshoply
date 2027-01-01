@@ -1,11 +1,13 @@
-// Package app 实现媒体库应用服务：上传校验与落盘、查询/列表/删除、公开文件读取元数据查询。
+// Package app 实现媒体库应用服务：上传校验与落盘（本地盘或对象存储）、查询/列表/删除、公开文件读取元数据查询。
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +23,7 @@ import (
 	"niceshoply/api/internal/platform/db"
 	"niceshoply/api/internal/platform/httpx"
 	"niceshoply/api/internal/platform/ids"
+	"niceshoply/api/internal/platform/objstore"
 	"niceshoply/api/internal/platform/tenant"
 )
 
@@ -31,6 +34,11 @@ type Service struct {
 	BaseURL  string
 	MaxBytes int64
 	Now      func() time.Time
+
+	// Objects 可选对象存储适配器（platform/objstore，S3 兼容）：非 nil 时上传/公开读取/删除走对象存储，
+	// 对象 key 为 t/{tenant_id}/media/{asset_id}.{ext}（domain.StorageKey）；nil 时保持 MediaRoot 本地盘行为。
+	// 由组合根 server.New 仅在 S3 实际启用（S3Endpoint 与 S3Bucket 均非空且 objstore.New 成功）时装配。
+	Objects objstore.Store
 }
 
 // New 构造媒体库服务；缺省值：Root=./data/media、BaseURL=/media、MaxBytes=10MiB。
@@ -71,8 +79,83 @@ func (s *Service) RoutePrefix() string {
 }
 
 // FilePath 将存储 key 安全解析为 MediaRoot 内的绝对文件路径。
+// 仅用于本地盘模式（Objects == nil）与本地模式测试；S3/对象存储模式下文件不落在本地盘，调用无意义。
 func (s *Service) FilePath(storageKey string) (string, error) {
 	return domain.SafeJoin(s.Root, storageKey)
+}
+
+// errStorageUnavailable 对象存储不可用（S3/MinIO 不可达、写入/读取/删除失败）时返回 503 UPSTREAM_UNAVAILABLE。
+// 消息为固定文案，不包裹底层错误，避免向客户端泄露 S3 端点、桶名或凭据等细节。
+func errStorageUnavailable() error {
+	return apperr.New(apperr.CodeUpstream, "media storage is unavailable")
+}
+
+// ObjectETag 将对象存储返回的 ETag 规范化为 HTTP ETag 头值：去掉已有引号后加双引号（强 ETag），
+// 弱 ETag（W/ 前缀）保留弱标记；对象存储未返回 ETag 时回退为内容 SHA-256（与本地盘模式 ETag 语义一致）。
+func ObjectETag(objETag, sha256Hex string) string {
+	et := strings.TrimSpace(objETag)
+	if et == "" {
+		return `"` + sha256Hex + `"`
+	}
+	weak := strings.HasPrefix(et, "W/")
+	if weak {
+		et = strings.TrimPrefix(et, "W/")
+	}
+	et = strings.Trim(strings.TrimSpace(et), `"`)
+	if et == "" {
+		return `"` + sha256Hex + `"`
+	}
+	et = `"` + et + `"`
+	if weak {
+		return "W/" + et
+	}
+	return et
+}
+
+// putObject 将媒体字节写入对象存储（Objects 非 nil 时由 Upload 调用）；任何存储错误统一映射为
+// 503 UPSTREAM_UNAVAILABLE，不透出底层错误细节。
+func (s *Service) putObject(ctx context.Context, key string, data []byte, contentType string) error {
+	if s.Objects == nil {
+		return errStorageUnavailable()
+	}
+	if _, err := s.Objects.Put(ctx, key, bytes.NewReader(data), int64(len(data)), contentType); err != nil {
+		return errStorageUnavailable()
+	}
+	return nil
+}
+
+// cleanupStoredObject 尽力删除已写入但 DB 事务失败的对象（使用独立超时上下文与租户，
+// 避免请求 ctx 已取消或缺少租户导致清理失败）。
+func (s *Service) cleanupStoredObject(tenantID, key string) {
+	if s.Objects == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(tenant.WithTenant(context.Background(), tenantID), 10*time.Second)
+	defer cancel()
+	_ = s.Objects.Delete(ctx, key)
+}
+
+// ReadObject 从对象存储读取 storageKey 对应对象的内容与元数据（仅 Objects != nil 时使用）。
+// ctx 必须携带资产所属租户（tenant.WithTenant）；对象不存在（或 key 非法）返回 404 NOT_FOUND，
+// 其他对象存储错误映射为 503 UPSTREAM_UNAVAILABLE（固定消息，不透出底层细节）。
+// 读取完成后关闭对象流；对象大小受上传上限 MediaMaxBytes 约束。
+func (s *Service) ReadObject(ctx context.Context, storageKey string) ([]byte, objstore.ObjectInfo, error) {
+	if s.Objects == nil {
+		return nil, objstore.ObjectInfo{}, errStorageUnavailable()
+	}
+	rc, info, err := s.Objects.Get(ctx, storageKey)
+	if err != nil {
+		if errors.Is(err, objstore.ErrNotFound) || errors.Is(err, objstore.ErrInvalidKey) {
+			return nil, objstore.ObjectInfo{}, apperr.NotFound("file not found")
+		}
+		return nil, objstore.ObjectInfo{}, errStorageUnavailable()
+	}
+	defer func() { _ = rc.Close() }()
+	data, err := io.ReadAll(rc)
+	if err != nil {
+		return nil, objstore.ObjectInfo{}, errStorageUnavailable()
+	}
+	return data, info, nil
 }
 
 const assetCols = `id::text, filename, content_type, size_bytes, sha256, width, height, storage_key, url, status, uploaded_by::text, created_at, updated_at`
@@ -158,7 +241,8 @@ func writeFileAtomic(dest string, data []byte) error {
 	return nil
 }
 
-// Upload 校验并保存上传图片：白名单魔数识别、尺寸解码、SHA-256、原子落盘、写库与审计。
+// Upload 校验并保存上传图片：白名单魔数识别、尺寸解码、SHA-256、原子落盘（本地盘或对象存储）、写库与审计。
+// Objects != nil（S3 启用）时先写对象存储再写 DB 事务，事务失败尽力删除已写对象；Objects == nil 时保持本地盘行为。
 func (s *Service) Upload(ctx context.Context, filename string, data []byte) (*domain.Asset, error) {
 	tenantID := tenant.FromContext(ctx)
 	tid := ids.Normalize(tenantID)
@@ -185,12 +269,20 @@ func (s *Service) Upload(ctx context.Context, filename string, data []byte) (*do
 	if err != nil {
 		return nil, err
 	}
-	dest, err := domain.SafeJoin(s.Root, key)
-	if err != nil {
-		return nil, err
-	}
-	if err := writeFileAtomic(dest, data); err != nil {
-		return nil, err
+	var dest string
+	if s.Objects != nil {
+		// 对象存储模式（S3）：key 为 t/{tid}/media/{assetID}.{ext}，ctx 已携带租户（objstore 强制租户前缀）。
+		if err := s.putObject(ctx, key, data, ct); err != nil {
+			return nil, err
+		}
+	} else {
+		dest, err = domain.SafeJoin(s.Root, key)
+		if err != nil {
+			return nil, err
+		}
+		if err := writeFileAtomic(dest, data); err != nil {
+			return nil, err
+		}
 	}
 	cleanName := domain.SanitizeFilename(filename, ext)
 	url := s.URLFor(key)
@@ -216,7 +308,11 @@ func (s *Service) Upload(ctx context.Context, filename string, data []byte) (*do
 		})
 	})
 	if err != nil {
-		_ = os.Remove(dest)
+		if s.Objects != nil {
+			s.cleanupStoredObject(tid, key)
+		} else if dest != "" {
+			_ = os.Remove(dest)
+		}
 		return nil, err
 	}
 	return s.Get(ctx, assetID)
@@ -281,7 +377,10 @@ func (s *Service) List(ctx context.Context, limit int, cursor string) ([]domain.
 	return out, next, nil
 }
 
-// Delete 硬删除当前租户媒体资产：删行并移除 MediaRoot 下文件（忽略文件不存在）。
+// Delete 硬删除当前租户媒体资产：事务内删行并审计，事务成功后移除存储内容。
+// Objects != nil 时经对象存储删除对象（Store.Delete 幂等，对象不存在视为成功）；
+// Objects == nil 时移除 MediaRoot 下文件（忽略文件不存在）。
+// 注意：DB 行已提交后若底层存储删除失败，返回错误但行已删除（与本地盘 os.Remove 失败语义一致，无法通过重试 DELETE 补偿）。
 func (s *Service) Delete(ctx context.Context, id string) error {
 	tenantID := tenant.FromContext(ctx)
 	var storageKey string
@@ -306,6 +405,15 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if s.Objects != nil {
+		// 使用独立超时上下文（携带租户）执行删除，避免请求取消导致对象残留。
+		objCtx, cancel := context.WithTimeout(tenant.WithTenant(context.Background(), ids.Normalize(tenantID)), 10*time.Second)
+		defer cancel()
+		if err := s.Objects.Delete(objCtx, storageKey); err != nil && !errors.Is(err, objstore.ErrNotFound) {
+			return errStorageUnavailable()
+		}
+		return nil
 	}
 	p, err := domain.SafeJoin(s.Root, storageKey)
 	if err != nil {

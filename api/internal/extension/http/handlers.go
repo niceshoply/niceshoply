@@ -109,7 +109,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, requireAdmin func(string) fu
 
 // RegisterRoutes 注册扩展 API 路由（/api/ext/v1/*）：OAuth token/revoke、installation 读取、
 // KV / Records / 对象存储（presign-upload、presign-download、DELETE）数据 API。
-// objects 端点均要求 storage:object scope；slot-session / theme-block-session 本轮不实现（不注册路由）。
+// objects 端点均要求 storage:object scope；slot-session 与 theme-block-session 由 RegisterSlotRoutes 注册。
 func (h *Handler) RegisterRoutes(r chi.Router, requireAdmin func(string) func(http.Handler) http.Handler) {
 	// 管理员或扩展自身令牌均可调用（按 token 前缀区分：nsat_ 为扩展 access token）。
 	extOrAdmin := func(perm string) func(http.Handler) http.Handler {

@@ -1,0 +1,45 @@
+id: UC-MEDIA-004
+title: 媒体对象存储（S3）适配：S3 启用时上传/公开读取/删除走 objstore.Store（key/URL 不变、ETag 与 If-None-Match 304、删除清理对象、DB 失败回滚清理对象），未配置 S3 保持本地盘回退
+requirement: [REQ-NICESHOPLY-017]
+system: niceshoply
+priority: P1
+given:
+  - S3 对象存储已启用（S3Endpoint 与 S3Bucket 均非空，objstore.New 返回 *objstore.S3Store；集成测试注入 TEST_S3_* 与 MinIO 测试桶）
+  - 管理员拥有 media:write 权限（super_admin 默认拥有）；默认租户
+  - 另一组回归用例使用未配置 S3 的默认 harness 服务（S3Endpoint/S3Bucket 为空 → media.Objects 为 nil）
+when:
+  - S3 模式下管理员 POST /api/admin/v1/media/assets 上传合法 PNG（multipart 字段 file）
+  - 游客 GET 公开 URL（无 If-None-Match、带匹配 ETag 的 If-None-Match、带不匹配 ETag 的 If-None-Match）
+  - 管理员 GET 列表/详情、DELETE /api/admin/v1/media/assets/{assetId}，再公开 GET、取详情并再次删除
+  - 以非 UUID uploaded_by 主体调用 Service.Upload 制造 DB 写入失败（对象已 Put 成功）
+  - 默认本地盘模式上传 PNG、公开 GET 并删除
+then:
+  - 上传 201；storage_key=t/{tenant_id}/media/{asset_id}.png、url=/media/t/{tenant_id}/media/{asset_id}.png 不变；DB 行 content_type/sha256/size_bytes 与上传一致
+  - MinIO 桶内对象存在且 size/content-type/字节一致；S3 模式不在 MediaRoot 写本地文件
+  - 公开 GET 200，字节一致，Content-Type=image/png，Content-Length 正确，ETag 为对象存储 ETag 加引号的强 ETag，Cache-Control=public, max-age=31536000, immutable，X-Content-Type-Options=nosniff；If-None-Match 匹配返回 304 空体，不匹配返回 200
+  - 删除 204 后 DB 行与对象均消失（Stat 为 ErrNotFound），公开 GET/详情/再次删除 404；上传与删除审计写入
+  - DB 写入失败返回错误且已写入对象被清理（对象前缀无残留、DB 无行）；对象存储错误映射 503 UPSTREAM_UNAVAILABLE，固定消息不泄露端点/凭据
+  - 未配置 S3 时 media.Objects 为 nil，文件仍落 MediaRoot、公开 GET 正常、删除后本地文件移除（本地盘回退回归）
+tests:
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestMediaObjstoreS3UploadServeAndDelete
+    type: integration
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestMediaObjstoreS3UploadDBFailureCleansObject
+    type: integration
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestMediaLocalFallbackWithoutS3Config
+    type: integration
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestPutObjectUsesExpectedKeySizeAndMapsError
+    type: unit
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestReadObjectReturnsDataInfoAndMapsErrors
+    type: unit
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestCleanupStoredObjectDeletesWithTenantContext
+    type: unit
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestObjectETagFormatting
+    type: unit
+status: passing

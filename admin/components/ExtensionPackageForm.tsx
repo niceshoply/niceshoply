@@ -1,7 +1,7 @@
 'use client';
-// spec: UC-ADMIN-004
-// 扩展包来源表单：按来源（本地目录 / ZIP / Git / Registry / 上传 ZIP）显示对应字段。
-// 受控组件：草稿与文件状态由父级持有，校验与请求体构造在 lib/extensions.ts 中单测覆盖。
+// spec: UC-ADMIN-004, UC-ADMIN-006
+// 扩展包来源表单：按来源（本地目录 / ZIP / Git / Registry / 应用市场 / 上传 ZIP）显示对应字段。
+// 受控组件：草稿与文件状态由父级持有，校验与请求体构造在 lib/extensions.ts（及 lib/market.ts）中单测覆盖。
 import type { ExtensionPackageSourceChoice, PackageSourceDraft } from '@/lib/extensions';
 
 export interface ExtensionPackageFormProps {
@@ -19,6 +19,7 @@ const SOURCE_OPTIONS: { value: ExtensionPackageSourceChoice; label: string }[] =
   { value: 'zip_file', label: '服务器 ZIP 文件（zip_file）' },
   { value: 'git', label: 'Git 仓库（git）' },
   { value: 'registry', label: '本地 Registry（registry）' },
+  { value: 'market', label: '应用市场（market）' },
   { value: 'upload', label: '上传 ZIP 文件（multipart）' },
 ];
 
@@ -146,6 +147,39 @@ export function ExtensionPackageForm({
           </div>
           <p className="muted" style={{ margin: '4px 0 0' }}>
             读取服务端 <code>EXTENSION_REGISTRY_DIR/index.json</code>；索引中的 checksum 必须与制品一致。
+          </p>
+        </>
+      ) : null}
+
+      {src === 'market' ? (
+        <>
+          <div className="row">
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <label htmlFor={`${idPrefix}-market-listing`}>Market 条目 ID（market_listing_id，UUID，必填）</label>
+              <input
+                id={`${idPrefix}-market-listing`}
+                style={{ width: '100%' }}
+                value={draft.marketListingId}
+                disabled={disabled}
+                onChange={(e) => set('marketListingId', e.target.value)}
+                placeholder="0195f0c4-7c1a-7e3b-9a55-1f2e3d4c5b6a"
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 160 }}>
+              <label htmlFor={`${idPrefix}-market-version`}>market_version（SemVer，可选）</label>
+              <input
+                id={`${idPrefix}-market-version`}
+                style={{ width: '100%' }}
+                value={draft.marketVersion}
+                disabled={disabled}
+                onChange={(e) => set('marketVersion', e.target.value)}
+                placeholder="1.0.0（留空取兼容最高版本）"
+              />
+            </div>
+          </div>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            从 Market 下载并校验 checksum（及可选 Ed25519 签名）后按与离线来源相同的流水线安装/升级；省略版本时选择满足当前
+            NiceShoply 核心版本兼容范围的最高已发布版本。条目 ID 与最新版本可在「应用市场」页查看（插件条目点「安装扩展」会自动预填本表单）。
           </p>
         </>
       ) : null}

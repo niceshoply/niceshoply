@@ -162,6 +162,18 @@ func revokeSlotSessionsTx(ctx context.Context, q db.Querier, tenantID, installat
 	return tag.RowsAffected(), nil
 }
 
+// revokeThemeBlockSessionsTx 撤销 installation 尚未撤销的全部 Theme App Extension 区块 session
+// （禁用 / 卸载 / 升级降级 / 回滚到非 enabled 时调用，与 revokeSlotSessionsTx 相同调用点）。
+func revokeThemeBlockSessionsTx(ctx context.Context, q db.Querier, tenantID, installationID string) (int64, error) {
+	tag, err := q.Exec(ctx, `
+		UPDATE extension.theme_block_sessions SET revoked_at = now()
+		WHERE tenant_id = $1::uuid AND installation_id = $2::uuid AND revoked_at IS NULL`, tenantID, installationID)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
 // ListExtensionWebhooks 返回当前租户指定 installation 的 Webhook 订阅摘要（不查询、不返回 secret）。
 func (s *Service) ListExtensionWebhooks(ctx context.Context, installationID string) ([]WebhookSubscriptionSummary, error) {
 	tenantID := tenant.FromContext(ctx)

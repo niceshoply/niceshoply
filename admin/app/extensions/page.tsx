@@ -1,10 +1,12 @@
 'use client';
-// spec: UC-ADMIN-003, UC-ADMIN-004
-import { useCallback, useEffect, useState } from 'react';
+// spec: UC-ADMIN-003, UC-ADMIN-004, UC-ADMIN-006
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ExtensionPackageForm } from '@/components/ExtensionPackageForm';
 import type { ApiResult } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { parseMarketInstallQuery } from '@/lib/market';
 import {
   EXTENSION_STATUSES,
   authorizeExtensionOAuth,
@@ -132,6 +134,16 @@ function packageSuccessText(prefix: string, res: ExtensionPackageResult): string
 }
 
 export default function AdminExtensionsPage() {
+  // useSearchParams 在静态预渲染页面上需处于 Suspense 边界内（Next.js App Router 要求）。
+  return (
+    <Suspense fallback={<p className="muted">加载中…</p>}>
+      <AdminExtensionsInner />
+    </Suspense>
+  );
+}
+
+function AdminExtensionsInner() {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<ExtensionInstallation[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'' | ExtensionStatus>('');
@@ -198,6 +210,18 @@ export default function AdminExtensionsPage() {
   useEffect(() => {
     void loadPage(null, statusFilter);
   }, [loadPage, statusFilter]);
+
+  // 应用市场跳转预填：/extensions?market_listing_id=…&market_version=… 打开「从包安装」并预选 market 来源。
+  const marketPrefillApplied = useRef(false);
+  useEffect(() => {
+    if (marketPrefillApplied.current) return;
+    marketPrefillApplied.current = true;
+    const prefill = parseMarketInstallQuery(searchParams);
+    if (!prefill.listingId) return;
+    setPkgDraft({ ...emptyPackageDraft('market'), marketListingId: prefill.listingId, marketVersion: prefill.version });
+    setPkgFormError(null);
+    setShowPanel('package');
+  }, [searchParams]);
 
   // Escape 关闭所有弹层
   useEffect(() => {
@@ -667,6 +691,7 @@ export default function AdminExtensionsPage() {
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1>扩展</h1>
         <div className="row">
+          <a href="/market">应用市场</a>
           <a href="/extensions/publisher-keys">发布者公钥</a>
         </div>
       </div>
@@ -774,7 +799,7 @@ export default function AdminExtensionsPage() {
         <form className="card" onSubmit={submitPackageInstall}>
           <h3 style={{ marginTop: 0 }}>从包安装</h3>
           <p className="muted" style={{ marginTop: 0 }}>
-            支持本地目录、服务器 ZIP、Git、本地 Registry 或直接上传 ZIP。sidecar/wasm 包默认必须提供有效 Ed25519 签名，
+            支持本地目录、服务器 ZIP、Git、本地 Registry、应用市场（market）或直接上传 ZIP。sidecar/wasm 包默认必须提供有效 Ed25519 签名，
             remote 包无签名要求（not_required）；同 plugin_id 已安装其它版本会返回 409，请改用行内「升级」。
           </p>
           <ExtensionPackageForm

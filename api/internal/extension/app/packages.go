@@ -885,9 +885,9 @@ func (s *PackageService) upgradePrepared(ctx context.Context, installationID str
 		if err != nil {
 			return err
 		}
-		// 与 installation/令牌更新同一事务内同步 Webhook 订阅与 Admin Slot session：
-		// enabled 按新 manifest 重建/更新/停用订阅并轮换 secret；installed/disabled 则停用订阅、取消未完成投递并撤销 slot session。
-		webhookSynced, deactivatedWebhooks, cancelledDeliveries, revokedSlotSessions, err := s.syncPackageWebhookStateTx(ctx, q, tenantID, updated)
+		// 与 installation/令牌更新同一事务内同步 Webhook 订阅与 Admin Slot / Theme Block session：
+		// enabled 按新 manifest 重建/更新/停用订阅并轮换 secret；installed/disabled 则停用订阅、取消未完成投递并撤销两类 session。
+		webhookSynced, deactivatedWebhooks, cancelledDeliveries, revokedSlotSessions, revokedThemeBlockSessions, err := s.syncPackageWebhookStateTx(ctx, q, tenantID, updated)
 		if err != nil {
 			return err
 		}
@@ -899,6 +899,7 @@ func (s *PackageService) upgradePrepared(ctx context.Context, installationID str
 			"granted_explicit": explicitGrant, "revoked_tokens": tagTokens.RowsAffected(),
 			"webhook_subscriptions": webhookSynced, "deactivated_webhooks": deactivatedWebhooks,
 			"cancelled_deliveries": cancelledDeliveries, "revoked_slot_sessions": revokedSlotSessions,
+			"revoked_theme_block_sessions": revokedThemeBlockSessions,
 		}); err != nil {
 			return err
 		}
@@ -998,9 +999,9 @@ func (s *PackageService) Rollback(ctx context.Context, installationID string, gr
 		if err != nil {
 			return err
 		}
-		// 与 installation/令牌恢复同一事务内同步 Webhook 订阅与 Admin Slot session：
-		// 目标状态 enabled 按目标 manifest 重建/更新/停用订阅并轮换 secret；installed/disabled 则停用订阅、取消未完成投递并撤销 slot session。
-		webhookSynced, deactivatedWebhooks, cancelledDeliveries, revokedSlotSessions, err := s.syncPackageWebhookStateTx(ctx, q, tenantID, updated)
+		// 与 installation/令牌恢复同一事务内同步 Webhook 订阅与 Admin Slot / Theme Block session：
+		// 目标状态 enabled 按目标 manifest 重建/更新/停用订阅并轮换 secret；installed/disabled 则停用订阅、取消未完成投递并撤销两类 session。
+		webhookSynced, deactivatedWebhooks, cancelledDeliveries, revokedSlotSessions, revokedThemeBlockSessions, err := s.syncPackageWebhookStateTx(ctx, q, tenantID, updated)
 		if err != nil {
 			return err
 		}
@@ -1012,6 +1013,7 @@ func (s *PackageService) Rollback(ctx context.Context, installationID string, gr
 			"granted_explicit": explicitGrant, "revoked_tokens": tagTokens.RowsAffected(),
 			"webhook_subscriptions": webhookSynced, "deactivated_webhooks": deactivatedWebhooks,
 			"cancelled_deliveries": cancelledDeliveries, "revoked_slot_sessions": revokedSlotSessions,
+			"revoked_theme_block_sessions": revokedThemeBlockSessions,
 		}); err != nil {
 			return err
 		}
@@ -1027,24 +1029,30 @@ func (s *PackageService) Rollback(ctx context.Context, installationID string, gr
 	return out, nil
 }
 
-// syncPackageWebhookStateTx 在升级/回滚事务内根据 installation 的目标状态同步扩展 Webhook 订阅与 Admin Slot session。
+// syncPackageWebhookStateTx 在升级/回滚事务内根据 installation 的目标状态同步扩展 Webhook 订阅、
+// Admin Slot session 与 Theme Block session。
 //   - enabled：与 enable 语义一致，按当前 manifest 同步订阅（新增/更新/停用多余订阅、轮换 secret、更新 url/event_types）；
 //     若目标 manifest 不再声明 webhooks[]，syncExtensionWebhooksTx 会停用该 installation 的全部扩展订阅并取消未完成投递。
-//   - installed / disabled：停用全部扩展订阅，pending/retrying 投递置 dead（subscription_disabled），并撤销未撤销的 slot session。
-func (s *PackageService) syncPackageWebhookStateTx(ctx context.Context, q db.Querier, tenantID string, inst *Installation) (synced int, deactivated, cancelled, revoked int64, err error) {
+//   - installed / disabled：停用全部扩展订阅，pending/retrying 投递置 dead（subscription_disabled），
+//     并撤销未撤销的 slot session 与 theme block session。
+func (s *PackageService) syncPackageWebhookStateTx(ctx context.Context, q db.Querier, tenantID string, inst *Installation) (synced int, deactivated, cancelled, revokedSlot, revokedThemeBlock int64, err error) {
 	if inst.Status == domain.StatusEnabled {
 		synced, err = syncExtensionWebhooksTx(ctx, q, tenantID, inst)
-		return synced, 0, 0, 0, err
+		return synced, 0, 0, 0, 0, err
 	}
 	deactivated, cancelled, err = deactivateExtensionWebhooksTx(ctx, q, tenantID, inst.ID)
 	if err != nil {
-		return 0, deactivated, cancelled, 0, err
+		return 0, deactivated, cancelled, 0, 0, err
 	}
-	revoked, err = revokeSlotSessionsTx(ctx, q, tenantID, inst.ID)
+	revokedSlot, err = revokeSlotSessionsTx(ctx, q, tenantID, inst.ID)
 	if err != nil {
-		return 0, deactivated, cancelled, 0, err
+		return 0, deactivated, cancelled, 0, 0, err
 	}
-	return 0, deactivated, cancelled, revoked, nil
+	revokedThemeBlock, err = revokeThemeBlockSessionsTx(ctx, q, tenantID, inst.ID)
+	if err != nil {
+		return 0, deactivated, cancelled, revokedSlot, 0, err
+	}
+	return 0, deactivated, cancelled, revokedSlot, revokedThemeBlock, nil
 }
 
 func scanVersion(row pgx.Row) (*PackageVersion, error) {

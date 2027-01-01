@@ -69,11 +69,14 @@ func validThemeJSON(id, version string) []byte {
 }`)
 }
 
+// minimalSettingsSchemaJSON 最小合法 settings_schema（theme-settings.schema.json 要求 additionalProperties===false）。
+const minimalSettingsSchemaJSON = `{"type":"object","additionalProperties":false,"properties":{}}`
+
 // minimalThemeEntries 返回可通过静态校验的最小普通主题文件集合（索引前缀可选）。
 func minimalThemeEntries(prefix string) []zipEntry {
 	return []zipEntry{
 		{name: prefix + "theme.json", data: validThemeJSON("com.example.minimal", "1.0.0")},
-		{name: prefix + "config/settings_schema.json", data: []byte(`{"type":"object","additionalProperties":false,"properties":{}}`)},
+		{name: prefix + "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 		{name: prefix + "templates/index.json", data: []byte(`{"template":"index","sections":{},"order":[]}`)},
 		{name: prefix + "locales/en.default.json", data: []byte(`{"title":"Hello"}`)},
 	}
@@ -224,7 +227,7 @@ func TestParseOrdinaryThemeZip(t *testing.T) {
 func TestParseArtifactChecksumAndManifestChecks(t *testing.T) {
 	files := map[string][]byte{
 		"theme.json":                  validThemeJSON("com.example.art", "2.0.0"),
-		"config/settings_schema.json": []byte(`{"type":"object","properties":{}}`),
+		"config/settings_schema.json": []byte(minimalSettingsSchemaJSON),
 		"templates/index.json":        []byte(`{"template":"index","sections":{},"order":[]}`),
 		"locales/en.default.json":     []byte(`{"t":"x"}`),
 	}
@@ -301,7 +304,7 @@ func TestParseRejectsUnsafeAndInvalidZips(t *testing.T) {
 		{"malformed", []byte("not a zip"), "malformed zip"},
 		{"empty", []byte{}, "empty file"},
 		{"missing theme.json", buildZip(t, []zipEntry{
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "templates/index.json", data: []byte(`{}`)},
 			{name: "locales/en.default.json", data: []byte(`{}`)},
 		}), "theme.json must be at archive root"},
@@ -326,24 +329,24 @@ func TestParseRejectsUnsafeAndInvalidZips(t *testing.T) {
 		{"locales bad json", withExtra(zipEntry{name: "locales/zh-CN.json", data: []byte("[]")}), "invalid JSON"},
 		{"missing locales", buildZip(t, []zipEntry{
 			{name: "theme.json", data: validThemeJSON("com.example.minimal", "1.0.0")},
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "templates/index.json", data: []byte(`{}`)},
 		}), "locales/"},
 		{"missing default en locale", buildZip(t, []zipEntry{
 			{name: "theme.json", data: validThemeJSON("com.example.minimal", "1.0.0")},
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "templates/index.json", data: []byte(`{}`)},
 			{name: "locales/zh-CN.json", data: []byte(`{}`)},
 		}), "default locale file is required"},
 		{"manifest locales missing en", buildZip(t, []zipEntry{
 			{name: "theme.json", data: []byte(strings.Replace(string(validThemeJSON("com.example.minimal", "1.0.0")), `"locales": ["en"]`, `"locales": ["zh-CN"]`, 1))},
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "templates/index.json", data: []byte(`{}`)},
 			{name: "locales/en.default.json", data: []byte(`{}`)},
 		}), `must include "en"`},
 		{"missing templates", buildZip(t, []zipEntry{
 			{name: "theme.json", data: validThemeJSON("com.example.minimal", "1.0.0")},
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "locales/en.default.json", data: []byte(`{}`)},
 		}), "templates/"},
 		{"missing settings schema", buildZip(t, []zipEntry{
@@ -353,13 +356,13 @@ func TestParseRejectsUnsafeAndInvalidZips(t *testing.T) {
 		}), "config/settings_schema.json"},
 		{"bad theme id", buildZip(t, []zipEntry{
 			{name: "theme.json", data: validThemeJSON("Bad_ID", "1.0.0")},
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "templates/index.json", data: []byte(`{}`)},
 			{name: "locales/en.default.json", data: []byte(`{}`)},
 		}), "reverse-domain"},
 		{"bad semver", buildZip(t, []zipEntry{
 			{name: "theme.json", data: validThemeJSON("com.example.minimal", "1.0")},
-			{name: "config/settings_schema.json", data: []byte(`{}`)},
+			{name: "config/settings_schema.json", data: []byte(minimalSettingsSchemaJSON)},
 			{name: "templates/index.json", data: []byte(`{}`)},
 			{name: "locales/en.default.json", data: []byte(`{}`)},
 		}), "SemVer"},

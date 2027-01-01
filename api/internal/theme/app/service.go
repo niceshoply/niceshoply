@@ -688,6 +688,94 @@ func normalizeSettingsObject(raw json.RawMessage, defaultEmpty bool) (json.RawMe
 	return json.RawMessage(append([]byte(nil), buf.Bytes()...)), nil
 }
 
+// settingsAssetCheckerFromDigests 按版本文件清单判断 image 设置引用的资源是否存在（不再读取对象存储）。
+func settingsAssetCheckerFromDigests(files []domain.FileDigest) func(rel string) bool {
+	paths := make(map[string]struct{}, len(files))
+	for _, f := range files {
+		paths[f.Path] = struct{}{}
+	}
+	return func(rel string) bool {
+		_, ok := paths[rel]
+		return ok
+	}
+}
+
+// settingsAssetCheckerFromFiles 按已读回的版本文件树判断 image 设置引用的资源是否存在。
+func settingsAssetCheckerFromFiles(files map[string][]byte) func(rel string) bool {
+	return func(rel string) bool {
+		_, ok := files[rel]
+		return ok
+	}
+}
+
+// validateSettingsDataAgainstSchema 按目标版本的 config/settings_schema.json 深度校验 settings_data
+// （字段类型/范围/HTML/URL/图片资源存在性/未知 key），失败返回 400 VALIDATION_FAILED，
+// details 列出 settings_data.<key>（schema 自身异常时列出 config/settings_schema.json...）。
+func validateSettingsDataAgainstSchema(schemaBytes []byte, settingsData json.RawMessage, hasAsset func(rel string) bool) error {
+	data := map[string]any{}
+	if len(bytes.TrimSpace(settingsData)) > 0 {
+		if err := json.Unmarshal(settingsData, &data); err != nil || data == nil {
+			return &apperr.Error{
+				Code: apperr.CodeValidationFailed, Message: "request validation failed",
+				Details: []apperr.Detail{{Field: "settings_data", Reason: "must be a JSON object"}}, Status: 400,
+			}
+		}
+	}
+	issues := domain.ValidateSettings(schemaBytes, data, hasAsset, domain.SettingsSchemaPath, "settings_data")
+	if len(issues) == 0 {
+		return nil
+	}
+	details := make([]apperr.Detail, 0, len(issues))
+	for _, issue := range issues {
+		details = append(details, apperr.Detail{Field: issue.Field, Reason: issue.Reason})
+	}
+	return &apperr.Error{Code: apperr.CodeValidationFailed, Message: "settings_data validation failed", Details: details, Status: 400}
+}
+
+// loadVersionFile 从对象存储读取版本登记的单个文件并校验大小与 SHA-256（用于按目标版本 settings_schema 校验 settings_data，
+// 避免为预览等入口读回全部文件）。文件未登记/缺失/内容被篡改返回 409 THEME_CHECKSUM_MISMATCH；存储故障返回 503。
+func (s *Service) loadVersionFile(ctx context.Context, tenantID, themeKey string, rec *versionRecord, rel string) ([]byte, error) {
+	var expected *domain.FileDigest
+	for i := range rec.Stored.Files {
+		if rec.Stored.Files[i].Path == rel {
+			expected = &rec.Stored.Files[i]
+			break
+		}
+	}
+	if expected == nil {
+		return nil, themeErr(CodeThemeChecksumMismatch, 409, "stored theme manifest is missing "+rel)
+	}
+	key := objstore.TenantPrefix(tenantID) + "themes/" + themeKey + "/" + rec.Version + "/" + rel
+	if err := objstore.ValidateKey(key); err != nil {
+		return nil, themeErr(CodeThemeChecksumMismatch, 409, "stored theme file path is invalid")
+	}
+	rc, _, err := s.Store.Get(ctx, key)
+	if err != nil {
+		if errors.Is(err, objstore.ErrNotFound) {
+			return nil, themeErr(CodeThemeChecksumMismatch, 409, "theme object is missing from storage")
+		}
+		return nil, themeErr(CodeThemeStorageUnavailable, 503, "theme object storage is unavailable")
+	}
+	data, readErr := io.ReadAll(io.LimitReader(rc, domain.MaxFileBytes+1))
+	_ = rc.Close()
+	if readErr != nil {
+		return nil, themeErr(CodeThemeStorageUnavailable, 503, "failed to read theme object")
+	}
+	if int64(len(data)) != expected.Size || domain.SHA256Hex(data) != expected.SHA256 {
+		return nil, themeErr(CodeThemeChecksumMismatch, 409, "theme object content was modified")
+	}
+	return data, nil
+}
+
+// validateVersionSettings 按版本完整文件树中的 settings_schema.json 校验 settings_data（Activate/Rollback 复用已读回文件）。
+func validateVersionSettings(files map[string][]byte, settingsData json.RawMessage) error {
+	schemaBytes, ok := files[domain.SettingsSchemaPath]
+	if !ok {
+		return themeErr(CodeThemeChecksumMismatch, 409, "stored theme is missing settings schema")
+	}
+	return validateSettingsDataAgainstSchema(schemaBytes, settingsData, settingsAssetCheckerFromFiles(files))
+}
+
 func (s *Service) findVersion(ctx context.Context, tenantID, themeID, version string) (string, string, error) {
 	var id, checksum string
 	err := s.D.Q(ctx).QueryRow(ctx, `SELECT id::text, checksum FROM theme.theme_versions
@@ -743,6 +831,25 @@ func (s *Service) Preview(ctx context.Context, themeID, version string, settings
 		}
 		versionID, checksum, err := s.findVersion(txCtx, tenantID, themeID, version)
 		if err != nil {
+			return err
+		}
+		// settings_data 深度校验：读取目标版本的 config/settings_schema.json（单文件 + 摘要校验），
+		// image 字段按版本文件清单判断资源存在性（不读回全部文件）。
+		rec, err := s.loadVersionRecord(txCtx, tenantID, versionID)
+		if err != nil {
+			if db.IsNoRows(err) {
+				return apperr.NotFound("theme version not found")
+			}
+			return err
+		}
+		if rec.ThemeID != themeID || rec.Version != version || rec.Checksum != checksum {
+			return themeErr(CodeThemeChecksumMismatch, 409, "theme version record mismatch")
+		}
+		schemaBytes, err := s.loadVersionFile(txCtx, tenantID, themeKey, rec, domain.SettingsSchemaPath)
+		if err != nil {
+			return err
+		}
+		if err := validateSettingsDataAgainstSchema(schemaBytes, settings, settingsAssetCheckerFromDigests(rec.Stored.Files)); err != nil {
 			return err
 		}
 		p := &ThemePointer{
@@ -874,7 +981,12 @@ func (s *Service) Activate(ctx context.Context, themeID, version string, setting
 		if rec.ThemeID != themeID || rec.Version != version {
 			return themeErr(CodeThemeChecksumMismatch, 409, "theme version record mismatch")
 		}
-		if _, err := s.loadVersionFiles(txCtx, tenantID, themeKey, rec, checksum); err != nil {
+		files, err := s.loadVersionFiles(txCtx, tenantID, themeKey, rec, checksum)
+		if err != nil {
+			return err
+		}
+		// settings_data 深度校验（目标版本完整文件树已在内存中）：image 字段按版本文件树判断存在性。
+		if err := validateVersionSettings(files, settings); err != nil {
 			return err
 		}
 
@@ -966,8 +1078,16 @@ func (s *Service) Rollback(ctx context.Context, settingsData json.RawMessage, ac
 		if rec.ThemeID != prev.ThemeID || rec.Version != prev.Version || rec.Checksum != prev.Checksum {
 			return themeErr(CodeThemeChecksumMismatch, 409, "previous theme version record mismatch")
 		}
-		if _, err := s.loadVersionFiles(txCtx, tenantID, prev.ThemeKey, rec, prev.Checksum); err != nil {
+		prevFiles, err := s.loadVersionFiles(txCtx, tenantID, prev.ThemeKey, rec, prev.Checksum)
+		if err != nil {
 			return err
+		}
+		// 请求带 settings_data 覆盖时，按 previous 版本（即将成为 active）的 schema 深度校验；
+		// 省略时恢复 previous 指针保存的快照（写指针时已校验，不再重复校验）。
+		if len(override) > 0 {
+			if err := validateVersionSettings(prevFiles, override); err != nil {
+				return err
+			}
 		}
 
 		restoredSettings := prev.SettingsData

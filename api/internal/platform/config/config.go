@@ -3,6 +3,7 @@ package config
 
 import (
 	"encoding/base64"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -40,7 +41,8 @@ type Config struct {
 	// RedisKeyPrefix 为非租户级 key 的全局命名空间；租户级 key 统一使用 t:{tenant_id}: 前缀（ADR-012/ADR-021）。
 	RedisKeyPrefix string
 
-	// S3 兼容对象存储（ADR-021 c）。S3Bucket 为空或 S3Endpoint 为空时禁用 S3 适配（回退本地存储）。
+	// S3 兼容对象存储（ADR-021 c）。S3Bucket 与 S3Endpoint 同时为空时禁用 S3 适配（回退本地存储）；
+	// 同时非空时启用；仅设置其一时 Validate() 返回错误（DEBT-M2-014，避免半配置静默回退）。
 	S3Endpoint     string
 	S3Region       string
 	S3Bucket       string
@@ -188,6 +190,24 @@ func decodeBase64Key32(v string) []byte {
 
 // IsProduction 判断生产环境。
 func (c Config) IsProduction() bool { return c.Env == "production" }
+
+// Validate 校验配置的一致性约束（由组合根 server.New 在装配前调用）。
+//
+// 当前校验项：S3 兼容对象存储必须完整配置（DEBT-M2-014）——
+//   - S3Endpoint 与 S3Bucket 同时为空 = 禁用 S3（回退本地存储）；
+//   - S3Endpoint 与 S3Bucket 同时非空 = 启用 S3；
+//   - 仅配置其一（半配置）返回明确错误，避免静默回退本地存储造成部署与预期不符。
+//
+// 注意：platform/objstore.New 仍保持原有"两者非空才走 S3，否则本地回退"的兼容语义，
+// 半配置拒绝只在配置/装配层生效。
+func (c Config) Validate() error {
+	endpoint := strings.TrimSpace(c.S3Endpoint)
+	bucket := strings.TrimSpace(c.S3Bucket)
+	if (endpoint == "") != (bucket == "") {
+		return errors.New("S3_ENDPOINT 与 S3_BUCKET 必须同时配置（两者都为空表示禁用 S3，都非空表示启用）")
+	}
+	return nil
+}
 
 func splitCSV(s string) []string {
 	var out []string

@@ -24,26 +24,26 @@ type FieldError struct {
 
 // Manifest 是 Plugin Manifest v1 的 Go 表示（仅包含宿主使用的字段；未知字段由 JSON Schema 拒绝）。
 type Manifest struct {
-	SchemaVersion   string            `json:"schemaVersion"`
-	ID              string            `json:"id"`
-	Name            string            `json:"name"`
-	Description     string            `json:"description"`
-	Vendor          string            `json:"vendor"`
-	Version         string            `json:"version"`
-	License         string            `json:"license"`
-	Compatibility   Compatibility     `json:"compatibility"`
-	Runtime         Runtime           `json:"runtime"`
-	Capabilities    []string          `json:"capabilities"`
-	Hooks           []Hook            `json:"hooks,omitempty"`
-	Webhooks        []WebhookSpec     `json:"webhooks,omitempty"`
-	SettingsSchema  map[string]any    `json:"settingsSchema,omitempty"`
-	AdminUI         []AdminUISpec     `json:"adminUi,omitempty"`
-	ThemeExtensions []json.RawMessage `json:"themeExtensions,omitempty"`
-	Data            *DataSpec         `json:"data,omitempty"`
-	OAuth           *OAuthSpec        `json:"oauth,omitempty"`
-	Signature       string            `json:"signature,omitempty"`
-	Checksum        string            `json:"checksum,omitempty"`
-	Changelog       string            `json:"changelog,omitempty"`
+	SchemaVersion   string               `json:"schemaVersion"`
+	ID              string               `json:"id"`
+	Name            string               `json:"name"`
+	Description     string               `json:"description"`
+	Vendor          string               `json:"vendor"`
+	Version         string               `json:"version"`
+	License         string               `json:"license"`
+	Compatibility   Compatibility        `json:"compatibility"`
+	Runtime         Runtime              `json:"runtime"`
+	Capabilities    []string             `json:"capabilities"`
+	Hooks           []Hook               `json:"hooks,omitempty"`
+	Webhooks        []WebhookSpec        `json:"webhooks,omitempty"`
+	SettingsSchema  map[string]any       `json:"settingsSchema,omitempty"`
+	AdminUI         []AdminUISpec        `json:"adminUi,omitempty"`
+	ThemeExtensions []ThemeExtensionSpec `json:"themeExtensions,omitempty"`
+	Data            *DataSpec            `json:"data,omitempty"`
+	OAuth           *OAuthSpec           `json:"oauth,omitempty"`
+	Signature       string               `json:"signature,omitempty"`
+	Checksum        string               `json:"checksum,omitempty"`
+	Changelog       string               `json:"changelog,omitempty"`
 }
 
 // Compatibility 兼容性声明。
@@ -320,6 +320,7 @@ func validateManifestSemantics(m *Manifest) []FieldError {
 		}
 	}
 	errs = append(errs, validateWebhooksAndAdminUI(m)...)
+	errs = append(errs, validateThemeExtensions(m)...)
 	return errs
 }
 

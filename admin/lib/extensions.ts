@@ -4,6 +4,7 @@
 import { api, API_BASE, getAdminToken, idemKey, type ApiResult } from './api';
 import { mergeUniquePage, normalizeNextCursor, withQuery, type PageResponse } from './pagination';
 import { formatBytes, redirectToLogin } from './media';
+import { buildMarketPackageRequest, isSemVer, isUuid } from './market';
 
 // ---------------------------------------------------------------------------
 // 类型（与 niceshoply-shared/contracts/openapi/niceshoply-admin-v1.yaml 对齐）
@@ -64,7 +65,7 @@ export interface ExtensionWebhookList {
   items: ExtensionWebhook[];
 }
 
-export const EXTENSION_SOURCE_TYPES = ['local_dir', 'zip_file', 'git', 'registry'] as const;
+export const EXTENSION_SOURCE_TYPES = ['local_dir', 'zip_file', 'git', 'registry', 'market'] as const;
 export type ExtensionSourceType = (typeof EXTENSION_SOURCE_TYPES)[number];
 // 管理端表单的「来源」选择：上传 ZIP 走独立的 multipart 端点。
 export type ExtensionPackageSourceChoice = ExtensionSourceType | 'upload';
@@ -77,6 +78,9 @@ export interface ExtensionPackageRequest {
   subdir?: string;
   id?: string;
   version?: string;
+  // Market 在线来源（RFC-2027-008，契约 ExtensionPackageRequest）：source_type=market 时 market_listing_id 必填 UUID。
+  market_listing_id?: string;
+  market_version?: string;
   allow_unsigned?: boolean;
   signature?: string;
   granted_capabilities?: string[];
@@ -97,7 +101,7 @@ export interface ExtensionPackageResult {
 }
 
 export type ExtensionVersionStatus = 'active' | 'previous' | 'archived';
-export type ExtensionVersionSourceType = 'local_dir' | 'zip_file' | 'git' | 'registry' | 'manifest';
+export type ExtensionVersionSourceType = 'local_dir' | 'zip_file' | 'git' | 'registry' | 'manifest' | 'market';
 
 export interface ExtensionVersion {
   id: string;
@@ -288,6 +292,8 @@ export function sourceTypeLabel(sourceType: string): string {
       return '本地 Registry（registry）';
     case 'manifest':
       return 'Manifest 直装（manifest）';
+    case 'market':
+      return '应用市场（market）';
     default:
       return sourceType;
   }
@@ -527,6 +533,9 @@ export interface PackageSourceDraft {
   subdir: string;
   id: string;
   version: string;
+  // Market 在线来源（source_type=market）：market_listing_id 必填 UUID；market_version 可选 SemVer。
+  marketListingId: string;
+  marketVersion: string;
   allowUnsigned: boolean;
   signature: string;
   // 逗号或空白分隔的能力列表；留空表示省略 granted_capabilities。
@@ -542,6 +551,8 @@ export function emptyPackageDraft(sourceType: ExtensionPackageSourceChoice = 'lo
     subdir: '',
     id: '',
     version: '',
+    marketListingId: '',
+    marketVersion: '',
     allowUnsigned: false,
     signature: '',
     grantedCapabilities: '',
@@ -591,6 +602,14 @@ export function validatePackageDraft(draft: PackageSourceDraft): string | null {
     if (!PLUGIN_ID_PATTERN.test(id)) return '扩展 id 必须是反向域名风格的小写标识（如 com.example.demo）';
     const ver = draft.version.trim();
     if (ver && !SEMVER_PATTERN.test(ver)) return 'version 必须是合法 SemVer（如 1.0.0），或留空选择最新版本';
+  } else if (src === 'market') {
+    const listingId = draft.marketListingId.trim();
+    if (!listingId) return '请填写 Market 条目 ID（market_listing_id，UUID）';
+    if (!isUuid(listingId)) return 'market_listing_id 必须是合法 UUID（可在「应用市场」页获取）';
+    const marketVersion = draft.marketVersion.trim();
+    if (marketVersion && !isSemVer(marketVersion)) {
+      return 'market_version 必须是合法 SemVer（如 1.0.0），或留空选择兼容最高版本';
+    }
   } else if (src !== 'upload') {
     return '未知的包来源类型';
   }
@@ -607,6 +626,7 @@ export function validatePackageDraft(draft: PackageSourceDraft): string | null {
  * - local_dir / zip_file：path；
  * - git：url + 可选 ref/subdir；
  * - registry：id + 可选 version；
+ * - market：market_listing_id + 可选 market_version（复用 lib/market.ts 的 buildMarketPackageRequest）；
  * 公共可选字段：allow_unsigned（仅 true 时发送）、signature、granted_capabilities。
  * upload 来源走 multipart 上传端点，不调用本函数。
  */
@@ -628,6 +648,10 @@ export function buildPackageRequest(draft: PackageSourceDraft): ExtensionPackage
     req.id = draft.id.trim();
     const ver = draft.version.trim();
     if (ver) req.version = ver;
+  } else if (src === 'market') {
+    const market = buildMarketPackageRequest(draft.marketListingId, draft.marketVersion);
+    if (market.market_listing_id) req.market_listing_id = market.market_listing_id;
+    if (market.market_version) req.market_version = market.market_version;
   }
   if (draft.allowUnsigned) req.allow_unsigned = true;
   const sig = draft.signature.trim();

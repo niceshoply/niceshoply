@@ -585,19 +585,31 @@ func validatePackageFiles(files map[string][]byte) []Issue {
 		issues = append(issues, Issue{Field: field, Reason: reason})
 	}
 
-	// config/settings_schema.json 必需且为 JSON 对象。
-	if raw, ok := files["config/settings_schema.json"]; !ok {
+	// config/settings_schema.json 必需：JSON 对象，且按 theme-kit theme-settings.schema.json 校验结构
+	// （type=="object"、additionalProperties===false、properties 字段定义与 default 合法性）。
+	// config/settings_data.json 可选：存在时须为 JSON 对象，并在 schema 合法时按其深度校验
+	// （字段类型/范围/HTML/URL/图片资源存在性/未知 key；image 资源按包内文件判断存在）。
+	hasAsset := func(rel string) bool {
+		_, ok := files[rel]
+		return ok
+	}
+	schemaRaw, hasSchema := files["config/settings_schema.json"]
+	var settingsSchema *SettingsSchema
+	var schemaIssues []Issue
+	if !hasSchema {
 		add("config/settings_schema.json", "required file is missing")
 	} else {
-		var obj map[string]any
-		if err := json.Unmarshal(raw, &obj); err != nil {
-			add("config/settings_schema.json", "invalid JSON")
-		}
+		settingsSchema, schemaIssues = ValidateSettingsSchemaShape(schemaRaw, hasAsset)
+		issues = append(issues, schemaIssues...)
 	}
-	if raw, ok := files["config/settings_data.json"]; ok {
-		var obj map[string]any
-		if err := json.Unmarshal(raw, &obj); err != nil {
+	if dataRaw, ok := files["config/settings_data.json"]; ok {
+		var dataVal any
+		if err := json.Unmarshal(dataRaw, &dataVal); err != nil {
 			add("config/settings_data.json", "invalid JSON")
+		} else if dataObj, isObj := dataVal.(map[string]any); !isObj || dataObj == nil {
+			add("config/settings_data.json", "must be a JSON object")
+		} else if hasSchema && len(schemaIssues) == 0 {
+			issues = append(issues, ValidateSettingsData(settingsSchema, dataObj, hasAsset, "config/settings_data.json")...)
 		}
 	}
 

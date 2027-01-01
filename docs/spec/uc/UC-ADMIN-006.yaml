@@ -1,0 +1,81 @@
+id: UC-ADMIN-006
+title: Admin 后台应用市场界面：Market 条目浏览（type 筛选/关键词搜索/游标加载更多/空态与 MARKET_UNAVAILABLE 中文提示）、主题市场安装（POST /api/admin/v1/themes/market，201/200 幂等且不自动激活）与扩展市场安装（ExtensionPackageForm 新增 market 来源，/extensions 按查询参数预填）
+requirement: [REQ-MARKET-005, REQ-MARKET-006, REQ-NICESHOPLY-053, REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+given:
+  - 管理员已登录并持有 extensions:manage 或 themes:manage 任一权限（/market 页面可访问）；主题市场安装需要 themes:manage，扩展安装/升级需要 extensions:install
+  - 后端已实现 GET /api/admin/v1/market/listings（items/next_cursor）、POST /api/admin/v1/themes/market（ThemeVersion，201/200，不自动激活）与扩展包 source_type=market（RFC-2027-008）
+  - 契约 ThemeMarketInstallRequest 的 market_listing_id 与 version 均必填（无 market_version/activate 字段）；ExtensionPackageRequest 的 source_type=market 时 market_listing_id 必填 UUID、market_version 可选 SemVer
+  - Market 条目示例：plugin 条目 W37 Pay（latest_version=1.2.0）与 theme 条目 W37 Theme（latest_version 可为 null）
+when:
+  - 管理员在 /market 选择类型筛选（plugin/theme）或输入关键词并提交搜索，点击「加载更多」按 next_cursor 翻页
+  - API 返回 200（items 为空或有数据、next_cursor 为空串或游标）、503 MARKET_UNAVAILABLE（未配置 MARKET_BASE_URL/不可达）、429 RATE_LIMITED、400 VALIDATION_FAILED（details 标明字段）、401 AUTH_UNAUTHENTICATED
+  - 管理员对 theme 条目点击「安装主题」，在弹层填写/确认 version（SemVer）后提交，API 返回 201 新安装或 200 幂等；或返回 404 MARKET_LISTING_NOT_FOUND / 409 THEME_CHECKSUM_MISMATCH / 503 MARKET_UNAVAILABLE
+  - 管理员在弹层提交非法 market_listing_id（非 UUID）或非法 version（非 SemVer），或输入超过 200 字符的关键词
+  - 管理员对 plugin 条目点击「安装扩展」跳转到 /extensions?market_listing_id=...&market_version=...，扩展页按查询参数预填「从包安装」的 market 来源
+  - 管理员在 /extensions 或 /themes 的「从市场安装主题」表单填写 market_listing_id/market_version 提交
+then:
+  - listMarketListings 以 GET /api/admin/v1/market/listings?type=&q=&limit=&cursor= 调用（空 type/q/cursor 不编码、q 去空白并 URL 编码、默认 limit 20 并按调用方传入值透传），200 时 items 归一为数组、next_cursor 空串/null 归一为 null；401 时 api() 清除本地管理员 token
+  - mergeMarketListings 复用 mergeUniquePage 按 id 去重保序拼接；页面空态按关键词/类型区分提示，错误态显示中文错误与「重试」按钮，加载中显示「加载中…」
+  - isMarketListingType 仅接受 plugin/theme；validateMarketSearchText 拦截超过 200 字符的关键词；validateMarketListLimit 按 Market 上限 50 校验 1..50 的整数（DEBT-M5-005）
+  - marketErrorMessage 把 MARKET_UNAVAILABLE、MARKET_LISTING_NOT_FOUND、VALIDATION_FAILED、VALIDATION_REQUIRED_FIELD、VALIDATION_INVALID_FORMAT、RATE_LIMITED、CONFLICT_DUPLICATE、CONFLICT_IDEMPOTENCY、CONFLICT_STATE、THEME_CHECKSUM_MISMATCH、THEME_STORAGE_UNAVAILABLE、EXT_PACKAGE_CHECKSUM_MISMATCH、EXT_PACKAGE_INVALID、EXT_UNSIGNED_NOT_ALLOWED、EXT_SIGNATURE_REQUIRED、EXT_SIGNATURE_INVALID、NOT_FOUND、AUTH_* 映射为中文并保留后端 message，details 拼成 field 与 reason 组成的字段清单；marketResultError 从 ApiResult 提取 code/message/details
+  - validateThemeMarketInstall 本地校验 UUID 与 SemVer（两项均必填），不通过时不发请求；buildThemeMarketInstallRequest 与 installThemeFromMarket 发送 POST /api/admin/v1/themes/market（JSON 仅含 market_listing_id 与 version，携带 Bearer 与 16..255 的 Idempotency-Key）；201 提示已从应用市场安装主题 theme_key@version（未自动激活），200 提示主题版本已存在（幂等）；安装后不自动激活，页面提供前往 /themes/{theme_id} 的链接
+  - buildMarketPackageRequest 生成 source_type=market 且含 market_listing_id、可选 market_version 的请求体（版本空白时省略）；validatePackageDraft 在 market 来源下拦截缺失/非 UUID 的 market_listing_id 与非 SemVer 的 market_version；buildPackageRequest 透传 market 字段且其它来源不携带 market 字段；ExtensionPackageForm 新增「应用市场（market）」来源与 market_listing_id/market_version 字段
+  - buildExtensionMarketLink 生成 /extensions?market_listing_id=...&market_version=...，parseMarketInstallQuery 从 URLSearchParams 解析并预填扩展「从包安装」表单；/themes 页新增「从市场安装主题」表单（listing id 与必填 version），成功后刷新主题列表与当前状态
+tests:
+  - path: niceshoply/admin/tests/market.test.ts
+    name: isMarketListingType 判定 plugin 与 theme 并拒绝其它值
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: isUuid 与 isSemVer 轻量校验合法与非法输入
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: marketListingTypeLabel 与 marketListingTypeBadgeClass 标注条目类型
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: validateMarketSearchText 与 validateMarketListLimit 校验关键词长度与 limit 上限
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: listMarketListings 构造 type/q/limit/cursor 查询串并规范化 next_cursor
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: mergeMarketListings 游标拼接按 id 去重并保持顺序
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: listMarketListings 映射 MARKET_UNAVAILABLE、RATE_LIMITED 与 VALIDATION_FAILED 错误
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: listMarketListings 遇到 401 清除本地管理员 token
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: buildMarketPackageRequest 构造 source_type=market 请求体并省略空版本
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: validateThemeMarketInstall 与 buildThemeMarketInstallRequest 校验 listing id 与版本
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: ExtensionPackageForm 的 market 来源经 buildPackageRequest 与 validatePackageDraft 校验
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: installThemeFromMarket 发送 POST JSON、Bearer 与幂等头到 themes/market
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: installThemeFromMarket 本地校验失败时不发请求
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: installThemeFromMarket 区分 201 新安装与 200 幂等返回并映射错误响应
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: themeMarketInstallMessage 区分 201 新安装与 200 幂等返回
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: marketErrorMessage 映射 Market 错误码为中文并保留后端 message 与 details
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: marketResultError 从错误响应体提取 code、message 与 details
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: buildExtensionMarketLink 与 parseMarketInstallQuery 生成并解析扩展预填参数
+    type: unit
+status: passing

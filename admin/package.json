@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/brands.test.js .test-dist/tests/media.test.js .test-dist/tests/extensions.test.js .test-dist/tests/slots.test.js .test-dist/tests/themes.test.js"
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/brands.test.js .test-dist/tests/media.test.js .test-dist/tests/extensions.test.js .test-dist/tests/slots.test.js .test-dist/tests/themes.test.js .test-dist/tests/market.test.js .test-dist/tests/network-connector.test.js"
   },
   "dependencies": {
     "next": "16.5.3",

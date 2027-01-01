@@ -2091,3 +2091,218 @@ entries:
     name: TestMarketClientErrorsAndLimits
     type: unit
   status: passing
+- uc: UC-EXT-049
+  requirement:
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-061
+  tests:
+  - path: niceshoply/api/internal/extension/domain/theme_extensions_test.go
+    name: TestThemeBlockSessionTokenAndValidation
+    type: unit
+  - path: niceshoply/api/tests/integration/extension_theme_block_session_test.go
+    name: TestExtensionThemeBlockSession
+    type: integration
+  status: passing
+- uc: UC-EXT-050
+  requirement:
+  - REQ-NICESHOPLY-061
+  tests:
+  - path: niceshoply/api/internal/extension/domain/theme_extensions_test.go
+    name: TestThemeExtensionManifestValidationRules
+    type: unit
+  status: passing
+- uc: UC-MEDIA-004
+  requirement:
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestMediaObjstoreS3UploadServeAndDelete
+    type: integration
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestMediaObjstoreS3UploadDBFailureCleansObject
+    type: integration
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestMediaLocalFallbackWithoutS3Config
+    type: integration
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestPutObjectUsesExpectedKeySizeAndMapsError
+    type: unit
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestReadObjectReturnsDataInfoAndMapsErrors
+    type: unit
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestCleanupStoredObjectDeletesWithTenantContext
+    type: unit
+  - path: niceshoply/api/internal/media/app/service_test.go
+    name: TestObjectETagFormatting
+    type: unit
+  status: passing
+- uc: UC-MEDIA-005
+  requirement:
+  - REQ-NICESHOPLY-017
+  tests:
+  - path: niceshoply/api/internal/platform/config/config_test.go
+    name: TestConfigValidateS3Config
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_test.go
+    name: TestLoadS3HalfConfigFailsValidate
+    type: unit
+  - path: niceshoply/api/tests/integration/media_objstore_test.go
+    name: TestServerAssemblyRejectsPartialS3Config
+    type: integration
+  status: passing
+- uc: UC-ADMIN-006
+  requirement:
+  - REQ-MARKET-005
+  - REQ-MARKET-006
+  - REQ-NICESHOPLY-053
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "isMarketListingType 判定 plugin 与 theme 并拒绝其它值"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "isUuid 与 isSemVer 轻量校验合法与非法输入"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "marketListingTypeLabel 与 marketListingTypeBadgeClass 标注条目类型"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "validateMarketSearchText 与 validateMarketListLimit 校验关键词长度与 limit 上限"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "listMarketListings 构造 type/q/limit/cursor 查询串并规范化 next_cursor"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "mergeMarketListings 游标拼接按 id 去重并保持顺序"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "listMarketListings 映射 MARKET_UNAVAILABLE、RATE_LIMITED 与 VALIDATION_FAILED 错误"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "listMarketListings 遇到 401 清除本地管理员 token"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "buildMarketPackageRequest 构造 source_type=market 请求体并省略空版本"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "validateThemeMarketInstall 与 buildThemeMarketInstallRequest 校验 listing id 与版本"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "ExtensionPackageForm 的 market 来源经 buildPackageRequest 与 validatePackageDraft 校验"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "installThemeFromMarket 发送 POST JSON、Bearer 与幂等头到 themes/market"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "installThemeFromMarket 本地校验失败时不发请求"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "installThemeFromMarket 区分 201 新安装与 200 幂等返回并映射错误响应"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "themeMarketInstallMessage 区分 201 新安装与 200 幂等返回"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "marketErrorMessage 映射 Market 错误码为中文并保留后端 message 与 details"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "marketResultError 从错误响应体提取 code、message 与 details"
+    type: unit
+  - path: niceshoply/admin/tests/market.test.ts
+    name: "buildExtensionMarketLink 与 parseMarketInstallQuery 生成并解析扩展预填参数"
+    type: unit
+  status: passing
+- uc: UC-ADMIN-007
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "getNetworkConnectorStatus 请求 GET 并按契约规范化显式 null 字段"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "normalizeNetworkConnectorStatus 规范化缺失字段与负的 pending_outbox"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "getNetworkConnectorStatus 遇到 401 清除本地管理员 token"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "validateConnectForm 校验 https network_base_url、binding_code、node_name 与 official_domain"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "buildConnectRequest 去空白、去尾部斜杠并省略空 official_domain"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "connectNetworkConnector 发送 POST JSON、Bearer 与 Idempotency-Key 到 connect 路径"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "connectNetworkConnector 表单校验失败时不发请求"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "connectNetworkConnector 复用调用方 Idempotency-Key 并拒绝长度非法的键"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "disconnectNetworkConnector 发送空 body POST 且不设置 Content-Type"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "syncNetworkConnector 发送空 body POST 并接受 202 queued=true"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "连接器写操作遇到 401 清除 token 并跳转 /login"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "connectorErrorMessage 映射 Network Connector 错误码为中文并保留后端 message 与 details"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "connectorResultError 从错误响应体提取 code、message 与 details"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "connectorStateLabel 与 connectorStateBadgeClass 标注 disabled、disconnected、connected 与 error"
+    type: unit
+  - path: niceshoply/admin/tests/network-connector.test.ts
+    name: "canConnect、canSync 与 canDisconnect 依据 enabled 与状态判定可执行动作"
+    type: unit
+  status: passing
+- uc: UC-THEME-021
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsFieldTypes
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsTextAndRichTextRules
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsImageRules
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsURLRules
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsUnknownAndRequiredKeys
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsSchemaShapeValid
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsSchemaShapeInvalid
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestParseBundleSettingsValidation
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/settings_validate_test.go
+    name: TestValidateSettingsDefaultThemeSample
+    type: unit
+  status: passing
+- uc: UC-THEME-022
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/tests/integration/theme_settings_validation_test.go
+    name: TestThemePublishSettingsValidation
+    type: integration
+  - path: niceshoply/api/tests/integration/theme_settings_validation_test.go
+    name: TestThemeSettingsUpdateValidation
+    type: integration
+  status: passing

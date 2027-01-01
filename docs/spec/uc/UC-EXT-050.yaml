@@ -1,0 +1,21 @@
+id: UC-EXT-050
+title: Manifest themeExtensions 解析与语义校验：ThemeExtensionSpec 字段解析、Manifest.ThemeBlock 查找、blockId 格式与唯一、slots 非空且属于 v1 槽位、entry 为绝对 https 且无 userinfo/fragment、仅 remote 可声明
+requirement: [REQ-NICESHOPLY-061]
+system: niceshoply
+priority: P2
+given:
+  - 合法 remote manifest 声明 capabilities 含 theme:extension 与 themeExtensions 条目（blockId=reviews-widget、name、slots=[product.detail.bottom]、entry=https://app.example.com/theme-blocks/reviews、settingsSchema）
+  - 非法变异：重复 blockId、非法 blockId（大写/下划线/空格/超 64 字符）、非 https/userinfo/fragment/相对路径 entry、空 slots/未知 slot/重复 slot、sidecar 声明 themeExtensions；声明 themeExtensions 但 capabilities 不含 theme:extension 的 remote manifest
+when:
+  - 调用 ValidateManifest 校验合法与非法 manifest
+  - 直接调用领域语义校验 validateThemeExtensions 验证 schema 未覆盖的防御规则（非 remote、非法 entry、空/未知/重复 slot、非法 blockId）
+  - 调用 Manifest.ThemeBlock 查找已声明与未声明的 blockId
+then:
+  - 合法 manifest 通过并解析出 ThemeExtensions（BlockID/Name/Slots/Entry/SettingsSchema）；ThemeBlock("reviews-widget") 命中，未声明 blockId 返回 false；不含 themeExtensions 的既有 manifest 仍合法
+  - 重复 blockId 返回 themeExtensions[1].blockId 字段错误；非法 blockId 返回 themeExtensions[0].blockId；非 https/userinfo/fragment entry 返回 themeExtensions[0].entry；空 slots 返回 themeExtensions[0].slots、未知/重复 slot 返回 themeExtensions[0].slots[i]；非 remote 返回 themeExtensions 错误
+  - 声明 themeExtensions 但 capabilities 不含 theme:extension 的 manifest 仍合法（能力是否授予在签发 theme-block-session 时校验 403 AUTH_FORBIDDEN）
+tests:
+  - path: niceshoply/api/internal/extension/domain/theme_extensions_test.go
+    name: TestThemeExtensionManifestValidationRules
+    type: unit
+status: passing

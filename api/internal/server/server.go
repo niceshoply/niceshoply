@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -87,6 +88,12 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	// 配置一致性校验（DEBT-M2-014）：S3 半配置（仅 S3Endpoint 或仅 S3Bucket）不得静默回退本地存储。
+	// server.New 不返回 error（启动路径与测试调用方约定），在启动阶段记录错误并 panic 使进程快速失败。
+	if err := cfg.Validate(); err != nil {
+		logger.Error("invalid configuration", "error", err)
+		panic(err)
+	}
 	fl := flags.NewService(d)
 	if rdb, err := redisx.New(cfg.RedisURL, cfg.RedisKeyPrefix); err != nil {
 		logger.Warn("redis disabled for feature flags: invalid REDIS_URL", "error", err)
@@ -121,6 +128,11 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 	} else {
 		ext.Objects = store
 		objStore = store
+		// 仅当 S3 实际启用（S3Endpoint 与 S3Bucket 均非空）时媒体库才走对象存储适配器；
+		// 未配置 S3 时 media.Objects 保持 nil，沿用 MediaRoot 本地盘行为（完全兼容）。
+		if strings.TrimSpace(cfg.S3Endpoint) != "" && strings.TrimSpace(cfg.S3Bucket) != "" {
+			med.Objects = store
+		}
 	}
 	themes := themeapp.New(d, objStore, logger)
 	themes.Market = marketClient

@@ -90,7 +90,7 @@ func themeTestFiles(id, version, logo string) map[string][]byte {
 	}
 	return map[string][]byte{
 		"theme.json":                  themeManifestJSON(id, version),
-		"config/settings_schema.json": []byte(`{"type":"object","properties":{"color":{"type":"color","label":"Color"}}}`),
+		"config/settings_schema.json": []byte(`{"type":"object","additionalProperties":false,"properties":{"color":{"type":"color"}}}`),
 		"config/settings_data.json":   []byte(`{}`),
 		"templates/index.json":        []byte(`{"template":"index","sections":{},"order":[]}`),
 		"templates/product.json":      []byte(`{"template":"product","sections":{},"order":[]}`),
@@ -570,35 +570,35 @@ func TestThemeStateMachine(t *testing.T) {
 	}
 
 	// preview 只改 preview，不影响 active/previous。
-	st, body := themeVersionAction(t, ts, hdr, "preview", themeID, "1.0.0", map[string]any{"color": "red"})
+	st, body := themeVersionAction(t, ts, hdr, "preview", themeID, "1.0.0", map[string]any{"color": "#ff0000"})
 	wantStatus(t, st, 200, body, "preview v1")
 	if themeSlot(t, body, "active") != nil || themeSlot(t, body, "previous") != nil {
 		t.Fatalf("preview must not touch active/previous: %v", body)
 	}
 	prevSlot := themeSlot(t, body, "preview")
-	if s(prevSlot["version"]) != "1.0.0" || s(m(prevSlot["settings_data"])["color"]) != "red" || s(prevSlot["theme_key"]) != key {
+	if s(prevSlot["version"]) != "1.0.0" || s(m(prevSlot["settings_data"])["color"]) != "#ff0000" || s(prevSlot["theme_key"]) != key {
 		t.Fatalf("unexpected preview pointer: %v", prevSlot)
 	}
-	st, body = themeVersionAction(t, ts, hdr, "preview", themeID, "1.1.0", map[string]any{"color": "blue"})
+	st, body = themeVersionAction(t, ts, hdr, "preview", themeID, "1.1.0", map[string]any{"color": "#0000ff"})
 	wantStatus(t, st, 200, body, "preview v2")
 	if themeSlot(t, body, "active") != nil || themeSlot(t, body, "previous") != nil {
 		t.Fatalf("second preview must not touch active/previous: %v", body)
 	}
-	if s(themeSlot(t, body, "preview")["version"]) != "1.1.0" || s(m(themeSlot(t, body, "preview")["settings_data"])["color"]) != "blue" {
+	if s(themeSlot(t, body, "preview")["version"]) != "1.1.0" || s(m(themeSlot(t, body, "preview")["settings_data"])["color"]) != "#0000ff" {
 		t.Fatalf("unexpected preview after second preview: %v", body)
 	}
 
 	// activate v1：active=目标，settings_data=red；preview 保持 v2/blue。
-	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "1.0.0", map[string]any{"color": "red"})
+	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "1.0.0", map[string]any{"color": "#ff0000"})
 	wantStatus(t, st, 200, body, "activate v1")
 	active := themeSlot(t, body, "active")
-	if active == nil || s(active["version"]) != "1.0.0" || s(m(active["settings_data"])["color"]) != "red" {
+	if active == nil || s(active["version"]) != "1.0.0" || s(m(active["settings_data"])["color"]) != "#ff0000" {
 		t.Fatalf("unexpected active after activating v1: %v", body)
 	}
 	if themeSlot(t, body, "previous") != nil {
 		t.Fatalf("previous must stay null after first activation: %v", body)
 	}
-	if s(themeSlot(t, body, "preview")["version"]) != "1.1.0" || s(m(themeSlot(t, body, "preview")["settings_data"])["color"]) != "blue" {
+	if s(themeSlot(t, body, "preview")["version"]) != "1.1.0" || s(m(themeSlot(t, body, "preview")["settings_data"])["color"]) != "#0000ff" {
 		t.Fatalf("activate must not touch preview: %v", body)
 	}
 
@@ -610,15 +610,15 @@ func TestThemeStateMachine(t *testing.T) {
 		t.Fatalf("active v2 must default settings_data to {}: %v", active)
 	}
 	prevSlot = themeSlot(t, body, "previous")
-	if prevSlot == nil || s(prevSlot["version"]) != "1.0.0" || s(m(prevSlot["settings_data"])["color"]) != "red" {
+	if prevSlot == nil || s(prevSlot["version"]) != "1.0.0" || s(m(prevSlot["settings_data"])["color"]) != "#ff0000" {
 		t.Fatalf("previous must keep v1 settings_data snapshot: %v", prevSlot)
 	}
 
 	// activate v3 → previous=v2（快照 {}）。
-	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "2.0.0", map[string]any{"color": "green"})
+	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "2.0.0", map[string]any{"color": "#008000"})
 	wantStatus(t, st, 200, body, "activate v3")
 	active = themeSlot(t, body, "active")
-	if s(active["version"]) != "2.0.0" || s(m(active["settings_data"])["color"]) != "green" {
+	if s(active["version"]) != "2.0.0" || s(m(active["settings_data"])["color"]) != "#008000" {
 		t.Fatalf("unexpected active v3: %v", body)
 	}
 	prevSlot = themeSlot(t, body, "previous")
@@ -627,9 +627,9 @@ func TestThemeStateMachine(t *testing.T) {
 	}
 
 	// 再次 activate 当前 active（同 theme/version/checksum）→ 幂等，不覆盖 previous，不改动 active settings。
-	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "2.0.0", map[string]any{"color": "yellow"})
+	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "2.0.0", map[string]any{"color": "#ffff00"})
 	wantStatus(t, st, 200, body, "idempotent activate v3")
-	if s(themeSlot(t, body, "active")["version"]) != "2.0.0" || s(m(themeSlot(t, body, "active")["settings_data"])["color"]) != "green" {
+	if s(themeSlot(t, body, "active")["version"]) != "2.0.0" || s(m(themeSlot(t, body, "active")["settings_data"])["color"]) != "#008000" {
 		t.Fatalf("idempotent activate must keep active settings: %v", body)
 	}
 	if s(themeSlot(t, body, "previous")["version"]) != "1.1.0" {
@@ -644,18 +644,18 @@ func TestThemeStateMachine(t *testing.T) {
 		t.Fatalf("rollback active must be v2 with its empty snapshot: %v", active)
 	}
 	prevSlot = themeSlot(t, body, "previous")
-	if prevSlot == nil || s(prevSlot["version"]) != "2.0.0" || s(m(prevSlot["settings_data"])["color"]) != "green" {
+	if prevSlot == nil || s(prevSlot["version"]) != "2.0.0" || s(m(prevSlot["settings_data"])["color"]) != "#008000" {
 		t.Fatalf("rollback previous must be v3 with green snapshot: %v", prevSlot)
 	}
-	if s(themeSlot(t, body, "preview")["version"]) != "1.1.0" || s(m(themeSlot(t, body, "preview")["settings_data"])["color"]) != "blue" {
+	if s(themeSlot(t, body, "preview")["version"]) != "1.1.0" || s(m(themeSlot(t, body, "preview")["settings_data"])["color"]) != "#0000ff" {
 		t.Fatalf("rollback must not touch preview: %v", body)
 	}
 
 	// rollback 带 settings_data：恢复 previous 版本但用请求设置覆盖快照。
-	st, body = themeRollbackOn(t, ts, hdr, map[string]any{"settings_data": map[string]any{"color": "orange"}})
+	st, body = themeRollbackOn(t, ts, hdr, map[string]any{"settings_data": map[string]any{"color": "#ffa500"}})
 	wantStatus(t, st, 200, body, "rollback with settings override")
 	active = themeSlot(t, body, "active")
-	if s(active["version"]) != "2.0.0" || s(m(active["settings_data"])["color"]) != "orange" {
+	if s(active["version"]) != "2.0.0" || s(m(active["settings_data"])["color"]) != "#ffa500" {
 		t.Fatalf("rollback override active unexpected: %v", active)
 	}
 	prevSlot = themeSlot(t, body, "previous")
@@ -700,13 +700,13 @@ func TestThemeStateMachine(t *testing.T) {
 	key2 := "com.example.w21sm2-" + suffix8()
 	pub := themePublish(t, ts2, hdr2, themeArtifact(t, themeTestFiles(key2, "1.0.0", themeLogoV1)))
 	themeID2 := s(pub["theme_id"])
-	st, body = themeVersionAction(t, ts2, hdr2, "activate", themeID2, "1.0.0", map[string]any{"color": "teal"})
+	st, body = themeVersionAction(t, ts2, hdr2, "activate", themeID2, "1.0.0", map[string]any{"color": "#008080"})
 	wantStatus(t, st, 200, body, "activate only version")
 	st, body = themeRollbackOn(t, ts2, hdr2, nil)
 	wantStatus(t, st, 409, body, "rollback without previous")
 	wantErrCode(t, body, "CONFLICT_NO_PREVIOUS_VERSION")
 	state2 := themeStateOn(t, ts2, hdr2)
-	if s(themeSlot(t, state2, "active")["version"]) != "1.0.0" || s(m(themeSlot(t, state2, "active")["settings_data"])["color"]) != "teal" || themeSlot(t, state2, "previous") != nil {
+	if s(themeSlot(t, state2, "active")["version"]) != "1.0.0" || s(m(themeSlot(t, state2, "active")["settings_data"])["color"]) != "#008080" || themeSlot(t, state2, "previous") != nil {
 		t.Fatalf("failed rollback must keep pointers unchanged: %v", state2)
 	}
 }
@@ -720,9 +720,9 @@ func TestThemeIntegrityChecksumMismatch(t *testing.T) {
 	themePublish(t, ts, hdr, themeArtifact(t, themeTestFiles(key, "1.1.0", themeLogoV1)))
 	themePublish(t, ts, hdr, themeArtifact(t, themeTestFiles(key, "2.0.0", themeLogoV1)))
 	themeID := s(pub1["theme_id"])
-	st, body := themeVersionAction(t, ts, hdr, "activate", themeID, "1.0.0", map[string]any{"color": "red"})
+	st, body := themeVersionAction(t, ts, hdr, "activate", themeID, "1.0.0", map[string]any{"color": "#ff0000"})
 	wantStatus(t, st, 200, body, "activate v1")
-	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "1.1.0", map[string]any{"color": "blue"})
+	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "1.1.0", map[string]any{"color": "#0000ff"})
 	wantStatus(t, st, 200, body, "activate v2")
 	if s(themeSlot(t, body, "active")["version"]) != "1.1.0" || s(themeSlot(t, body, "previous")["version"]) != "1.0.0" {
 		t.Fatalf("unexpected initial pointers: %v", body)
@@ -831,7 +831,7 @@ func TestThemePermissionsAndTenantIsolation(t *testing.T) {
 	keyA := "com.example.w21tenanta-" + suffix
 	pubA1 := themePublish(t, env.ts, adminHdr, themeArtifact(t, themeTestFiles(keyA, "1.0.0", themeLogoV1)))
 	themeIDA := s(pubA1["theme_id"])
-	st, body = themeVersionAction(t, env.ts, adminHdr, "activate", themeIDA, "1.0.0", map[string]any{"color": "red"})
+	st, body = themeVersionAction(t, env.ts, adminHdr, "activate", themeIDA, "1.0.0", map[string]any{"color": "#ff0000"})
 	wantStatus(t, st, 200, body, "tenant A activate")
 	st, rawA, _ := themeRawOn(t, env.ts, http.MethodGet, "/api/v1/theme/active", nil, "", map[string]string{"Accept": "application/json"})
 	wantStatus(t, st, 200, themeDecode(t, rawA), "tenant A public active")
@@ -869,7 +869,7 @@ func TestThemePermissionsAndTenantIsolation(t *testing.T) {
 	keyB := "com.example.w21tenantb-" + suffix
 	pubB1 := themePublish(t, tsB, hdrB, themeArtifact(t, themeTestFiles(keyB, "1.0.0", themeLogoV2)))
 	themeIDB := s(pubB1["theme_id"])
-	st, body = themeVersionAction(t, tsB, hdrB, "activate", themeIDB, "1.0.0", map[string]any{"color": "blue"})
+	st, body = themeVersionAction(t, tsB, hdrB, "activate", themeIDB, "1.0.0", map[string]any{"color": "#0000ff"})
 	wantStatus(t, st, 200, body, "tenant B activate")
 	st, rawB, _ = themeRawOn(t, tsB, http.MethodGet, "/api/v1/theme/active", nil, "", map[string]string{"Accept": "application/json"})
 	wantStatus(t, st, 200, themeDecode(t, rawB), "tenant B public active")
@@ -917,6 +917,9 @@ func TestThemePublicActiveAndAssets(t *testing.T) {
 	filesV1 := themeTestFiles(key, "1.0.0", themeLogoV1)
 	filesV2 := themeTestFiles(key, "1.1.0", themeLogoV2)
 	filesV2["assets/images/hero.svg"] = []byte(themeHeroV2)
+	pubSettingsSchema := `{"type":"object","additionalProperties":false,"properties":{"color":{"type":"color"},"note":{"type":"text","maxLength":50}}}`
+	filesV1["config/settings_schema.json"] = []byte(pubSettingsSchema)
+	filesV2["config/settings_schema.json"] = []byte(pubSettingsSchema)
 
 	// 激活前公开 active → 404 THEME_NOT_ACTIVE。
 	st, raw, _ := themeRawOn(t, ts, http.MethodGet, "/api/v1/theme/active", nil, "", map[string]string{"Accept": "application/json"})
@@ -938,7 +941,7 @@ func TestThemePublicActiveAndAssets(t *testing.T) {
 		t.Fatalf("version theme ids differ")
 	}
 
-	settings := map[string]any{"color": "red", "palette": map[string]any{"accent": "#f00"}}
+	settings := map[string]any{"color": "#ff0000", "note": "public active settings"}
 	st, body := themeVersionAction(t, ts, hdr, "activate", themeID, "1.0.0", settings)
 	wantStatus(t, st, 200, body, "activate v1 for public")
 
@@ -963,7 +966,7 @@ func TestThemePublicActiveAndAssets(t *testing.T) {
 		t.Fatalf("unexpected settings_schema: %v", schema)
 	}
 	sd := m(active["settings_data"])
-	if s(sd["color"]) != "red" || s(m(sd["palette"])["accent"]) != "#f00" {
+	if s(sd["color"]) != "#ff0000" || s(sd["note"]) != "public active settings" {
 		t.Fatalf("unexpected settings_data: %v", sd)
 	}
 	templates := m(active["templates"])
@@ -1035,12 +1038,12 @@ func TestThemePublicActiveAndAssets(t *testing.T) {
 	}
 
 	// 激活 v2：公开响应随之切换（settings_data、assets 按 path 排序、新增 images/hero.svg）。
-	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "1.1.0", map[string]any{"color": "blue"})
+	st, body = themeVersionAction(t, ts, hdr, "activate", themeID, "1.1.0", map[string]any{"color": "#0000ff"})
 	wantStatus(t, st, 200, body, "activate v2 for public")
 	st, raw, _ = themeRawOn(t, ts, http.MethodGet, "/api/v1/theme/active", nil, "", map[string]string{"Accept": "application/json"})
 	wantStatus(t, st, 200, themeDecode(t, raw), "public active v2")
 	active = themeDecode(t, raw)
-	if s(active["version"]) != "1.1.0" || s(active["checksum"]) != checksumV2 || s(m(active["settings_data"])["color"]) != "blue" {
+	if s(active["version"]) != "1.1.0" || s(active["checksum"]) != checksumV2 || s(m(active["settings_data"])["color"]) != "#0000ff" {
 		t.Fatalf("unexpected public active v2: %v", active)
 	}
 	assets = list(active["assets"])
@@ -1106,7 +1109,7 @@ func TestThemeIdempotencyAuditAndConcurrency(t *testing.T) {
 
 	// preview 幂等：同键同请求回放相同响应；同键不同请求 409。
 	pvKey := idemKey()
-	pvPayload := map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "red"}}
+	pvPayload := map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "#ff0000"}}
 	st4, pv1 := pkgAPI(t, ts, http.MethodPost, "/api/admin/v1/themes/"+themeID+"/preview", pvPayload, with(hdr, "Idempotency-Key", pvKey))
 	wantStatus(t, st4, 200, pv1, "preview first")
 	st5, pv2 := pkgAPI(t, ts, http.MethodPost, "/api/admin/v1/themes/"+themeID+"/preview", pvPayload, with(hdr, "Idempotency-Key", pvKey))
@@ -1116,7 +1119,7 @@ func TestThemeIdempotencyAuditAndConcurrency(t *testing.T) {
 		t.Fatalf("preview replay body differs: %v vs %v", pv1, pv2)
 	}
 	st6, pvConflict := pkgAPI(t, ts, http.MethodPost, "/api/admin/v1/themes/"+themeID+"/preview",
-		map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "blue"}}, with(hdr, "Idempotency-Key", pvKey))
+		map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "#0000ff"}}, with(hdr, "Idempotency-Key", pvKey))
 	wantStatus(t, st6, 409, pvConflict, "preview same key different payload")
 	wantErrCode(t, pvConflict, "CONFLICT_IDEMPOTENCY")
 
@@ -1128,15 +1131,15 @@ func TestThemeIdempotencyAuditAndConcurrency(t *testing.T) {
 	}
 	ak1 := idemKey()
 	st7, act1 := pkgAPI(t, ts, http.MethodPost, "/api/admin/v1/themes/"+themeID+"/activate",
-		map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "red"}}, with(hdr, "Idempotency-Key", ak1))
+		map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "#ff0000"}}, with(hdr, "Idempotency-Key", ak1))
 	wantStatus(t, st7, 200, act1, "activate v1 first")
 	st8, act1Replay := pkgAPI(t, ts, http.MethodPost, "/api/admin/v1/themes/"+themeID+"/activate",
-		map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "red"}}, with(hdr, "Idempotency-Key", ak1))
+		map[string]any{"version": "1.0.0", "settings_data": map[string]any{"color": "#ff0000"}}, with(hdr, "Idempotency-Key", ak1))
 	wantStatus(t, st8, 200, act1Replay, "activate v1 replay")
 	if s(themeSlot(t, act1, "active")["version_id"]) != s(themeSlot(t, act1Replay, "active")["version_id"]) {
 		t.Fatalf("activate replay differs: %v vs %v", act1, act1Replay)
 	}
-	st9, body := themeVersionAction(t, ts, hdr, "activate", themeID, "1.1.0", map[string]any{"color": "blue"})
+	st9, body := themeVersionAction(t, ts, hdr, "activate", themeID, "1.1.0", map[string]any{"color": "#0000ff"})
 	wantStatus(t, st9, 200, body, "activate v2")
 	st10, rb := themeRollbackOn(t, ts, hdr, nil)
 	wantStatus(t, st10, 200, rb, "rollback after activate v2")
@@ -1169,7 +1172,8 @@ func TestThemeIdempotencyAuditAndConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func(idx int, version string) {
 			defer wg.Done()
-			payload, _ := json.Marshal(map[string]any{"version": version, "settings_data": map[string]any{"color": version}})
+			hexColor := map[string]string{"1.1.0": "#000110", "2.0.0": "#000200"}[version]
+			payload, _ := json.Marshal(map[string]any{"version": version, "settings_data": map[string]any{"color": hexColor}})
 			req, err := http.NewRequest(http.MethodPost, ts.URL+"/api/admin/v1/themes/"+themeID+"/activate", bytes.NewReader(payload))
 			if err != nil {
 				outcomes[idx].err = err

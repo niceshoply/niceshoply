@@ -2,6 +2,7 @@
 package http
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"niceshoply/api/internal/media/domain"
 	"niceshoply/api/internal/platform/apperr"
 	"niceshoply/api/internal/platform/httpx"
+	"niceshoply/api/internal/platform/tenant"
 )
 
 // Handler 媒体库 HTTP 处理器。
@@ -150,13 +152,34 @@ func (h *Handler) deleteAsset(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// serveAsset 提供不可变媒体文件：校验路径参数与 DB 记录（租户 + storage_key）后读取 MediaRoot 内文件。
+// serveAsset 提供不可变媒体文件：校验路径参数与 DB 记录（租户 + storage_key）后读取文件。
+// Objects != nil（S3 对象存储模式）时经 objstore.Store.Get 读取（租户 ctx 以路径租户为作用域）；
+// Objects == nil 时保持本地 MediaRoot 文件读取。两种模式共用相同的响应头与条件请求（ETag/If-None-Match → 304）语义。
 func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request) {
 	tenantID := chi.URLParam(r, "tenantId")
 	fileName := chi.URLParam(r, "fileName")
 	asset, err := h.Svc.LookupForServe(r.Context(), tenantID, fileName)
 	if err != nil {
 		httpx.WriteError(w, r, err)
+		return
+	}
+	if h.Svc.Objects != nil {
+		// 对象存储模式：ctx 需携带路径租户（LookupForServe 已校验 tenantID 为规范小写 UUID），
+		// 使 objstore 的租户前缀校验（t/{tenant_id}/）与 storage_key 一致。
+		ctx := tenant.WithTenant(r.Context(), tenantID)
+		data, info, err := h.Svc.ReadObject(ctx, asset.StorageKey)
+		if err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		hdr := w.Header()
+		hdr.Set("Content-Type", asset.ContentType)
+		hdr.Set("Content-Length", strconv.FormatInt(info.Size, 10))
+		hdr.Set("ETag", app.ObjectETag(info.ETag, asset.SHA256))
+		hdr.Set("Cache-Control", "public, max-age=31536000, immutable")
+		hdr.Set("X-Content-Type-Options", "nosniff")
+		// ServeContent 读取内存中的对象字节：支持 If-None-Match/If-Modified-Since 304 与 Range（与本地盘模式一致）。
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 		return
 	}
 	path, err := h.Svc.FilePath(asset.StorageKey)

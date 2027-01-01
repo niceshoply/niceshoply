@@ -264,6 +264,9 @@ func (s *Service) Install(ctx context.Context, in InstallInput) (*Installation, 
 			if _, err := q.Exec(ctx, `DELETE FROM extension.slot_sessions WHERE tenant_id = $1::uuid AND installation_id = $2::uuid`, tenantID, existingID); err != nil {
 				return err
 			}
+			if _, err := q.Exec(ctx, `DELETE FROM extension.theme_block_sessions WHERE tenant_id = $1::uuid AND installation_id = $2::uuid`, tenantID, existingID); err != nil {
+				return err
+			}
 			row := q.QueryRow(ctx, `
 				UPDATE extension.installations SET
 					name = $3, version = $4, runtime_type = $5, status = 'installed', manifest = $6::jsonb,
@@ -435,7 +438,7 @@ func (s *Service) Disable(ctx context.Context, id, actorID, requestID, ip string
 		if err != nil {
 			return err
 		}
-		// Kill Switch：同一事务内停用扩展 Webhook 订阅、取消未完成投递并撤销 Admin Slot session。
+		// Kill Switch：同一事务内停用扩展 Webhook 订阅、取消未完成投递并撤销 Admin Slot session 与 Theme Block session。
 		deactivatedWebhooks, cancelledDeliveries, err := deactivateExtensionWebhooksTx(ctx, q, tenantID, id)
 		if err != nil {
 			return err
@@ -444,10 +447,15 @@ func (s *Service) Disable(ctx context.Context, id, actorID, requestID, ip string
 		if err != nil {
 			return err
 		}
+		revokedThemeBlockSessions, err := revokeThemeBlockSessionsTx(ctx, q, tenantID, id)
+		if err != nil {
+			return err
+		}
 		out = inst
 		return s.audit(ctx, tenantID, audit.ActorAdmin, actorID, "extension.disabled", id, requestID, ip, map[string]any{
 			"plugin_id": inst.PluginID, "from_status": cur, "to_status": inst.Status, "revoked_tokens": tag.RowsAffected(),
 			"deactivated_webhooks": deactivatedWebhooks, "cancelled_deliveries": cancelledDeliveries, "revoked_slot_sessions": revokedSlotSessions,
+			"revoked_theme_block_sessions": revokedThemeBlockSessions,
 		})
 	})
 	if err != nil {
@@ -493,7 +501,7 @@ func (s *Service) Uninstall(ctx context.Context, id, actorID, requestID, ip stri
 		if err != nil {
 			return err
 		}
-		// 卸载：停用扩展 Webhook 订阅（不删除历史投递记录）并撤销 Admin Slot session。
+		// 卸载：停用扩展 Webhook 订阅（不删除历史投递记录）并撤销 Admin Slot session 与 Theme Block session。
 		deactivatedWebhooks, cancelledDeliveries, err := deactivateExtensionWebhooksTx(ctx, q, tenantID, id)
 		if err != nil {
 			return err
@@ -502,11 +510,16 @@ func (s *Service) Uninstall(ctx context.Context, id, actorID, requestID, ip stri
 		if err != nil {
 			return err
 		}
+		revokedThemeBlockSessions, err := revokeThemeBlockSessionsTx(ctx, q, tenantID, id)
+		if err != nil {
+			return err
+		}
 		out = inst
 		return s.audit(ctx, tenantID, audit.ActorAdmin, actorID, "extension.uninstalled", id, requestID, ip, map[string]any{
 			"plugin_id": inst.PluginID, "from_status": cur, "to_status": inst.Status,
 			"data_disposition": disposition, "data_deleted": dataDeleted,
 			"deactivated_webhooks": deactivatedWebhooks, "cancelled_deliveries": cancelledDeliveries, "revoked_slot_sessions": revokedSlotSessions,
+			"revoked_theme_block_sessions": revokedThemeBlockSessions,
 		})
 	})
 	if err != nil {

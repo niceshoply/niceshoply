@@ -12,13 +12,15 @@ import (
 	"niceshoply/api/internal/platform/httpx"
 )
 
-// RegisterSlotRoutes 注册 Admin Slot session 与扩展 Webhook 管理端路由（均为管理员 bearer JWT + extensions:manage）：
-//   - POST /api/ext/v1/slot-session（冻结契约 createAdminSlotSession；管理员 JWT 调用，不是扩展 access token）
-//   - GET  /api/admin/v1/admin-slots（RFC-2027-004：返回 enabled 且声明该 slot 的扩展条目 + 现场签发 session token）
-//   - GET  /api/admin/v1/extensions/{installationId}/webhooks（RFC-2027-004：扩展 Webhook 订阅摘要，不返回 secret）
+// RegisterSlotRoutes 注册 Admin Slot session、Theme Block session 与扩展 Webhook 管理端路由：
+//   - POST /api/ext/v1/slot-session（冻结契约 createAdminSlotSession；管理员 JWT + extensions:manage，不是扩展 access token）
+//   - POST /api/ext/v1/theme-block-session（冻结契约 createThemeBlockSession；契约无 security，公开端点，由 Storefront 服务端调用）
+//   - GET  /api/admin/v1/admin-slots（RFC-2027-004：管理员 JWT + extensions:manage；返回 enabled 且声明该 slot 的扩展条目 + 现场签发 session token）
+//   - GET  /api/admin/v1/extensions/{installationId}/webhooks（RFC-2027-004：管理员 JWT + extensions:manage；扩展 Webhook 订阅摘要，不返回 secret）
 func (h *Handler) RegisterSlotRoutes(r chi.Router, requireAdmin func(string) func(http.Handler) http.Handler) {
 	manage := requireAdmin(domain.PermExtensionManage)
 	r.With(manage).Post("/api/ext/v1/slot-session", h.createSlotSession)
+	r.Post("/api/ext/v1/theme-block-session", h.createThemeBlockSession)
 	r.With(manage).Get("/api/admin/v1/admin-slots", h.adminListSlots)
 	r.With(manage).Get("/api/admin/v1/extensions/{installationId}/webhooks", h.adminListExtensionWebhooks)
 }
@@ -48,6 +50,36 @@ func (h *Handler) createSlotSession(w http.ResponseWriter, r *http.Request) {
 		PluginId:     res.PluginID,
 		Slot:         res.Slot,
 		ResourceId:   res.ResourceID,
+	})
+}
+
+// createThemeBlockSession 处理公开端点 POST /api/ext/v1/theme-block-session（Storefront 服务端渲染 app-block iframe 时调用）。
+// 请求体严格 JSON（ThemeBlockSessionRequest）；成功 200 返回契约 ThemeBlockSession（scope=theme_ext，仅含
+// session_token/expires_in/scope/plugin_id/block_id）。
+func (h *Handler) createThemeBlockSession(w http.ResponseWriter, r *http.Request) {
+	var req extapi.ThemeBlockSessionRequest
+	if err := decodeStrict(r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	res, err := h.Svc.IssueThemeBlockSession(r.Context(), extapp.ThemeBlockSessionInput{
+		PluginID:   req.PluginId,
+		BlockID:    req.BlockId,
+		Template:   string(req.Template),
+		ResourceID: req.ResourceId,
+		RequestID:  httpx.RequestIDFrom(r.Context()),
+		IP:         httpx.ClientIPFrom(r.Context()),
+	})
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, extapi.ThemeBlockSession{
+		SessionToken: res.SessionToken,
+		ExpiresIn:    res.ExpiresIn,
+		Scope:        extapi.ThemeBlockSessionScope(res.Scope),
+		PluginId:     res.PluginID,
+		BlockId:      res.BlockID,
 	})
 }
 
