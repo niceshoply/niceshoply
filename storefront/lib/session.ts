@@ -58,6 +58,30 @@ export function cartHeaders(): Record<string, string> {
   return t ? { 'X-Cart-Token': t } : {};
 }
 
+// ---------- 订单备注（草稿；结算页提交订单时随 CreateOrderRequest.note 发送） ----------
+const CART_NOTE_KEY = 'niceshoply.cart_note';
+const CART_NOTE_MAX = 500;
+
+export function getCartNote(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return (window.localStorage.getItem(CART_NOTE_KEY) ?? '').slice(0, CART_NOTE_MAX);
+  } catch {
+    return '';
+  }
+}
+
+export function setCartNote(note: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const v = note.slice(0, CART_NOTE_MAX);
+    if (v) window.localStorage.setItem(CART_NOTE_KEY, v);
+    else window.localStorage.removeItem(CART_NOTE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 // ---------- OIDC 授权码 + PKCE（浏览器 Web Crypto） ----------
 function b64url(bytes: Uint8Array): string {
   let s = '';

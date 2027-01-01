@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { api, idemKey } from '@/lib/api';
-import { randomVerifier, pkceChallenge, setTokens, type Tokens } from '@/lib/session';
+import { getTokens, randomVerifier, pkceChallenge, setTokens, type Tokens } from '@/lib/session';
 
 export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -33,21 +33,37 @@ export default function LoginPage() {
   }
 
   async function oidcLogin() {
+    const t = getTokens();
+    if (!t?.access_token) {
+      setError('请先使用上方邮箱与密码登录会员账号，登录后再点击「使用 OIDC 登录」完成授权。');
+      return;
+    }
+    setError(null);
     try {
       const verifier = randomVerifier();
       const challenge = await pkceChallenge(verifier);
       const state = idemKey();
       const redirectUri = `${window.location.origin}/auth/callback`;
-      window.sessionStorage.setItem('pkce_verifier', verifier);
-      window.sessionStorage.setItem('pkce_state', state);
-      const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
       const q = new URLSearchParams({
         response_type: 'code', client_id: 'storefront-web', redirect_uri: redirectUri,
         scope: 'openid profile email', state, code_challenge: challenge, code_challenge_method: 'S256',
       });
-      window.location.href = `${apiBase}/oauth2/authorize?${q.toString()}`;
+      // 授权端点需要 Bearer（浏览器整页跳转无法带头），经同源 /auth/oidc-start 代理取得回调地址。
+      const res = await fetch('/auth/oidc-start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ access_token: t.access_token, query: q.toString() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { location?: unknown; error?: unknown };
+      if (!res.ok || typeof data.location !== 'string' || !data.location.startsWith('/')) {
+        setError(typeof data.error === 'string' ? `无法发起 OIDC 授权：${data.error}` : '无法发起 OIDC 授权');
+        return;
+      }
+      window.sessionStorage.setItem('pkce_verifier', verifier);
+      window.sessionStorage.setItem('pkce_state', state);
+      window.location.href = data.location;
     } catch {
-      setError('无法发起 OIDC 授权（需要已登录会话）');
+      setError('无法发起 OIDC 授权，请稍后重试');
     }
   }
 

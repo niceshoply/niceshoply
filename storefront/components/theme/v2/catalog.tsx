@@ -160,6 +160,15 @@ export function CollectionFilters({ settings, ctx }: ThemeComponentProps) {
   );
 }
 
+// 与首页商品网格一致：多规格价格不同时展示区间，单一价格直接展示金额。
+function priceLabel(p: ProductSummaryView): string {
+  const min = p.price_range?.min;
+  const max = p.price_range?.max;
+  if (!min) return '';
+  if (max && min.amount_minor !== max.amount_minor) return `${money(min)} – ${money(max)}`;
+  return money(min);
+}
+
 function ProductGrid({ items, columns }: { items: ProductSummaryView[]; columns: number }) {
   return (
     <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
@@ -172,7 +181,7 @@ function ProductGrid({ items, columns }: { items: ProductSummaryView[]; columns:
               : <span className="muted">No image</span>}
           </div>
           <strong>{p.name}</strong>
-          <div>{p.price_range?.min ? money(p.price_range.min) : ''}</div>
+          <div>{priceLabel(p)}</div>
         </a>
       ))}
     </div>

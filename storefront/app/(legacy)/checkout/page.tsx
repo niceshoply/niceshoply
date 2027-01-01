@@ -1,13 +1,27 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { api, money } from '@/lib/api';
-import { cartHeaders, getTokens } from '@/lib/session';
+import { cartHeaders, getCartNote, getTokens, setCartNote } from '@/lib/session';
 
 interface Quote {
   subtotal?: unknown; tax_total?: unknown; shipping_total?: unknown; grand_total?: unknown;
   pricing_version?: string; price_changed?: boolean;
 }
-interface ShippingOption { id: string; label: string; amount_minor?: number }
+interface MoneyLike { amount_minor?: number; currency?: string }
+interface ShippingOption { id: string; label: string; amount?: MoneyLike; amount_minor?: number }
+
+// 配送方式金额：契约 Quote.shipping_options[].amount 为 Money；兼容旧形状 amount_minor。
+function shippingOptionMoney(m: ShippingOption, fallbackCurrency: string) {
+  const minor = typeof m.amount?.amount_minor === 'number' ? m.amount.amount_minor : m.amount_minor;
+  return money({ amount_minor: minor, currency: m.amount?.currency ?? fallbackCurrency });
+}
+
+// 后端英文错误统一映射为中文提示。
+function friendlyError(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  if (raw === 'cart is empty') return '购物车为空，请先添加商品后再结算';
+  return raw;
+}
 
 const ADDRESS_FIELDS: { key: string; label: string; required?: boolean }[] = [
   { key: 'recipient_name', label: '收件人', required: true },
@@ -39,7 +53,7 @@ export default function CheckoutPage() {
       setMethods(r.data.shipping_options ?? []);
       setError(null);
     } else {
-      setError(r.error ?? '报价失败（请确认购物车非空）');
+      setError(friendlyError(r.error, '报价失败（请确认购物车非空）'));
     }
   }, [address, methodId]);
 
@@ -59,17 +73,22 @@ export default function CheckoutPage() {
     setBusy(true);
     setError(null);
     try {
+      const note = getCartNote();
       const r = await api<{ id: string; order_number: string }>('/api/v1/orders', {
         method: 'POST',
-        body: { email, shipping_address: address, shipping_method_id: methodId, pricing_version: quote?.pricing_version ?? '' },
+        body: {
+          email, shipping_address: address, shipping_method_id: methodId, pricing_version: quote?.pricing_version ?? '',
+          ...(note ? { note } : {}),
+        },
         headers: cartHeaders(),
         token: getTokens()?.access_token ?? null,
         idem: true,
       });
       if (r.status !== 201) {
-        setError(r.status === 409 ? `${r.error ?? '下单冲突'}（价格或库存已变化，请重新报价）` : r.error ?? '下单失败');
+        setError(r.status === 409 ? `${friendlyError(r.error, '下单冲突')}（价格或库存已变化，请重新报价）` : friendlyError(r.error, '下单失败'));
         return;
       }
+      setCartNote('');
       const orderId = r.data.id;
       // 创建沙箱支付意图（同一订单重复调用复用同一支付单）
       const pay = await api<{ id: string; redirect_url?: string }>(`/api/v1/orders/${orderId}/payments`, {
@@ -142,7 +161,7 @@ export default function CheckoutPage() {
             {methods.map((m) => (
               <label key={m.id} className="row" style={{ margin: 0 }}>
                 <input type="radio" name="ship" checked={methodId === m.id} onChange={() => { setMethodId(m.id); setTimeout(() => loadQuote().catch(() => undefined), 0); }} />
-                {m.label}（{money({ amount_minor: m.amount_minor, currency: quote ? (quote.grand_total as { currency?: string })?.currency : 'USD' })}）
+                {m.label}（{shippingOptionMoney(m, quote ? (quote.grand_total as { currency?: string })?.currency ?? 'USD' : 'USD')}）
               </label>
             ))}
           </div>

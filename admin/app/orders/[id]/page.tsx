@@ -32,7 +32,7 @@ export default function AdminOrderDetailPage() {
     const r = await api<AdminOrder>(`/api/admin/v1/orders/${id}`);
     if (r.status === 200) { setOrder(r.data); setError(null); }
     else if (r.status === 401) window.location.href = '/login';
-    else setError(r.error ?? '加载失败');
+    else setError(r.status === 404 || r.error === 'order not found' ? '订单不存在或已被删除' : r.error ?? '加载失败');
   }, [id]);
 
   useEffect(() => {
@@ -64,7 +64,14 @@ export default function AdminOrderDetailPage() {
     await load();
   }
 
-  if (error) return <p className="error">{error}</p>;
+  if (error) {
+    return (
+      <div>
+        <p className="error">{error}</p>
+        <a href="/orders">← 返回订单列表</a>
+      </div>
+    );
+  }
   if (!order) return <p className="muted">加载中…</p>;
 
   const canShip = order.status === 'paid' || order.status === 'processing';

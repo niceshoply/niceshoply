@@ -1,6 +1,7 @@
 # Changelog — niceshoply
 
 ## [Unreleased]
+- 波次 6（预览走查功能修复，2027-01-01）：Storefront 默认主题头部/页脚补齐「分类 `/collections`、我的订单 `/orders`、博客 `/blog`」入口并读取会员登录态（显示邮箱与退出，与 legacy 头部一致）；商品图片 `/images/classic-tee.svg` 补静态资源（修复种子商品裂图）；结算页配送方式金额改读契约 `amount.amount_minor`（修复显示 US$0.00）、空车错误中文化，订单备注经 localStorage 草稿随 `CreateOrderRequest.note` 提交；购物车优惠码显式禁用标注暂未开放、订阅区块改为未开放提示（去掉假成功）；商品卡片与首页统一展示价格区间；主题 404 按钮中文化；登录页 OIDC 经同源 `/auth/oidc-start` 代理携带 Bearer 调用 `/oauth2/authorize`（未登录提示先登录，不再跳 API 原始 401 JSON，已登录可走通授权码 + PKCE 回跳）；Admin 登录页移除生产构建的种子凭据提示、登录/订单错误中文化、订单详情加「返回订单列表」、顶栏当前页高亮与窄屏换行；storefront/admin 新增 `app/icon.svg`（favicon 404 修复）。门禁：storefront typecheck + 134 测试 + build OK、admin typecheck + 119 测试 + build OK。
 - 波次 5（债务清理收尾，2027-01-01，5 个并行子代理 + lead 收尾）：
 - 主题 `labelKey` 校验（DEBT-M2-013 子项，W50）：`theme/domain/settings_validate.go` 新增 `FlattenLocaleKeys`/`ValidateSettingsLabelKeys` 并接入 `ParseBundle`——`settings_schema.json` 字段声明的 `labelKey` 必须存在于 `locales/en.default.json`（对齐 theme-kit Rule 8 `LABELKEY_MISSING`，支持嵌套对象与点号 key 两种 locale 形态，仅非空字符串且不含 HTML 的叶子计入）；新增 UC-THEME-023 与 `labelkey_test.go`；`theme-management.md` §7.1 更新。
 - Admin 媒体上传上限配置化（DEBT-M2-014 子项，W50）：`admin/lib/media.ts` 新增 `parseMediaMaxBytes`，上限改由构建期 `NEXT_PUBLIC_MEDIA_MAX_BYTES`（默认 10485760，非法值回退默认）配置；`admin/Dockerfile` 新增 build arg，`deploy/compose.yaml` 以 `${MEDIA_MAX_BYTES:-10485760}` 接线；`/media` 与 `MediaPicker` 提示随上限展示；`admin/tests/media.test.ts` 增 2 用例（UC-ADMIN-002 同步）。

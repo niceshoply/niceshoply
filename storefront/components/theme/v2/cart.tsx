@@ -3,7 +3,7 @@
 // 数据来自公开购物车 API + X-Cart-Token；数量/删除为核心标准动作，结算仍跳转锁定的 /checkout。
 import { useCallback, useEffect, useState } from 'react';
 import { api, money } from '@/lib/api';
-import { cartHeaders, getTokens, setCartToken } from '@/lib/session';
+import { cartHeaders, getCartNote, getTokens, setCartNote, setCartToken } from '@/lib/session';
 import { EmptyHint, Section, bool, str, type ThemeComponentProps } from './shared';
 
 const CART_EVENT = 'ns:cart-changed';
@@ -154,6 +154,10 @@ export function CartSummary({ settings }: ThemeComponentProps) {
   const showNote = bool(settings, 'show_note', true);
   const showCoupon = bool(settings, 'show_coupon', true);
   const { cart } = useCart();
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    setNote(getCartNote());
+  }, []);
   const items = cart?.items ?? [];
   if (items.length === 0) return null;
   return (
@@ -167,15 +171,25 @@ export function CartSummary({ settings }: ThemeComponentProps) {
           <span>合计</span><span>{money(cart?.grand_total ?? cart?.subtotal)}</span>
         </p>
         {showCoupon ? (
-          <form className="row" onSubmit={(e) => e.preventDefault()}>
-            <input placeholder="优惠码" style={{ flex: 1 }} />
-            <button type="submit" className="secondary">应用</button>
-          </form>
+          <div className="row" style={{ opacity: 0.6 }} title="优惠码功能暂未开放">
+            <input placeholder="优惠码（暂未开放）" style={{ flex: 1 }} disabled aria-label="优惠码" />
+            <button type="button" className="secondary" disabled>应用</button>
+          </div>
         ) : null}
         {showNote ? (
           <label>
-            订单备注
-            <textarea rows={2} style={{ width: '100%' }} defaultValue={cart?.note ?? ''} />
+            订单备注（结算时随订单提交）
+            <textarea
+              rows={2}
+              style={{ width: '100%' }}
+              maxLength={500}
+              placeholder="选填，最多 500 字"
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value);
+                setCartNote(e.target.value);
+              }}
+            />
           </label>
         ) : null}
       </div>

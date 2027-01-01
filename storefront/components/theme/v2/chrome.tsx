@@ -2,7 +2,7 @@
 // 全局组件：announcement-bar / header / footer。
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { cartHeaders, getTokens, setCartToken } from '@/lib/session';
+import { cartHeaders, clearTokens, getTokens, setCartToken } from '@/lib/session';
 import { SafeLink, bool, str, type ThemeComponentProps } from './shared';
 
 export function AnnouncementBar({ settings }: ThemeComponentProps) {
@@ -25,6 +25,7 @@ export function Header({ settings, ctx }: ThemeComponentProps) {
   const showCart = bool(settings, 'show_cart', true);
   const sticky = bool(settings, 'sticky', true);
   const [cartCount, setCartCount] = useState<number | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
   const locale = ctx.locale;
 
   useEffect(() => {
@@ -54,10 +55,39 @@ export function Header({ settings, ctx }: ThemeComponentProps) {
     };
   }, [showCart]);
 
+  // 读取当前会员登录态（与 legacy SiteHeader 共用 localStorage 的 niceshoply.tokens）。
+  useEffect(() => {
+    const t = getTokens();
+    if (!t?.access_token) return;
+    let alive = true;
+    api<{ email?: string }>('/api/v1/auth/me', { token: t.access_token })
+      .then((r) => {
+        if (alive && r.status === 200) setEmail(typeof r.data.email === 'string' ? r.data.email : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function logout() {
+    const t = getTokens();
+    if (t) {
+      api('/api/v1/auth/logout', { method: 'POST', body: { refresh_token: t.refresh_token ?? '' }, token: t.access_token, idem: true }).catch(() => undefined);
+    }
+    clearTokens();
+    setEmail(null);
+    window.location.href = '/';
+  }
+
+  const zh = locale === 'zh-CN';
   const nav = [
-    { href: '/', label: locale === 'zh-CN' ? '首页' : 'Home' },
-    { href: '/products', label: locale === 'zh-CN' ? '商品' : 'Products' },
-    { href: '/orders/lookup', label: locale === 'zh-CN' ? '订单查询' : 'Order lookup' },
+    { href: '/', label: zh ? '首页' : 'Home' },
+    { href: '/products', label: zh ? '商品' : 'Products' },
+    { href: '/collections', label: zh ? '分类' : 'Collections' },
+    { href: '/orders', label: zh ? '我的订单' : 'My orders' },
+    { href: '/orders/lookup', label: zh ? '订单查询' : 'Order lookup' },
+    { href: '/blog', label: zh ? '博客' : 'Journal' },
   ];
 
   return (
@@ -104,9 +134,18 @@ export function Header({ settings, ctx }: ThemeComponentProps) {
             {locale === 'zh-CN' ? '购物车' : 'Cart'}{cartCount !== null && cartCount > 0 ? ` (${cartCount})` : ''}
           </a>
         ) : null}
-        <a href="/login" style={{ color: 'var(--ns-color-muted)', fontSize: 14 }}>
-          {locale === 'zh-CN' ? '登录' : 'Sign in'}
-        </a>
+        {email ? (
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
+            <span style={{ color: 'var(--ns-color-muted)' }}>{email}</span>
+            <button type="button" className="secondary" onClick={logout} style={{ fontSize: 14, padding: '4px 10px' }}>
+              {zh ? '退出' : 'Sign out'}
+            </button>
+          </span>
+        ) : (
+          <a href="/login" style={{ color: 'var(--ns-color-muted)', fontSize: 14 }}>
+            {zh ? '登录' : 'Sign in'}
+          </a>
+        )}
       </div>
     </header>
   );
@@ -137,6 +176,9 @@ export function Footer({ settings, ctx }: ThemeComponentProps) {
           </div>
           <nav style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <a href="/products">{ctx.locale === 'zh-CN' ? '全部商品' : 'Products'}</a>
+            <a href="/collections">{ctx.locale === 'zh-CN' ? '全部分类' : 'Collections'}</a>
+            <a href="/blog">{ctx.locale === 'zh-CN' ? '博客' : 'Journal'}</a>
+            <a href="/orders">{ctx.locale === 'zh-CN' ? '我的订单' : 'My orders'}</a>
             <a href="/orders/lookup">{ctx.locale === 'zh-CN' ? '订单查询' : 'Order lookup'}</a>
             <a href="/pages/about">{ctx.locale === 'zh-CN' ? '关于我们' : 'About'}</a>
           </nav>

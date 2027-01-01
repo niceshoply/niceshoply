@@ -3,8 +3,10 @@
 body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--fg); background: var(--bg); line-height: 1.6; }
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; }
-header.admin { background: #0f172a; color: #fff; padding: 10px 20px; display: flex; gap: 16px; align-items: center; }
+header.admin { background: #0f172a; color: #fff; padding: 10px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 header.admin a { color: #e2e8f0; }
+header.admin .admin-nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+header.admin .admin-nav a.active { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 main { max-width: 1120px; margin: 0 auto; padding: 20px; }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -210,29 +210,13 @@ export function RichText({ settings }: ThemeComponentProps) {
 export function NewsletterSignup({ settings, ctx }: ThemeComponentProps) {
   const heading = str(settings, 'heading');
   const description = str(settings, 'description');
-  const buttonLabel = str(settings, 'button_label', 'Subscribe');
-  const [email, setEmail] = useState('');
-  const [done, setDone] = useState(false);
   const zh = ctx.locale === 'zh-CN';
+  // 后端尚无订阅/邮件营销接口：不提供假提交，仅展示未开放提示（功能开放后接入真实 API）。
   return (
     <Section style={{ background: 'var(--ns-color-surface)', borderRadius: 'var(--ns-radius-large)', textAlign: 'center', padding: '48px 24px' }}>
       {heading ? <h2>{heading}</h2> : null}
       {description ? <p className="muted">{description}</p> : null}
-      {done ? (
-        <p className="ok">{zh ? '订阅成功，感谢！' : 'Subscribed. Thank you!'}</p>
-      ) : (
-        <form
-          className="row"
-          style={{ justifyContent: 'center', marginTop: 12 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (email.includes('@')) setDone(true);
-          }}
-        >
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" style={{ minWidth: 260 }} />
-          <button type="submit">{buttonLabel}</button>
-        </form>
-      )}
+      <p className="muted" style={{ marginTop: 12 }}>{zh ? '订阅功能暂未开放，敬请期待。' : 'Subscriptions are not open yet.'}</p>
     </Section>
   );
 }

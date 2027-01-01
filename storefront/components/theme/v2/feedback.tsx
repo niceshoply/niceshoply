@@ -7,9 +7,10 @@ import { SafeLink, Section, str, type ThemeComponentProps } from './shared';
 export function NotFound({ settings, ctx }: ThemeComponentProps) {
   const heading = str(settings, 'heading', 'Page not found');
   const message = str(settings, 'message');
-  const buttonLabel = str(settings, 'button_label', 'Back to home');
+  const rawButtonLabel = str(settings, 'button_label', 'Back to home');
   const buttonLink = str(settings, 'button_link', '/');
   const zh = ctx.locale === 'zh-CN';
+  const buttonLabel = zh && rawButtonLabel === 'Back to home' ? '返回首页' : rawButtonLabel;
   return (
     <Section style={{ textAlign: 'center', padding: '72px 24px' }}>
       <h1 style={{ fontSize: 'calc(2.4rem * var(--ns-typography-heading-scale))' }}>
