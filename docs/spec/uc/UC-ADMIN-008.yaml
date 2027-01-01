@@ -1,0 +1,59 @@
+id: UC-ADMIN-008
+title: 管理后台 MCP 网关只读与权限——POST /api/admin/v1/mcp 协议握手（initialize 三版本协商、notifications 202、ping）、tools/list 12 工具（title/description/annotations/inputSchema 与契约一致）、6 个只读工具（list_orders/get_order/list_products/get_product/list_inventory/list_audit_logs）、逐工具权限点校验（无权限 isError FORBIDDEN 且不触达服务层并写 security.access_denied 审计）、无凭据 401、会员令牌 403、GET/DELETE 405 且 Allow 响应头为 POST
+requirement: [REQ-NICESHOPLY-062]
+system: niceshoply
+priority: P1
+given:
+  - 契约 ../niceshoply-shared/contracts/mcp/niceshoply-admin-mcp-v1.yaml 与 RFC-2027-012 §4.1/§4.2.2 定义端点 POST /api/admin/v1/mcp（无状态 Streamable HTTP、JSON-RPC 2.0、请求体上限 64 KiB、不签发 Mcp-Session-Id）
+  - 路由在 api/internal/server/server.go 装配：POST 经既有 RequireAdmin("") 仅校验管理员登录（缺失/无效凭据返回既有 HTTP 401/403 错误包，不走 JSON-RPC）；GET/DELETE 在鉴权中间件之外注册并返回 405
+  - 管理员主体 authctx.Principal 经 RequireAdmin 注入 context，HasPermission 判定权限点（super_admin 角色拥有全部权限）
+  - 权限点与既有 RBAC 一致：order:read（list_orders、get_order）、inventory:write（list_inventory）、catalog:product.write（list_products、get_product）、audit:read（list_audit_logs）
+  - 种子超级管理员 admin@example.test 与仅持有指定权限点的受限管理员（identity.roles.permissions）
+when:
+  - 管理员调用 initialize（protocolVersion 为 2025-03-26、2025-06-18、2025-11-25、不受支持值或缺失）、ping、tools/list、tools/call
+  - 发送 notifications/initialized（无 id）、带 id 的 notifications/cancelled、批量数组、非法 JSON、空体、超过 64 KiB 请求体、未知方法 resources/list、未知工具 delete_product、未知参数或非法枚举/范围/UUID
+  - 不带 Authorization 或带无效令牌 POST 端点；带会员 access token POST 端点；不带令牌 GET 或 DELETE 端点
+  - 受限管理员（仅 order:read）调用 list_inventory、list_products、get_product、list_audit_logs 与全部写工具；拥有单一权限点的管理员调用各自工具；缺少管理员主体或非管理员主体调用工具
+  - 管理员调用只读工具并传入 status/query/limit/cursor/resource_type/action 过滤与分页参数；list_audit_logs 传入非法 cursor
+then:
+  - initialize 回显受支持的 protocolVersion，不受支持或缺失时返回 2025-11-25；返回 capabilities.tools.listChanged=false、serverInfo.name=niceshoply-admin、serverInfo.version=0.1.0 与中文 instructions（含 confirm 说明）
+  - ping 返回空对象结果；notifications/*（无 id）返回 HTTP 202 空体；带 id 的 notifications/* 返回空对象结果；批量数组、非对象、非法 jsonrpc、缺 method、非法 id 返回 -32600；非法 JSON/空体/超 64 KiB 返回 -32700；未知方法返回 -32601；未知工具/未知参数/缺必填/类型或枚举或范围或 UUID 非法返回 -32602 且不触达服务层
+  - tools/list 按契约顺序返回 12 个工具，每个工具含 title、description（与契约逐字一致）、annotations 五键（title/readOnlyHint/destructiveHint/idempotentHint/openWorldHint）与 inputSchema（type=object、additionalProperties=false、properties 与 required 与契约一致）；只读工具 readOnlyHint=true、destructiveHint=false、idempotentHint=true 且不含 confirm；写工具 readOnlyHint=false、idempotentHint=false，含 confirm={type=boolean, const=true} 且在 required 中；仅 adjust_inventory 与 refund_order 声明 idempotency_key（string，minLength 16，maxLength 255）
+  - 只读工具输出为 JSON 文本且字段与既有管理端 REST 响应一致（AdminOrderList/AdminOrder/AdminProductList/AdminProduct/InventoryList/AuditLogList，不返回 tenant_id）；limit 缺省 20（1..50）、cursor 去首尾空白；list_audit_logs 按 resource_type/action 过滤并按 (created_at,id) 倒序游标分页，非法 cursor 返回 VALIDATION_FAILED；业务错误（NOT_FOUND 等）返回 isError=true 与 error.code 映射，非 apperr 内部错误返回 -32603 且不泄露内部细节
+  - 无有效凭据 POST 返回 HTTP 401 AUTH_UNAUTHENTICATED；会员令牌返回 HTTP 403 AUTH_FORBIDDEN；GET/DELETE 不要求鉴权返回 HTTP 405、Allow 响应头为 POST 且响应体为统一 JSON 错误包（VALIDATION_FAILED）
+  - 管理员缺少工具声明权限点时返回 isError=true 且 error.code=FORBIDDEN，不触达服务层、不产生写操作，并写入 action=security.access_denied、resource_type=permission、resource_id=缺失权限点的审计日志；super_admin 全部通过；缺少管理员主体或非管理员主体返回 FORBIDDEN
+tests:
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPInitializeAndEnvelope
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPToolsList
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPInvalidParams
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPReadTools
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPBusinessErrors
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPPermissions
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPMethodNotAllowedRoutes
+    type: unit
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPGateway
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPAuthAndMethods
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPReadTools
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPForbiddenAndConfirm
+    type: integration
+status: passing

@@ -27,6 +27,7 @@ import (
 	identityhttp "niceshoply/api/internal/identity/http"
 	inventoryapp "niceshoply/api/internal/inventory/app"
 	inventoryhttp "niceshoply/api/internal/inventory/http"
+	mcphttp "niceshoply/api/internal/mcp/http"
 	mediaapp "niceshoply/api/internal/media/app"
 	mediahttp "niceshoply/api/internal/media/http"
 	networkconnectorapp "niceshoply/api/internal/networkconnector/app"
@@ -201,6 +202,9 @@ func (s *Server) buildRouter() http.Handler {
 	medH := mediahttp.New(s.Media)
 	thH := themehttp.New(s.Themes)
 	nchH := networkconnectorhttp.New(s.NetworkConnector)
+	// 管理后台 MCP 网关（RFC-2027-012 §4.2.2 / 契约 contracts/mcp/niceshoply-admin-mcp-v1.yaml）：
+	// POST /api/admin/v1/mcp 复用 RequireAdmin("")（权限按工具逐个校验）；GET/DELETE 在鉴权外返回 405 + Allow: POST。
+	mcpH := mcphttp.New(s.Orders, s.Payment, s.Catalog, s.Inventory, s.DB, s.Log)
 
 	optionalCustomer := idH.OptionalCustomer
 	requireCustomer := idH.RequireCustomer
@@ -240,6 +244,8 @@ func (s *Server) buildRouter() http.Handler {
 	pkgH.RegisterPackageRoutes(r, requireAdmin)
 	// Market 列表代理（GET /api/admin/v1/market/listings，RFC-2027-008 / M5-03）
 	marketH.RegisterRoutes(r, requireAdmin)
+	// 管理后台 MCP 网关（POST /api/admin/v1/mcp，RFC-2027-012 §4.2.2；GET/DELETE → 405 Allow: POST）
+	mcpH.RegisterRoutes(r, requireAdmin)
 
 	return r
 }

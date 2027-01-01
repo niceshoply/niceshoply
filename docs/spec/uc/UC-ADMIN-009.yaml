@@ -1,0 +1,45 @@
+id: UC-ADMIN-009
+title: 管理后台 MCP 写工具——confirm 守卫（缺失或 false 返回 isError CONFIRMATION_REQUIRED 且不触达服务层）、idempotency_key（16..255 字符）幂等重放首次结果与同键不同参数 CONFLICT_IDEMPOTENCY、6 个写工具（adjust_inventory/publish_product/unpublish_product/cancel_order/ship_order/refund_order）成功路径、既有审计与幂等键透传
+requirement: [REQ-NICESHOPLY-062]
+system: niceshoply
+priority: P1
+given:
+  - 契约 niceshoply-admin-mcp-v1.yaml 定义 6 个写工具（readOnlyHint=false、required 含 confirm、confirm 为 {type=boolean, const=true}）；adjust_inventory 与 refund_order 可选 idempotency_key（16..255 字符），其余写工具不接受 idempotency_key
+  - 写工具直接调用既有应用服务（inventory.Service.Adjust/GetLevelRow、catalog.Service.PublishProduct/UnpublishProduct、orders.Service.CancelOrder/Ship、payment.Service.CreateRefund），与既有管理端 HTTP 处理器同一路径，审计/库存原子更新/退款校验原样生效
+  - 幂等复用 platform.idempotency_keys（httpx.RunIdempotent 与 idem.Begin/Complete 单事务模型）：scope 为 mcp.admin.工具名，指纹为 idem.Fingerprint(scope, 管理员 ID, 规范化参数)；未提供 idempotency_key 时每次调用生成新的 UUIDv7 幂等键（不跨调用去重）
+  - 管理员主体 authctx.Principal 注入 context，写操作 ActorID 为管理员 ID、RequestID 与 IP 取自请求上下文；refund_order 的幂等键同时作为 CreateRefundInput.IdempotencyKey 透传底层 payment.refunds
+when:
+  - super_admin 调用 adjust_inventory、publish_product、unpublish_product、cancel_order、ship_order、refund_order 且缺失 confirm 或 confirm=false（含同时缺少其它必填字段）；或 confirm 为非布尔值
+  - 写工具 confirm=true 且参数合法，执行库存调整、商品上架/下架、取消待支付订单、整单或部分发货、全额退款
+  - adjust_inventory 提供 idempotency_key 后以相同参数重复调用、以不同参数复用同一键调用；不提供 idempotency_key 连续调用两次；idempotency_key 长度小于 16 或大于 255
+  - refund_order 提供 idempotency_key 后以相同参数重复调用、以不同参数复用同一键调用；不提供 idempotency_key 时 restock 缺省为 false
+  - 写工具触达服务层后遇到业务错误（NOT_FOUND、CONFLICT_STATE、VALIDATION_FAILED、CONFLICT_IDEMPOTENCY）或服务层返回非 apperr 内部错误
+then:
+  - 写工具 confirm 缺失或为 false 时返回 isError=true 且 error.code=CONFIRMATION_REQUIRED（中文提示含「确认」与 confirm），不触达任何应用服务、不修改库存/订单/商品；confirm 缺失且其它必填字段也缺失时仍返回 CONFIRMATION_REQUIRED；confirm 非布尔值返回 JSON-RPC -32602
+  - adjust_inventory confirm=true 按 delta_on_hand 原子调整库存并返回 InventoryLevel JSON（available=on_hand-reserved），写入 inventory.adjusted 审计（actor_type=admin、actor_id 为管理员、request_id 非空）；delta_on_hand=0、负向超量或未知 SKU 返回 VALIDATION_FAILED 或 NOT_FOUND 且库存不变
+  - publish_product/unpublish_product confirm=true 变更商品状态为 published/unpublished 并返回 AdminProduct JSON，分别写入 catalog.product.published/catalog.product.unpublished 审计；未知商品返回 NOT_FOUND；未确认时不修改商品状态
+  - cancel_order confirm=true 以 ActorKind=admin 取消待支付订单（释放库存预占、状态历史 changed_by 为 admin:ID、返回 AdminOrder JSON、写入 order.cancelled 审计）；已取消订单再次取消返回 CONFLICT_STATE；未确认时不修改订单状态与预占
+  - ship_order confirm=true 创建发货单（省略 order_item_ids 表示整单发货，提供时逐项校验并规范化为小写 UUID），订单转为 fulfilled/部分发货，返回含 shipments 的 AdminOrder JSON 并写入 order.shipment.created 审计；未确认时不创建发货单
+  - refund_order confirm=true 调用 CreateRefund（金额为最小单位整数且 >=1、币种匹配 ^[A-Z]{3}$、reason 非空白），返回 Refund JSON（status=succeeded）、写入 refund.succeeded 审计且幂等键写入 payment.refunds.idempotency_key；未确认时不创建退款单；空白 reason 返回 VALIDATION_FAILED 且不触达服务层
+  - 同键同参数重放返回与首次逐字节一致的工具结果文本且不重复扣减库存、不新增审计、不重复创建退款单；同键不同参数返回 isError=true 且 error.code=CONFLICT_IDEMPOTENCY 且不改数据；未提供 idempotency_key 时两次相同调用各执行一次（新 UUIDv7 键）；idempotency_key 长度非法返回 JSON-RPC -32602 且不触达服务层
+  - 写工具业务错误映射为 isError=true 与 error.code（NOT_FOUND、CONFLICT_STATE、VALIDATION_FAILED、CONFLICT_IDEMPOTENCY）；非 apperr 内部错误返回 JSON-RPC -32603 且不泄露内部细节
+tests:
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPWriteToolsRequireConfirmation
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPWriteToolsSuccessAndIdempotency
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPWriteToolServiceErrors
+    type: unit
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPAdjustInventoryIdempotency
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPProductPublishUnpublish
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPOrderWrites
+    type: integration
+status: passing

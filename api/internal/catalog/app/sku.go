@@ -18,6 +18,11 @@ type AttrOption = domain.AttrOption
 type Selection = domain.Selection
 type OptionDef = domain.OptionDef
 
+// Product / SKU 别名：供管理端 MCP（api/internal/mcp）等跨模块消费者通过 catalog/app 使用
+// 管理端商品查询/上下架服务的返回类型，避免跨模块直接导入 catalog/domain。
+type Product = domain.Product
+type SKU = domain.SKU
+
 // SelectionsKey 计算选项选择规范化键。
 func SelectionsKey(sel []Selection) string { return domain.SelectionsKey(sel) }
 

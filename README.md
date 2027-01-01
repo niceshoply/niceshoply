@@ -99,6 +99,7 @@ docker compose -f deploy/compose.yaml -f deploy/compose.images.yaml \
 
 商品与 SKU、类型化属性、选项（含自由文本）、多语言、分类、内容页；游客/会员购物车与合并、服务端计价；幂等下单、订单快照、原子库存预占与防超卖、超时自动取消；沙箱支付与回调验签；后台发货、确认收货、未支付取消、全额/部分退款；租户字段预留；特性开关；管理后台。
 当前支付为**沙箱网关**（不接真实支付渠道）；扩展宿主/包管理/主题生态 v0.1 已交付（见 `CHANGELOG.md` 与 `docs/spec/extensions/`、`docs/spec/features/theme-runtime.md`），真实支付网关在后续版本提供。
+管理后台提供 **MCP 网关**（`POST /api/admin/v1/mcp`，JSON-RPC 2.0 无状态 Streamable HTTP，RFC-2027-012）：复用管理员 Bearer JWT 与既有 RBAC 权限点，暴露 12 个工具（6 只读 + 6 写；写工具必须 `confirm: true`，并复用既有应用服务、审计日志与幂等键），`GET`/`DELETE` 返回 405；详见 `docs/spec/features/admin-mcp.md` 与契约 `../niceshoply-shared/contracts/mcp/niceshoply-admin-mcp-v1.yaml`。
 
 ## 目录结构
 
