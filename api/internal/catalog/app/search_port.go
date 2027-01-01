@@ -69,6 +69,7 @@ type SearchQuery struct {
 	Locale     string
 	Keyword    string            // 关键词（FTS + 名称子串回退）
 	Collection string            // 分类 handle
+	Handle     string            // 商品 handle（别名）精确过滤（RFC-2027-011）
 	MinPrice   *int64            // 最小货币单位（含）
 	MaxPrice   *int64            // 最小货币单位（含）
 	Attributes []AttributeFilter // 已解析的属性/选项过滤

@@ -85,6 +85,9 @@ func (p *pgSearch) Search(ctx context.Context, q SearchQuery) (SearchPage, error
 			JOIN catalog.categories c ON c.tenant_id = pc.tenant_id AND c.id = pc.category_id
 			WHERE pc.tenant_id = p.tenant_id AND pc.product_id = p.id AND c.handle = %s AND c.is_published = TRUE)`, sb.ph(c)))
 	}
+	if h := q.Handle; h != "" {
+		conds = append(conds, "p.handle = "+sb.ph(h))
+	}
 	if q.MinPrice != nil || q.MaxPrice != nil {
 		parts := []string{"k.tenant_id = p.tenant_id", "k.product_id = p.id"}
 		if q.MinPrice != nil {

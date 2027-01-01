@@ -1,4 +1,4 @@
-// spec: UC-THEME-007
+// spec: UC-THEME-007, UC-SRCH-007
 import { describe, it, expect } from 'vitest';
 import {
   adaptArticle,
@@ -16,7 +16,9 @@ import {
   htmlToText,
   isSafeSlug,
   isValidHandle,
+  isValidProductHandle,
   isUuid,
+  productHref,
   selectFeaturedCollections,
 } from '@/lib/theme/adapters';
 
@@ -61,6 +63,27 @@ describe('theme API adapters', () => {
     expect(isSafeSlug('2026_FAQ')).toBe(true);
     expect(isSafeSlug('../secret')).toBe(false);
     expect(isSafeSlug('a/b')).toBe(false);
+  });
+
+  it('validates product handles and builds product links preferring handle with id fallback', () => {
+    // 商品 handle（RFC-2027-011）：1..120，小写字母/数字/连字符
+    expect(isValidProductHandle('classic-tee')).toBe(true);
+    expect(isValidProductHandle('a')).toBe(true);
+    expect(isValidProductHandle('a'.repeat(120))).toBe(true);
+    expect(isValidProductHandle('a'.repeat(121))).toBe(false);
+    expect(isValidProductHandle('Classic-Tee')).toBe(false);
+    expect(isValidProductHandle('classic_tee')).toBe(false);
+    expect(isValidProductHandle('-classic')).toBe(false);
+    expect(isValidProductHandle('classic--tee')).toBe(false);
+    expect(isValidProductHandle('')).toBe(false);
+    expect(isValidProductHandle(' classic-tee')).toBe(false);
+
+    // 卡片链接：优先 /products/{handle}，缺失或非法 handle 时回退 /products/{id}
+    expect(productHref({ id: '123e4567-e89b-12d3-a456-426614174000', handle: 'classic-tee' })).toBe('/products/classic-tee');
+    expect(productHref({ id: 'p1' })).toBe('/products/p1');
+    expect(productHref({ id: 'p1', handle: '' })).toBe('/products/p1');
+    expect(productHref({ id: 'p1', handle: 'Bad Handle' })).toBe('/products/p1');
+    expect(productHref({ id: 'p1', handle: 'x'.repeat(121) })).toBe('/products/p1');
   });
 
   it('adapts product summaries and product lists while dropping invalid rows', () => {

@@ -9,7 +9,7 @@ import type {
 } from '@/lib/theme/types';
 import { parseRichText } from '@/lib/theme/security';
 import { money } from '@/lib/api';
-import type { ProductSummaryView } from '@/lib/theme/adapters';
+import { productHref, type ProductSummaryView } from '@/lib/theme/adapters';
 
 export interface ThemeComponentProps {
   section: ResolvedSection;
@@ -138,13 +138,13 @@ export function priceLabel(p: ProductSummaryView): string {
   return money(min);
 }
 
-/** Aurelle 商品卡片：4:5 留白摄影图 + 名称 + 价格（悬停轻微放大图片）。 */
+/** Aurelle 商品卡片：4:5 留白摄影图 + 名称 + 价格（悬停轻微放大图片）。链接优先 handle，缺失回退 id（RFC-2027-011）。 */
 export function ProductCard({ product }: { product: ProductSummaryView }) {
   const ctx = useThemeRuntime();
   const zh = ctx.locale === 'zh-CN';
   const soldOut = product.available === false;
   return (
-    <a href={`/products/${product.id}`} className="ns-product-card au-card">
+    <a href={productHref(product)} className="ns-product-card au-card">
       <div className="au-photo">
         {product.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element

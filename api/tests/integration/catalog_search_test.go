@@ -1,6 +1,6 @@
 //go:build integration
 
-// spec: UC-SRCH-001, UC-SRCH-002, UC-SRCH-003, UC-SRCH-004, UC-SRCH-005, UC-SRCH-006
+// spec: UC-SRCH-001, UC-SRCH-002, UC-SRCH-003, UC-SRCH-004, UC-SRCH-005, UC-SRCH-006, UC-SRCH-007
 package integration
 
 import (
@@ -618,4 +618,97 @@ func TestCatalogSearchRejectsInvalidParams(t *testing.T) {
 	wantBad(t, "/api/v1/catalog/products?"+v.Encode(), apperr.CodeValidationFailed)
 	// 非法参数不影响正常查询
 	wantSet(t, mustList(t, "/api/v1/catalog/search?q="+kw), []string{"srch-bad-" + sfx}, "valid query after invalid ones")
+}
+
+// ---------- UC-SRCH-007 ----------
+
+// UC-SRCH-007（RFC-2027-011）：listProducts 新增可选 `handle` 别名精确过滤。
+// 精确命中 1 条；未知/草稿 handle 返回空（items: [] 且 next_cursor 为空）；与 collection/min_price/query 等条件 AND；
+// 非法 handle 返回 400 VALIDATION_FAILED；searchProducts 不读取 handle（非目标，保持原行为）。
+func TestCatalogListProductsHandleFilter(t *testing.T) {
+	adminHdr := adminAuth(t)
+	sfx := uniq()
+	kw := "handle" + sfx
+	collHandle := "srch-handle-" + sfx
+	otherHandle := "srch-handle-other-" + sfx
+	coll := createSearchCategory(t, adminHdr, collHandle)
+	other := createSearchCategory(t, adminHdr, otherHandle)
+	hitHandle := "srch-handle-hit-" + sfx
+	hitID, _ := createSearchProduct(t, adminHdr, hitHandle, searchSpec{
+		enName: "Handle Hit " + kw, zhName: "命中别名",
+		skus: []searchSKU{{price: 1500, color: "Black", size: "M"}}, categoryIDs: []string{coll}, publish: true,
+	})
+	// 同分类、同关键词、同价格的其他已上架商品：用于验证 handle 过滤不会放宽为模糊匹配
+	peerHandle := "srch-handle-peer-" + sfx
+	_, _ = createSearchProduct(t, adminHdr, peerHandle, searchSpec{
+		enName: "Handle Peer " + kw, zhName: "同分类其他商品",
+		skus: []searchSKU{{price: 1500, color: "Black", size: "M"}}, categoryIDs: []string{coll}, publish: true,
+	})
+	// 另一分类的已上架商品：用于验证与 collection 的 AND 组合
+	otherCollHandle := "srch-handle-othercoll-" + sfx
+	_, _ = createSearchProduct(t, adminHdr, otherCollHandle, searchSpec{
+		enName: "Handle OtherColl " + kw, zhName: "其他分类商品",
+		skus: []searchSKU{{price: 1500, color: "Black", size: "M"}}, categoryIDs: []string{other}, publish: true,
+	})
+	// 草稿（未发布）商品：即使 handle 精确匹配也不可返回
+	draft := "srch-handle-draft-" + sfx
+	_, _ = createSearchProduct(t, adminHdr, draft, searchSpec{
+		enName: "Handle Draft " + kw, zhName: "草稿别名",
+		skus: []searchSKU{{price: 1500, color: "Black", size: "M"}}, categoryIDs: []string{coll}, publish: false,
+	})
+	base := "/api/v1/catalog/products?"
+
+	// 1) 按 handle 精确命中 1 条（limit=1 即可），next_cursor 为空；返回的 id 为该商品 UUID
+	stHit, hitBody := api(t, http.MethodGet, base+searchQuery("handle", hitHandle, "limit", "1"), nil, nil)
+	wantStatus(t, stHit, 200, hitBody, "handle exact hit")
+	hitItems := list(hitBody["items"])
+	if len(hitItems) != 1 || s(m(hitItems[0])["handle"]) != hitHandle || s(m(hitItems[0])["id"]) != hitID {
+		t.Fatalf("handle exact hit: expected single item %s (%s), got %v", hitHandle, hitID, hitBody["items"])
+	}
+	if nc := s(hitBody["next_cursor"]); nc != "" {
+		t.Fatalf("handle hit: expected empty next_cursor, got %q", nc)
+	}
+	if hitID == "" {
+		t.Fatalf("hit product id missing")
+	}
+	// 不带 limit 也只返回该 1 条（同分类/同关键词/同价格的其他商品不混入）
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle)), []string{hitHandle}, "handle only")
+
+	// 2) 未知 handle：200 空列表（items: [] 而非 null，next_cursor 为空）
+	unknownPath := base + searchQuery("handle", "srch-handle-none-"+sfx)
+	st, body := api(t, http.MethodGet, unknownPath, nil, nil)
+	wantStatus(t, st, 200, body, "unknown handle")
+	if items, ok := body["items"].([]any); !ok || len(items) != 0 {
+		t.Fatalf("unknown handle: expected items: [], got %#v", body["items"])
+	}
+	if nc := s(body["next_cursor"]); nc != "" {
+		t.Fatalf("unknown handle: expected empty next_cursor, got %q", nc)
+	}
+
+	// 3) 草稿/未发布 handle 不返回（不泄露存在性）
+	if got, _ := listPage(t, base+searchQuery("handle", draft), nil); len(got) != 0 {
+		t.Fatalf("draft handle must not be listed, got %v", got)
+	}
+
+	// 4) 与 collection / min_price / max_price / query 等条件 AND 组合
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "collection", collHandle)), []string{hitHandle}, "handle AND collection hit")
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "collection", otherHandle)), []string{}, "handle AND wrong collection")
+	wantSeq(t, mustList(t, base+searchQuery("handle", otherCollHandle, "collection", otherHandle)), []string{otherCollHandle}, "other handle AND own collection")
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "min_price", "1500", "max_price", "1500")), []string{hitHandle}, "handle AND exact price")
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "min_price", "1501")), []string{}, "handle AND min_price excludes")
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "query", "Hit "+kw)), []string{hitHandle}, "handle AND query hit")
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "query", "Peer "+kw)), []string{}, "handle AND query mismatch")
+	// 排序/游标参数与 handle 可共存
+	wantSeq(t, mustList(t, base+searchQuery("handle", hitHandle, "sort", "price_asc", "limit", "20")), []string{hitHandle}, "handle AND sort")
+	// 另一 handle 精确命中自身，不命中同分类同价商品
+	wantSeq(t, mustList(t, base+searchQuery("handle", peerHandle)), []string{peerHandle}, "peer handle hit")
+
+	// 5) 非法 handle 返回 400 VALIDATION_FAILED（含大小写/下划线/超长/首尾空格）
+	tooLong := strings.Repeat("ab-", 40) + "a" // 121 字符 > 120
+	for _, bad := range []string{"Bad_Handle", "Classic-Tee", " classic-tee", "classic-tee ", "classic--tee", tooLong} {
+		wantBad(t, base+searchQuery("handle", bad), apperr.CodeValidationFailed)
+	}
+
+	// 6) searchProducts 不读取 handle（RFC-2027-011 非目标）：带 handle 仍按关键词返回全部命中
+	wantSet(t, mustList(t, "/api/v1/catalog/search?"+searchQuery("q", kw, "handle", hitHandle)), []string{hitHandle, peerHandle, otherCollHandle}, "search ignores handle")
 }

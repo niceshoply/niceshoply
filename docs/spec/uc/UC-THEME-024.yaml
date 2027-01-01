@@ -1,0 +1,36 @@
+id: UC-THEME-024
+title: 商品详情规范 URL /products/{handle}：UUID 308 重定向、旧 handle 重定向与开放重定向防护（RFC-2027-011）
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 契约 listProducts 已支持可选 handle 过滤（RFC-2027-011，UC-SRCH-007）
+  - storefront /products/[id] 页面调用 assembleProductData（UUID 路径）与 assembleProductDataByHandle（handle 路径）
+given:
+  - 已上架商品 classic-tee（UUID PRODUCT_ID）可由 GET /api/v1/catalog/products?handle=classic-tee&limit=1 解析，详情与 recommendations 接口可用
+  - 旧 handle old-tee 经 GET /api/v1/catalog/redirects?path=/products/old-tee 返回 found=true 与目标 to
+  - 未知 handle 返回空列表且 redirects found=false；redirects 目标可能为外部 URL、//host、含查询串/片段、路径穿越、非法 handle 或当前路径自身
+  - 列表接口返回网络错误/5xx/400 或 redirects 接口不可达
+when:
+  - 调用 assembleProductDataByHandle(handle) 与 isSafeProductRedirectTarget / canonicalProductPath
+  - 以畸形 handle（空、大写、下划线、首尾连字符、连续连字符、超过 120 字符、../x）调用
+then:
+  - 命中：依次请求 listProducts?handle=&limit=1、商品详情、recommendations?limit=4，返回商品与推荐数据且不重定向
+  - 旧 handle：redirectTo 为 /products/{新 handle}（页面以 308 permanentRedirect）；未知 handle 返回 notFound
+  - redirects 目标非 /products/{合法 handle}（含外部 URL、//evil、查询串、片段、穿越、自循环）一律 notFound 且不返回 redirectTo
+  - 非法 handle 不发起任何 fetch 直接 notFound；list/redirects 400 为 notFound，网络/5xx 降级为 productError
+  - UUID 路径命中商品后 canonicalProductPath 返回 /products/{handle} 供页面 308；handle 缺失/非法/降级错误态返回 null（保持 UUID 渲染）
+tests:
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleProductDataByHandle resolves a handle to product detail and recommendations
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleProductDataByHandle redirects old handles and treats unknown or unsafe targets as notFound
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleProductDataByHandle rejects invalid handles without fetching
+    type: unit
+  - path: niceshoply/storefront/tests/route-data.test.ts
+    name: assembleProductDataByHandle degrades on API failures and validates redirect targets
+    type: unit
+status: passing

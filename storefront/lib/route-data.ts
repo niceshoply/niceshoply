@@ -13,6 +13,7 @@ import {
   htmlToText,
   isSafeSlug,
   isValidHandle,
+  isValidProductHandle,
   isUuid,
   type ArticleView,
   type BlogPostSummaryView,
@@ -255,6 +256,8 @@ export async function assembleCollectionsIndexData(sp?: RawSearchParams): Promis
 export interface RouteAssemblyResult {
   notFound: boolean;
   data: Record<string, unknown>;
+  /** 需要 308 永久重定向的目标（RFC-2027-011：仅旧 handle 命中 slug 重定向时返回，由页面调用 permanentRedirect）。 */
+  redirectTo?: string;
 }
 
 /** `/collections/[handle]`：分类详情 + 该分类商品；分类 404 -> notFound。 */
@@ -313,6 +316,60 @@ export async function assembleSearchData(sp?: RawSearchParams): Promise<Record<s
     searchResults: list.items,
     searchNextCursor: list.next_cursor,
   };
+}
+
+/**
+ * 重定向目标安全校验（RFC-2027-011）：必须严格为 `/products/{合法 handle}`。
+ * 拒绝外部 URL、`//host`、查询串/片段、编码字符、路径穿越与多段路径，避免开放重定向。
+ */
+export function isSafeProductRedirectTarget(target: unknown): target is string {
+  if (typeof target !== 'string' || !target.startsWith('/products/')) return false;
+  return isValidProductHandle(target.slice('/products/'.length));
+}
+
+/** UUID 商品详情命中后返回规范别名路径 `/products/{handle}`；缺失/非法 handle（含降级错误态）返回 null。 */
+export function canonicalProductPath(data: Record<string, unknown>): string | null {
+  const product = data.product;
+  if (!product || typeof product !== 'object' || Array.isArray(product)) return null;
+  const handle = (product as { handle?: unknown }).handle;
+  return typeof handle === 'string' && isValidProductHandle(handle) ? `/products/${handle}` : null;
+}
+
+/**
+ * `/products/{handle}`（RFC-2027-011）：
+ * - handle 格式非法（1..120，小写字母/数字/连字符）直接 notFound，不发起任何请求；
+ * - 先 `listProducts?handle={handle}&limit=1` 解析商品 id，命中后复用 `assembleProductData(id)` 取详情 + 推荐；
+ * - 未命中时调用 `GET /api/v1/catalog/redirects?path=/products/{handle}`：目标严格校验为 `/products/{合法 handle}`
+ *   且不同于当前路径才返回 `redirectTo`（页面 308），否则 notFound；
+ * - API 400 -> notFound；网络/5xx 沿用 `productError` 降级（与 `assembleProductData` 一致）。
+ */
+export async function assembleProductDataByHandle(handle: string): Promise<RouteAssemblyResult> {
+  if (!isValidProductHandle(handle)) return { notFound: true, data: {} };
+  const listRes = await serverFetchJson(
+    `/api/v1/catalog/products?${new URLSearchParams({ handle, limit: '1' }).toString()}`,
+  );
+  if (listRes.status === 400) return { notFound: true, data: {} };
+  if (!listRes.ok) {
+    return { notFound: false, data: { productError: listRes.error ?? '商品加载失败' } };
+  }
+  const found = adaptProductList(listRes.data).items[0];
+  if (found) return assembleProductData(found.id);
+
+  const redirectRes = await serverFetchJson(
+    `/api/v1/catalog/redirects?${new URLSearchParams({ path: `/products/${handle}` }).toString()}`,
+  );
+  if (redirectRes.status === 400 || redirectRes.status === 404) return { notFound: true, data: {} };
+  if (!redirectRes.ok) {
+    return { notFound: false, data: { productError: redirectRes.error ?? '商品加载失败' } };
+  }
+  const resolution = redirectRes.data && typeof redirectRes.data === 'object'
+    ? (redirectRes.data as { found?: unknown; to?: unknown })
+    : null;
+  const current = `/products/${handle}`;
+  if (resolution?.found === true && isSafeProductRedirectTarget(resolution.to) && resolution.to !== current) {
+    return { notFound: false, data: {}, redirectTo: resolution.to };
+  }
+  return { notFound: true, data: {} };
 }
 
 /** `/products/[id]`：商品详情 + 推荐位；404/400 -> notFound；网络/5xx -> 降级 productError。 */

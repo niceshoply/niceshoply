@@ -54,6 +54,18 @@ function useProductState(): ProductState | null {
   return useContext(ProductCtx);
 }
 
+/**
+ * 客户端兜底请求使用的商品 ID：优先服务端装配的商品 id。
+ * 别名 URL（/products/{handle}）下 ctx.params.id 是 handle，不能直接用于仅接受 UUID 的详情/推荐端点（RFC-2027-011）。
+ */
+function productIdFromContext(ctx: ThemeComponentProps['ctx']): string {
+  const product = ctx.data.product;
+  if (product && typeof product === 'object' && typeof (product as { id?: unknown }).id === 'string') {
+    return (product as { id: string }).id;
+  }
+  return ctx.params.id ?? '';
+}
+
 function useProductLoader(productId: string, ctx?: ThemeComponentProps['ctx']): ProductState {
   const initialProduct = ctx?.data.product && typeof ctx.data.product === 'object'
     ? (ctx.data.product as Product)
@@ -160,7 +172,7 @@ function useProductLoader(productId: string, ctx?: ThemeComponentProps['ctx']): 
 
 export function ProductDetail(props: ThemeComponentProps) {
   const { settings, blocks, renderBlocks, ctx } = props;
-  const state = useProductLoader(ctx.params.id ?? '', ctx);
+  const state = useProductLoader(productIdFromContext(ctx), ctx);
   const { product, loading, error } = state;
   const layout = str(settings, 'media_layout', 'gallery-left');
   const showSku = bool(settings, 'show_sku', true);
@@ -448,12 +460,12 @@ export function ProductRecommendations({ settings, ctx }: ThemeComponentProps) {
   const serverRecs = Array.isArray(ctx.data.recommendations)
     ? (ctx.data.recommendations as ProductSummaryView[])
     : null;
+  const productId = productIdFromContext(ctx);
   const [items, setItems] = useState<ProductSummaryView[]>(serverRecs ?? []);
   useEffect(() => {
     if (serverRecs) return;
     let alive = true;
     const load = async () => {
-      const productId = ctx.params.id;
       if (productId) {
         try {
           const r = await api<unknown>(
@@ -476,7 +488,7 @@ export function ProductRecommendations({ settings, ctx }: ThemeComponentProps) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [limit, ctx.params.id, serverRecs !== null]);
+  }, [limit, productId, serverRecs !== null]);
   const visible = serverRecs ? serverRecs.slice(0, Math.max(0, limit)) : items;
   if (visible.length === 0) return null;
   return (

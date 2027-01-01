@@ -1,9 +1,10 @@
-// spec: UC-SRCH-002, UC-SRCH-006
+// spec: UC-SRCH-002, UC-SRCH-006, UC-SRCH-007
 package http
 
 import (
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"niceshoply/api/internal/platform/apperr"
@@ -39,6 +40,44 @@ func TestSearchParamsFromRequestParsesFilters(t *testing.T) {
 	sp, err = searchParamsFromRequest(httptest.NewRequest("GET", "/api/v1/catalog/search?q=tee&sort=relevance", nil), "q", true)
 	if err != nil || sp.Keyword != "tee" || sp.Sort != "relevance" {
 		t.Fatalf("search params wrong: %+v %v", sp, err)
+	}
+}
+
+// TestParseHandleFilter 覆盖 listProducts `handle` 过滤参数解析（RFC-2027-011）：
+// 空值不过滤；合法 handle 原样返回；大小写/下划线/超长/首尾空格/非法字符均返回 400 VALIDATION_FAILED（字段 handle）。
+func TestParseHandleFilter(t *testing.T) {
+	// 空值：未传或空串均不过滤
+	for _, target := range []string{"/api/v1/catalog/products", "/api/v1/catalog/products?handle="} {
+		got, err := parseHandleFilter(httptest.NewRequest("GET", target, nil))
+		if err != nil || got != "" {
+			t.Fatalf("%s: expected empty handle without error, got %q %v", target, got, err)
+		}
+	}
+	// 合法：小写字母/数字/连字符，1..120 字符
+	maxLen := strings.Repeat("ab-", 39) + "abc" // 39*3+3 = 120
+	if len(maxLen) != 120 {
+		t.Fatalf("maxLen must be 120, got %d", len(maxLen))
+	}
+	for _, h := range []string{"classic-tee", "tshirt-2026", "a", maxLen} {
+		got, err := parseHandleFilter(httptest.NewRequest("GET", "/api/v1/catalog/products?handle="+url.QueryEscape(h), nil))
+		if err != nil || got != h {
+			t.Fatalf("handle %q: expected pass-through, got %q %v", h, got, err)
+		}
+	}
+	// 非法：大写、下划线、首尾空格、空段/首尾连字符、超长（121）、路径/查询注入片段
+	tooLong := maxLen + "x"
+	for _, h := range []string{
+		"Classic-Tee", "classic_tee", " classic-tee", "classic-tee ", "classic tee",
+		"-classic", "classic-", "classic--tee", tooLong, "../x", "a/b", "tee?x=1", "tee#x",
+	} {
+		_, err := parseHandleFilter(httptest.NewRequest("GET", "/api/v1/catalog/products?handle="+url.QueryEscape(h), nil))
+		e := apperr.As(err)
+		if e == nil || e.Code != apperr.CodeValidationFailed || e.Status != 400 {
+			t.Fatalf("handle %q: expected VALIDATION_FAILED (400), got %v", h, err)
+		}
+		if len(e.Details) == 0 || e.Details[0].Field != "handle" {
+			t.Fatalf("handle %q: expected field=handle detail, got %+v", h, e.Details)
+		}
 	}
 }
 

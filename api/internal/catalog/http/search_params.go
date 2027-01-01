@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"niceshoply/api/internal/catalog/app"
+	"niceshoply/api/internal/catalog/domain"
+	"niceshoply/api/internal/platform/apperr"
 	"niceshoply/api/internal/platform/httpx"
 )
 
@@ -55,4 +57,18 @@ func (sp searchParams) toAppQuery(locale string) app.PublicProductQuery {
 		MinPrice: sp.MinPrice, MaxPrice: sp.MaxPrice, Attributes: sp.Attributes,
 		Sort: sp.Sort, Limit: sp.Limit, Cursor: sp.Cursor,
 	}
+}
+
+// parseHandleFilter 解析 listProducts 的 `handle` 别名过滤（RFC-2027-011）。
+// 空值表示不过滤；非空时必须原样满足商品 handle 规则（小写字母、数字与连字符，1..120）。
+// 注意：不做 TrimSpace——首尾空格不满足契约 pattern，按非法格式返回 400（与 RFC-2027-011 §4.1 一致）。
+func parseHandleFilter(r *http.Request) (string, error) {
+	handle := r.URL.Query().Get("handle")
+	if handle == "" {
+		return "", nil
+	}
+	if !domain.ValidHandle(handle) {
+		return "", apperr.Validation("handle", "must be lowercase letters, digits and hyphens")
+	}
+	return handle, nil
 }

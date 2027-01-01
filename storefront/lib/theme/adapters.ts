@@ -205,6 +205,19 @@ export function isValidHandle(v: string): boolean {
   return v.length > 0 && v.length <= 200 && HANDLE_RE.test(v);
 }
 
+/** 商品 handle 校验（RFC-2027-011）：1..120，小写字母/数字/连字符（与 API domain.ValidHandle 一致）。 */
+export function isValidProductHandle(v: string): boolean {
+  return v.length > 0 && v.length <= 120 && HANDLE_RE.test(v);
+}
+
+/** 商品详情规范路径（RFC-2027-011）：优先 `/products/{handle}`，handle 缺失或非法时回退 `/products/{id}`。 */
+export function productHref(product: { id: string; handle?: string }): string {
+  if (typeof product.handle === 'string' && isValidProductHandle(product.handle)) {
+    return `/products/${product.handle}`;
+  }
+  return `/products/${encodeURIComponent(product.id)}`;
+}
+
 export function isSafeSlug(v: string): boolean {
   return v.length > 0 && v.length <= 200 && SLUG_RE.test(v);
 }

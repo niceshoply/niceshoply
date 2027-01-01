@@ -1,0 +1,32 @@
+id: UC-SRCH-007
+title: listProducts 按商品 handle 别名精确过滤（RFC-2027-011）与 Storefront 商品卡片别名链接
+requirement: [REQ-NICESHOPLY-016, REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 契约 niceshoply-shared/contracts/openapi/niceshoply-public-v1.yaml 的 listProducts 已冻结可选 query 参数 handle（RFC-2027-011）
+  - storefront 路由 /products/[id] 同时接受 handle 与 UUID（R-023）
+given:
+  - 默认租户已上架商品 srch-handle-hit-<sfx>（归类 srch-handle-<sfx>，价格 1500）以及同分类同关键词同价格的对照已上架商品 srch-handle-peer-<sfx>
+  - 另一分类 srch-handle-other-<sfx> 下有已上架商品 srch-handle-othercoll-<sfx>；同分类下有草稿（未发布）商品 srch-handle-draft-<sfx>
+when:
+  - 调用 GET /api/v1/catalog/products?handle=<hit>（limit=1 及默认 limit），以及未知 handle、草稿 handle
+  - 以 handle 与 collection/min_price/max_price/query/sort 组合查询；传大小写、下划线、首尾空格、连续连字符、超过 120 字符等非法 handle
+  - 调用 GET /api/v1/catalog/search?q=<kw>&handle=<hit>；调用 storefront productHref / isValidProductHandle
+then:
+  - 按 handle 精确命中 1 条（next_cursor 为空），同分类同关键词同价格的其他商品不混入
+  - 未知 handle 与草稿/未发布 handle 返回 200 空列表：items 为 [] 且 next_cursor 为空（不泄露存在性）
+  - handle 与 collection/min_price/max_price/query 条件按 AND 生效，不匹配的组合返回空
+  - 非法 handle 返回 400 VALIDATION_FAILED（字段 handle）；searchProducts 不读取 handle 参数
+  - Storefront 商品卡片链接优先 /products/{handle}，handle 缺失或非法时回退 /products/{id}
+tests:
+  - path: niceshoply/api/tests/integration/catalog_search_test.go
+    name: TestCatalogListProductsHandleFilter
+    type: integration
+  - path: niceshoply/api/internal/catalog/http/search_params_test.go
+    name: TestParseHandleFilter
+    type: unit
+  - path: niceshoply/storefront/tests/adapters.test.ts
+    name: validates product handles and builds product links preferring handle with id fallback
+    type: unit
+status: passing

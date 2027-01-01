@@ -17,6 +17,7 @@ type PublicProductQuery struct {
 	Locale     string
 	Keyword    string // listProducts: query；searchProducts: q（必填）
 	Collection string
+	Handle     string // listProducts: handle 别名精确过滤（RFC-2027-011）
 	MinPrice   *int64
 	MaxPrice   *int64
 	Attributes []string
@@ -105,7 +106,8 @@ func (s *Service) searchPublic(ctx context.Context, in PublicProductQuery, sortM
 	}
 	page, err := s.Search.Search(ctx, SearchQuery{
 		TenantID: tenant.FromContext(ctx), Locale: locale, Keyword: strings.TrimSpace(in.Keyword),
-		Collection: strings.TrimSpace(in.Collection), MinPrice: in.MinPrice, MaxPrice: in.MaxPrice,
+		Collection: strings.TrimSpace(in.Collection), Handle: strings.TrimSpace(in.Handle),
+		MinPrice: in.MinPrice, MaxPrice: in.MaxPrice,
 		Attributes: filters, Sort: sortMode, Limit: limit, Cursor: in.Cursor,
 	})
 	if err != nil {

@@ -57,7 +57,7 @@ NiceShoply storefront 初始版本为硬编码页面加 5 个骨架组件，无�
 |---|---|---|---|
 | `/` | `index` | `assembleHomeData`: `/api/v1/catalog/collections` + `/api/v1/catalog/products?limit=12` | 已切换 |
 | `/products` | `collection` | `assembleProductsData`: `/api/v1/catalog/products`（collection/sort/min_price/max_price/attributes）；`?q=` 服务端 `redirect('/search?q=...')` | 已切换 |
-| `/products/[id]` | `product` | 先校验 UUID；`assembleProductData`: `/api/v1/catalog/products/{id}` + `/recommendations?limit=4` | 已切换 |
+| `/products/[id]` | `product` | 规范 URL 为 `/products/{handle}`（RFC-2027-011），同时接受 handle 与历史 UUID：handle 格式校验（1..120 小写字母/数字/连字符）→ `assembleProductDataByHandle`（`listProducts?handle={handle}&limit=1` 解析 id → `assembleProductData` 取详情 + `/recommendations?limit=4`；未命中查 `/api/v1/catalog/redirects?path=/products/{handle}`，合法 `/products/{新 handle}` 则 308，否则 404）；UUID → `assembleProductData` 命中后 308 重定向到 `/products/{handle}`；卡片链接 `productHref` 优先 handle、缺失回退 id | 已切换 |
 | `/collections` | `collection` | `assembleCollectionsIndexData`: `/api/v1/catalog/collections` + `/api/v1/catalog/products` | 已切换（新增路由） |
 | `/collections/[handle]` | `collection` | handle 格式校验；`assembleCollectionData`: `/api/v1/catalog/collections/{handle}` + `/api/v1/catalog/products?collection={handle}` | 已切换 |
 | `/search` | `search` | `assembleSearchData`: `/api/v1/catalog/search?q=...`（空 q 不发请求） | 已切换 |
@@ -103,6 +103,7 @@ NiceShoply storefront 初始版本为硬编码页面加 5 个骨架组件，无�
 | R-020 | 公开 API 的 HTML 内容（`body_html`）仅经 `htmlToText` 转为受限纯文本后交给 `RichTextView`，不得用 `dangerouslySetInnerHTML` 或注入任意 HTML/JS/CSS；原始 HTML 与脚本/样式内容被剥离 | `lib/theme/adapters.ts` |
 | R-021 | 服务端数据装配 `serverFetchJson` 超时 3 秒且永不抛异常：网络不可达返回 `status=0/error=无法连接 API`；API 404/400 映射为 `notFound()` 或对应缺失标记；其余错误降级为空数组/错误态 flags（HTTP 200） | `lib/route-data.ts` |
 | R-022 | 默认主题 `config/settings_schema.json` 与 `settings_data.json` 配置 `header_logo = /theme-assets/logo.svg`，经 `GLOBAL_SETTINGS_MAP.header.header_logo -> logo` 解析到 Header 组件，URL 位于允许的图片设置范围内且可被 assets 路由提供 | `themes/default/config/*`、`lib/theme/values.ts` |
+| R-023 | 商品别名 URL（RFC-2027-011）：规范 URL `/products/{handle}`；`/products/[id]` 同时接受 handle 与 UUID——handle 格式非法（不满足 `^[a-z0-9]+(?:-[a-z0-9]+)*$` 或长度 >120）直接 `notFound()` 且不发请求；UUID 命中商品后 308 永久重定向到 `/products/{handle}`（缺失/非法 handle 或降级错误态保持 UUID 渲染）；旧 handle 经 `GET /api/v1/catalog/redirects?path=/products/{handle}` 解析，仅当目标严格匹配 `/products/{合法 handle}` 且不同于当前路径时 308 重定向，否则 `notFound()`（拒绝开放重定向：外部 URL、`//host`、查询串/片段、编码字符、路径穿越）；商品卡片（主题 v2 `ProductCard` 与 legacy `ProductCard`）链接优先 `handle`，缺失/非法时回退 `id` | RFC-2027-011 §4.3、`lib/route-data.ts`、`lib/theme/adapters.ts` |
 
 settings 合并优先级：**registry 组件默认值 ← settings_data 经全局映射（`GLOBAL_SETTINGS_MAP`）的值 ← 模板显式 settings**。
 
@@ -146,7 +147,7 @@ v0.2 无数据库变更、无迁移、无租户表。主题版本与 settings �
 | 商品列表/筛选 | `GET /api/v1/catalog/products?limit&collection&sort&min_price&max_price&attributes&cursor` | `assembleProductsData`；`/products` 使用 `collection` 模板 |
 | 分类列表/详情 | `GET /api/v1/catalog/collections`、`GET /api/v1/catalog/collections/{handle}` | `/collections` 列表页与 `/collections/[handle]`；404 时 `notFound()` |
 | 搜索 | `GET /api/v1/catalog/search?q=&limit&sort&min_price&max_price&attributes&cursor` | `assembleSearchData`；空 q 不请求；sort 额外允许 `relevance` |
-| 商品详情/推荐 | `GET /api/v1/catalog/products/{id}`、`GET /api/v1/catalog/products/{id}/recommendations?limit=4` | `assembleProductData`；非 UUID 直接 `notFound()`，API 404 → `notFound()` |
+| 商品详情/推荐 | `GET /api/v1/catalog/products?handle={handle}&limit=1`（RFC-2027-011）、`GET /api/v1/catalog/products/{id}`、`GET /api/v1/catalog/products/{id}/recommendations?limit=4`、`GET /api/v1/catalog/redirects?path=/products/{handle}` | `assembleProductDataByHandle`（别名 URL：解析 handle → 详情 + 推荐；未命中查旧 handle 重定向；仅接受 `/products/{合法 handle}` 目标）与 `assembleProductData`（UUID：命中后 308 到规范别名；非 UUID 的非法 handle 直接 `notFound()`，API 404/400 → `notFound()`） |
 | 页面 | `GET /api/v1/content/pages/{slug}` | `assemblePageData`；`body_html` 经 `htmlToText` 转纯文本 |
 | 博客/文章 | `GET /api/v1/content/blog/posts?limit=20`、`GET /api/v1/content/blog/posts/{slug}` | `assembleBlogData`/`assembleArticleData`；组件按模板 `limit` 截断 |
 | 购物车 | `GET/PATCH/DELETE /api/v1/cart...`、`POST /api/v1/cart/items` | 组件客户端调用；保存/复用 `cart_token`（游客首次 GET 可能创建购物车），`ns:cart-changed` 事件刷新数量 |
@@ -156,8 +157,8 @@ v0.2 无数据库变更、无迁移、无租户表。主题版本与 settings �
 
 运行时新增纯函数适配/装配层：
 
-- `lib/theme/adapters.ts`：公开 API JSON → 主题组件视图（金额/商品摘要/详情/分类/页面/博客/文章/订单/地址），并导出 `htmlToText`、UUID/handle/slug 校验与 `selectFeaturedCollections`。
-- `lib/route-data.ts`：`serverFetchJson`、`parseCatalogFilters`、`buildProductListPath`、`buildSearchPath`、`assembleHomeData`/`assembleProductsData`/`assembleCollectionsIndexData`/`assembleCollectionData`/`assembleSearchData`/`assembleProductData`/`assemblePageData`/`assembleBlogData`/`assembleArticleData`、`adaptOrderForTheme`。
+- `lib/theme/adapters.ts`：公开 API JSON → 主题组件视图（金额/商品摘要/详情/分类/页面/博客/文章/订单/地址），并导出 `htmlToText`、UUID/handle/商品 handle（`isValidProductHandle`，1..120）/slug 校验、`productHref`（商品链接优先 handle、缺失回退 id）与 `selectFeaturedCollections`。
+- `lib/route-data.ts`：`serverFetchJson`、`parseCatalogFilters`、`buildProductListPath`、`buildSearchPath`、`assembleHomeData`/`assembleProductsData`/`assembleCollectionsIndexData`/`assembleCollectionData`/`assembleSearchData`/`assembleProductData`/`assembleProductDataByHandle`/`assemblePageData`/`assembleBlogData`/`assembleArticleData`、`isSafeProductRedirectTarget`、`canonicalProductPath`、`adaptOrderForTheme`。
 - `lib/theme/routes.ts`：`isLockedRoute`、`resolveRouteTemplate`、`decideRoute`、`firstParam`、`normalizeParams`、`normalizeSearchParams`、`buildRouteContext`。
 - `lib/theme/page-props.ts`：`buildThemePageProps` 统一生成服务端传给 `ThemeRenderer` 的 props。
 - `lib/theme/assets.ts` + `app/theme-assets/[...path]/route.ts`：主题资源解析、校验与响应。
@@ -168,7 +169,8 @@ v0.2 无数据库变更、无迁移、无租户表。主题版本与 settings �
 
 - **解析失败**：`resolveTemplate` 对缺模板、order 悬空引用、blockOrder 错误等抛错；`renderPage` 捕获并按 active → 默认主题 → 最小树降级，错误进入 `onError` 与进程内计数（`getRenderErrorCount/getRecentRenderErrors`）。
 - **渲染失败**：未知组件在 `ThemeRenderer` 跳过并记录；React ErrorBoundary 提供局部兜底。
-- **API 失败降级**：`serverFetchJson` 捕获网络错误/超时并返回结构化失败，不抛出；页面据此显示错误态/空态；API 404/400 才触发 `notFound()`（`/products/[id]`、`/collections/[handle]`、`/pages/[slug]`、`/blog/[slug]`）；参数格式非法（非 UUID、非法 handle/slug）在请求 API 前直接 `notFound()`，避免以 API 可达性决定路由语义。
+- **API 失败降级**：`serverFetchJson` 捕获网络错误/超时并返回结构化失败，不抛出；页面据此显示错误态/空态；API 404/400 才触发 `notFound()`（`/products/[id]`、`/collections/[handle]`、`/pages/[slug]`、`/blog/[slug]`）；参数格式非法（非 UUID 且非合法 handle、非法 handle/slug）在请求 API 前直接 `notFound()`，避免以 API 可达性决定路由语义。`/products/{handle}` 解析列表或 redirects 时网络/5xx 沿用 `productError` 降级，不误报 404。
+- **商品别名重定向安全**：`/products/[id]` 的 308 目标只来自 `canonicalProductPath`（商品自身合法 handle）或 `isSafeProductRedirectTarget` 校验通过的 `/products/{合法 handle}`；拒绝外部 URL、`//host`、查询串/片段、编码字符、路径穿越、多段路径与指向当前路径的自循环，非法目标一律 `notFound()`。
 - **安全**：不执行主题脚本；不使用 `dangerouslySetInnerHTML`；所有主题文本为 React 文本节点；richtext 由 token 流构造；链接协议白名单；SVG 净化；资源扩展名/体积/符号链接/路径穿越检查；主题资源路由原始 pathname 与 Next 解码 `params.path` 双重校验一致，lstat 逐段拒绝符号链接并 realpath 复核，响应带 nosniff 与沙箱 CSP。
 - **锁定页**：校验器与 loader 双重拒绝 checkout/payment/payment-result/payment-callback/login/register/admin 等模板（内存 bundle 声明锁定模板键同样被 `validateBundle` 显式拒绝）；路由决策层优先识别锁定路径（含 `/payment-result`、`/payment-callback` 顶层路径）；这些路由继续由核心应用实现，主题渲染器不接管。
 - **并发**：本地状态存储面向单实例；激活/回滚为同步文件写，v0.2 不提供多实例锁（已知限制）。
@@ -192,10 +194,11 @@ v0.2 无数据库变更、无迁移、无租户表。主题版本与 settings �
 | UC-THEME-012 | Starter 主题 11 模板确定性 ctx | resolveTemplate 与 renderPage 对比 expected | 11 个 parity 夹具完全一致且无降级 | `tests/starter-parity.test.ts` | passing |
 | UC-THEME-019 | ActiveTheme API 响应/错误/超时/非法远程包/并发与 env 开关 | mapActiveThemeToBundle、resolveActiveThemeBundle、renderPage、buildThemePageProps | 合法包映射并通过 validateBundle 后生效；非法包拒绝；失败回退本地；缓存/去重/环境开关正确 | `tests/theme-remote.test.ts` | passing |
 | UC-THEME-020 | active 远程主题 assets 清单与 /theme-assets 请求（含 304/穿越/API 失败） | handleThemeAssetRequestAsync | 清单内资产代理返回远程字节与 immutable 缓存头；命中 sha256 返回 304；非法路径 400/404；失败回退本地 | `tests/theme-remote-assets.test.ts` | passing |
+| UC-THEME-024 | `/products/{handle}` 解析（命中/旧 handle/未知/非法格式/API 失败）与 redirects 目标 | `assembleProductDataByHandle`、`isSafeProductRedirectTarget`、`canonicalProductPath` | 命中返回详情 + 推荐；旧 handle 返回 `/products/{新 handle}`；未知/非法 handle/非法或循环目标 notFound；非法格式零请求；网络/5xx 降级 productError；UUID 命中生成规范别名路径 | `tests/route-data.test.ts` | passing |
 
 ## 11. 测试与证据
 
-- 单元/组件测试：`storefront/tests/*.test.ts(x)`（vitest，node 环境），共 18 个测试文件、134 个用例。W7 时 12 文件 86 用例；M2-07 新增 4 文件 19 用例（`starter-theme.test.ts` 5、`security-rejection.test.ts` 6、`theme-lifecycle.test.ts` 6、`starter-parity.test.ts` 2），既有 86 用例全部保留通过；W23 新增 2 文件 29 用例（`theme-remote.test.ts` 21、`theme-remote-assets.test.ts` 8），既有 105 用例全部保留通过。
+- 单元/组件测试：`storefront/tests/*.test.ts(x)`（vitest，node 环境），共 18 个测试文件、139 个用例。W7 时 12 文件 86 用例；M2-07 新增 4 文件 19 用例（`starter-theme.test.ts` 5、`security-rejection.test.ts` 6、`theme-lifecycle.test.ts` 6、`starter-parity.test.ts` 2），既有 86 用例全部保留通过；W23 新增 2 文件 29 用例（`theme-remote.test.ts` 21、`theme-remote-assets.test.ts` 8），既有 105 用例全部保留通过；W82（RFC-2027-011）在 `route-data.test.ts` 新增 4 个 `assembleProductDataByHandle` 用例（命中/旧 handle 重定向/非法 handle 零请求/API 失败降级与重定向目标安全校验）与 `adapters.test.ts` 新增 1 个 `isValidProductHandle`/`productHref` 用例（共 +5 → 139），既有断言未削弱。
 - Parity 夹具：`niceshoply/tests/parity/fixtures/theme/<case>/{theme,data.json,expected.json}`，覆盖 index、product（多 SKU/属性/自由选项）、collection（筛选字典）、cart-empty、cart-non-empty、order-lookup、404 共 7 例；另新增 `starter-theme/theme/`（vendored Starter 主题副本）与 `starter-theme/cases/<template>/{data.json,expected.json}` 共 11 例，覆盖全部合法模板。
 - 漂移测试：存在 `niceshoply-shared` 工作区时深比较 vendored registry；独立 checkout 自动跳过。
 - 验证命令：

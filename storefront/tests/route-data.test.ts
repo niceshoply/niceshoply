@@ -1,4 +1,4 @@
-// spec: UC-THEME-007
+// spec: UC-THEME-007, UC-THEME-024, UC-SRCH-007
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assembleArticleData,
@@ -8,10 +8,13 @@ import {
   assembleHomeData,
   assemblePageData,
   assembleProductData,
+  assembleProductDataByHandle,
   assembleProductsData,
   assembleSearchData,
   buildProductListPath,
   buildSearchPath,
+  canonicalProductPath,
+  isSafeProductRedirectTarget,
   parseCatalogFilters,
   serverFetchJson,
 } from '@/lib/route-data';
@@ -344,6 +347,134 @@ describe('route data assembly', () => {
     const degraded = await assembleProductData(PRODUCT_ID);
     expect(degraded.notFound).toBe(false);
     expect(degraded.data.productError).toBe('无法连接 API');
+  });
+
+  it('assembleProductDataByHandle resolves a handle to product detail and recommendations', async () => {
+    const { calls } = installFetch((call) => {
+      if (call.pathname === '/api/v1/catalog/products') {
+        expect(call.search.get('handle')).toBe('classic-tee');
+        expect(call.search.get('limit')).toBe('1');
+        return { body: { items: [{ id: PRODUCT_ID, handle: 'classic-tee', name: 'Tee' }], next_cursor: '' } };
+      }
+      if (call.pathname === `/api/v1/catalog/products/${PRODUCT_ID}`) {
+        return {
+          body: {
+            id: PRODUCT_ID,
+            handle: 'classic-tee',
+            name: 'Tee',
+            skus: [{ id: 's1', sku_code: 'SKU-1', price: { amount_minor: 1000, currency: 'CNY' }, available: true }],
+          },
+        };
+      }
+      if (call.pathname === `/api/v1/catalog/products/${PRODUCT_ID}/recommendations`) {
+        expect(call.search.get('limit')).toBe('4');
+        return { body: { items: [{ id: 'p2', handle: 'other-tee', name: 'Other' }] } };
+      }
+      return { status: 404, body: {} };
+    });
+    const result = await assembleProductDataByHandle('classic-tee');
+    expect(calls.map((c) => c.pathname)).toEqual([
+      '/api/v1/catalog/products',
+      `/api/v1/catalog/products/${PRODUCT_ID}`,
+      `/api/v1/catalog/products/${PRODUCT_ID}/recommendations`,
+    ]);
+    expect(result.notFound).toBe(false);
+    expect(result.redirectTo).toBeUndefined();
+    expect((result.data.product as { name: string; handle?: string })).toMatchObject({ name: 'Tee', handle: 'classic-tee' });
+    expect((result.data.recommendations as Array<{ id: string }>).map((p) => p.id)).toEqual(['p2']);
+  });
+
+  it('assembleProductDataByHandle redirects old handles and treats unknown or unsafe targets as notFound', async () => {
+    // 旧 handle：listProducts 无命中 -> 查询 redirects -> 命中 /products/{新 handle} -> redirectTo
+    const old = installFetch((call) => {
+      if (call.pathname === '/api/v1/catalog/products') return { body: { items: [], next_cursor: '' } };
+      if (call.pathname === '/api/v1/catalog/redirects') {
+        expect(call.search.get('path')).toBe('/products/old-tee');
+        return { body: { found: true, status: 301, to: '/products/new-tee', entity_type: 'product' } };
+      }
+      return { status: 404, body: {} };
+    });
+    await expect(assembleProductDataByHandle('old-tee')).resolves.toEqual({
+      notFound: false,
+      data: {},
+      redirectTo: '/products/new-tee',
+    });
+    expect(old.calls.map((c) => c.pathname)).toEqual(['/api/v1/catalog/products', '/api/v1/catalog/redirects']);
+
+    // 未知 handle：redirects found=false -> notFound
+    installFetch((call) => {
+      if (call.pathname === '/api/v1/catalog/products') return { body: { items: [], next_cursor: '' } };
+      return { body: { found: false } };
+    });
+    await expect(assembleProductDataByHandle('missing-tee')).resolves.toEqual({ notFound: true, data: {} });
+
+    // redirects 返回非法目标（开放重定向/查询串/片段/路径穿越/自身循环）-> notFound 且不返回 redirectTo
+    for (const to of [
+      'https://evil.example',
+      '//evil.example/products/x',
+      '/products/new-tee?next=https://evil.example',
+      '/products/new-tee#frag',
+      '/products/../admin',
+      '/products/New_Tee',
+      '/products/new-tee/extra',
+      '/collections/new-tee',
+      '/products/old-tee',
+      '',
+    ]) {
+      installFetch((call) => {
+        if (call.pathname === '/api/v1/catalog/products') return { body: { items: [], next_cursor: '' } };
+        return { body: { found: true, status: 301, to, entity_type: 'product' } };
+      });
+      const result = await assembleProductDataByHandle('old-tee');
+      expect(result.notFound, to).toBe(true);
+      expect(result.redirectTo, to).toBeUndefined();
+    }
+  });
+
+  it('assembleProductDataByHandle rejects invalid handles without fetching', async () => {
+    const invalid = installFetch(() => 'network');
+    for (const bad of ['', 'Bad Handle', 'Classic-Tee', 'classic_tee', '-tee', 'tee-', 'tee--tee', 'a'.repeat(121), '../x']) {
+      await expect(assembleProductDataByHandle(bad)).resolves.toEqual({ notFound: true, data: {} });
+    }
+    expect(invalid.calls).toHaveLength(0);
+  });
+
+  it('assembleProductDataByHandle degrades on API failures and validates redirect targets', async () => {
+    // listProducts 网络不可达 -> productError 降级（不 notFound）
+    installFetch(() => 'network');
+    const down = await assembleProductDataByHandle('classic-tee');
+    expect(down.notFound).toBe(false);
+    expect(down.data.productError).toBe('无法连接 API');
+
+    // listProducts 5xx -> productError 降级
+    installFetch(() => ({ status: 500, body: { message: '商品服务异常' } }));
+    const failed = await assembleProductDataByHandle('classic-tee');
+    expect(failed.notFound).toBe(false);
+    expect(failed.data.productError).toBe('商品服务异常');
+
+    // listProducts 400 -> notFound
+    installFetch(() => ({ status: 400, body: { message: 'bad handle' } }));
+    await expect(assembleProductDataByHandle('classic-tee')).resolves.toEqual({ notFound: true, data: {} });
+
+    // redirects 接口不可达 -> productError 降级
+    installFetch((call) => {
+      if (call.pathname === '/api/v1/catalog/products') return { body: { items: [], next_cursor: '' } };
+      return 'network';
+    });
+    const redirectDown = await assembleProductDataByHandle('old-tee');
+    expect(redirectDown.notFound).toBe(false);
+    expect(redirectDown.data.productError).toBe('无法连接 API');
+
+    // 纯函数：重定向目标仅允许 /products/{合法 handle}；UUID 规范路径依赖合法 handle
+    expect(isSafeProductRedirectTarget('/products/new-tee')).toBe(true);
+    for (const bad of ['https://evil.example', '//evil', '/products/', '/products/Bad_Handle', '/products/a/b', '/products/a?x=1', '/products/a#x', '/collections/a', '', null, 1]) {
+      expect(isSafeProductRedirectTarget(bad), String(bad)).toBe(false);
+    }
+    expect(canonicalProductPath({ product: { id: PRODUCT_ID, handle: 'classic-tee' } })).toBe('/products/classic-tee');
+    expect(canonicalProductPath({ product: { id: PRODUCT_ID } })).toBeNull();
+    expect(canonicalProductPath({ product: { id: PRODUCT_ID, handle: 'Bad Handle' } })).toBeNull();
+    expect(canonicalProductPath({ productError: '无法连接 API' })).toBeNull();
+    expect(canonicalProductPath({})).toBeNull();
   });
 
   it('assemblePageData and assembleArticleData map content and handle 404 or network failures', async () => {

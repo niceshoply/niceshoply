@@ -75,7 +75,14 @@ func (h *Handler) listPublicProducts(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	products, next, err := h.Svc.ListPublicProductsFiltered(ctx, params.toAppQuery(locale))
+	handle, err := parseHandleFilter(r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	q := params.toAppQuery(locale)
+	q.Handle = handle
+	products, next, err := h.Svc.ListPublicProductsFiltered(ctx, q)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
