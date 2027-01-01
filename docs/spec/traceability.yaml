@@ -2418,3 +2418,64 @@ entries:
       name: assembleProductDataByHandle degrades on API failures and validates redirect targets
       type: unit
   status: passing
+- uc: UC-ADMIN-008
+  requirement:
+  - REQ-NICESHOPLY-062
+  tests:
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPInitializeAndEnvelope
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPToolsList
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPInvalidParams
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPReadTools
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPBusinessErrors
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPPermissions
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPMethodNotAllowedRoutes
+    type: unit
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPGateway
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPAuthAndMethods
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPReadTools
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPForbiddenAndConfirm
+    type: integration
+  status: passing
+- uc: UC-ADMIN-009
+  requirement:
+  - REQ-NICESHOPLY-062
+  tests:
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPWriteToolsRequireConfirmation
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPWriteToolsSuccessAndIdempotency
+    type: unit
+  - path: niceshoply/api/internal/mcp/handler_test.go
+    name: TestAdminMCPWriteToolServiceErrors
+    type: unit
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPAdjustInventoryIdempotency
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPProductPublishUnpublish
+    type: integration
+  - path: niceshoply/api/tests/integration/mcp_admin_test.go
+    name: TestAdminMCPOrderWrites
+    type: integration
+  status: passing
