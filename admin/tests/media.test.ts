@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { API_BASE } from '../lib/api';
 import {
+  DEFAULT_MEDIA_MAX_BYTES,
   MEDIA_MAX_BYTES,
   deleteMediaAsset,
   formatBytes,
@@ -11,6 +12,7 @@ import {
   mapUploadError,
   mediaErrorMessage,
   mergeMediaAssets,
+  parseMediaMaxBytes,
   uploadMediaAsset,
   validateMediaFile,
   type MediaAsset,
@@ -114,6 +116,54 @@ test('formatBytes 格式化字节大小', () => {
   assert.equal(formatBytes(1536), '1.5 KB');
   assert.equal(formatBytes(MEDIA_MAX_BYTES), '10.00 MB');
   assert.equal(formatBytes(-1), '—');
+});
+
+test('parseMediaMaxBytes 解析 NEXT_PUBLIC_MEDIA_MAX_BYTES 并回退默认 10 MiB', () => {
+  assert.equal(DEFAULT_MEDIA_MAX_BYTES, 10 * 1024 * 1024);
+  assert.equal(parseMediaMaxBytes(undefined), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes(null), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes(''), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('   '), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('0'), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('-1'), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('abc'), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('1.5'), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('10 MiB'), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes(-5), DEFAULT_MEDIA_MAX_BYTES);
+  assert.equal(parseMediaMaxBytes('20971520'), 20971520);
+  assert.equal(parseMediaMaxBytes(' 5242880 '), 5242880);
+  assert.equal(parseMediaMaxBytes(1048576), 1048576);
+  // 模块常量按当前环境变量解析；测试进程未设置环境变量时保持默认 10 MiB（向后兼容）。
+  assert.equal(MEDIA_MAX_BYTES, parseMediaMaxBytes(process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES));
+  if (process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES === undefined) {
+    assert.equal(MEDIA_MAX_BYTES, DEFAULT_MEDIA_MAX_BYTES);
+  }
+  // 自定义上限参与前置校验：20 MiB 配置允许超过 10 MiB 的文件、拒绝超过 20 MiB 的文件并提示对应上限。
+  const max = parseMediaMaxBytes('20971520');
+  assert.equal(validateMediaFile({ name: 'a.png', type: 'image/png', size: 10 * 1024 * 1024 + 1 }, { maxBytes: max }), null);
+  assert.ok(validateMediaFile({ name: 'a.png', type: 'image/png', size: max + 1 }, { maxBytes: max })?.includes('20.00 MB'));
+});
+
+test('NEXT_PUBLIC_MEDIA_MAX_BYTES 环境变量在模块加载时生效', () => {
+  const modulePath = require.resolve('../lib/media');
+  const prev = process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES;
+  try {
+    process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES = '20971520';
+    delete require.cache[modulePath];
+    const reloaded: typeof import('../lib/media') = require('../lib/media');
+    assert.equal(reloaded.MEDIA_MAX_BYTES, 20971520);
+    assert.ok(reloaded.validateMediaFile({ name: 'big.png', type: 'image/png', size: 15 * 1024 * 1024 }) === null);
+    assert.ok(reloaded.validateMediaFile({ name: 'huge.png', type: 'image/png', size: 20971521 })?.includes('20.00 MB'));
+    // 非法值回退默认 10 MiB。
+    process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES = 'not-a-number';
+    delete require.cache[modulePath];
+    const fallback: typeof import('../lib/media') = require('../lib/media');
+    assert.equal(fallback.MEDIA_MAX_BYTES, DEFAULT_MEDIA_MAX_BYTES);
+  } finally {
+    if (prev === undefined) delete process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES;
+    else process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES = prev;
+    delete require.cache[modulePath];
+  }
 });
 
 test('mergeMediaAssets 游标拼接按 id 去重', () => {

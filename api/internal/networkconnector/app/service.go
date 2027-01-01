@@ -57,9 +57,11 @@ type Service struct {
 	SyncBatchSize     int
 	MaxEventItems     int
 	MaxAttempts       int
-	BackoffBase       time.Duration
-	BackoffMax        time.Duration
-	RegisterTimeout   time.Duration
+	// BackoffBase / BackoffMax 为失败批次指数退避的基数与上限（DEBT-M4-003，可经 env 配置；
+	// 默认 5s / 5min，<=0 时回退默认值）。
+	BackoffBase     time.Duration
+	BackoffMax      time.Duration
+	RegisterTimeout time.Duration
 
 	HTTPClient *http.Client
 	Now        func() time.Time
@@ -84,11 +86,13 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Service {
 		SyncBatchSize:       cfg.NetworkConnectorSyncBatchSize,
 		MaxEventItems:       domain.DefaultMaxEvent,
 		MaxAttempts:         8,
-		BackoffBase:         5 * time.Second,
-		BackoffMax:          5 * time.Minute,
-		RegisterTimeout:     5 * time.Second,
-		HTTPClient:          &http.Client{Timeout: 5 * time.Second},
-		Now:                 time.Now,
+		// 退避基数/上限来自部署配置（DEBT-M4-003：NETWORK_CONNECTOR_BACKOFF_BASE_SECONDS 默认 5s、
+		// NETWORK_CONNECTOR_BACKOFF_MAX_SECONDS 默认 300s）；0 值（直接构造 Config 字面量）回退默认。
+		BackoffBase:     cfg.NetworkConnectorBackoffBase,
+		BackoffMax:      cfg.NetworkConnectorBackoffMax,
+		RegisterTimeout: 5 * time.Second,
+		HTTPClient:      &http.Client{Timeout: 5 * time.Second},
+		Now:             time.Now,
 	}
 	if s.HeartbeatInterval <= 0 {
 		s.HeartbeatInterval = 60 * time.Second
@@ -98,6 +102,15 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Service {
 	}
 	if s.MaxEventItems <= 0 || s.MaxEventItems > domain.DefaultMaxEvent {
 		s.MaxEventItems = domain.DefaultMaxEvent
+	}
+	if s.BackoffBase <= 0 {
+		s.BackoffBase = 5 * time.Second
+	}
+	if s.BackoffMax <= 0 {
+		s.BackoffMax = 5 * time.Minute
+	}
+	if s.BackoffMax < s.BackoffBase {
+		s.BackoffMax = s.BackoffBase
 	}
 	return s
 }

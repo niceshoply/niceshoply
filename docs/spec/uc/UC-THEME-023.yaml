@@ -1,0 +1,40 @@
+id: UC-THEME-023
+title: 'settings_schema.labelKey 在默认语言 locales/en.default.json 中的存在性校验（嵌套对象与点号 key 两种 locale 形态、缺失报错、schema 形状非法时提前返回）'
+requirement: [REQ-NICESHOPLY-054]
+system: niceshoply
+priority: P0
+preconditions:
+  - 权威规则来自 niceshoply-theme-kit/sdk/validate.ts Rule 8（validateLocales/validateSettings 的 LABELKEY_MISSING）与 sdk/util.ts flattenLocale
+  - 已实现 niceshoply/api/internal/theme/domain/settings_validate.go 的 FlattenLocaleKeys / ValidateSettingsLabelKeys，并在 bundle.go validatePackageFiles（ParseBundle）中接入
+  - schema 形状校验（ValidateSettingsSchemaShape）先于 labelKey 检查；schema 形状非法时提前返回、不做 labelKey 检查
+given:
+  - storefront 默认主题样例：嵌套对象 locale（{"schema":{"announcement_text":{"label":"..."}}}）与 8 个 labelKey
+  - theme-kit starter 主题样例：点号 key locale（{"schema":{"brand_name.label":"..."}}）与 7 个 labelKey；以及顶层扁平点号 key 形态
+  - 含/不含 labelKey 字段的 settings_schema；缺失 labelKey 的 locale（删除条目、空 locale、空串/含 HTML/非字符串值）；缺失 locales/en.default.json；非法 schema 形状（additionalProperties=true、labelKey 非字符串）
+when:
+  - 调用 domain.FlattenLocaleKeys 解析 locales/en.default.json 为扁平 key 集合
+  - 调用 domain.ValidateSettingsLabelKeys 校验已解析 schema 的 labelKey 存在性
+  - 调用 domain.ParseBundle 解析普通主题 ZIP（含或不含 locales/en.default.json）
+then:
+  - 嵌套对象以 "." 递归展开，点号 key 原样保留为扁平 key；数组不展开；父对象自身不产生 key；仅非空字符串且不含 HTML 的叶子计入默认语言集合；JSON 非法或根非对象返回空集合
+  - 声明了 labelKey 的字段其 labelKey 必须存在于 locales/en.default.json 扁平 key 集合中；缺失时报 field config/settings_schema.json.properties.<key>.labelKey、reason labelKey "<labelKey>" not found in locales/en.default.json（按字段 key 排序；schemaPrefix 可定制）
+  - 未声明 labelKey 的 schema/字段不报错；locale 多余 key 不影响；storefront 默认主题与 starter 样例（嵌套/点号两种 locale 形态）通过
+  - 'schema 形状非法时提前返回、不做 labelKey 检查（不出现 labelKey 缺失 issue）；locale 文件缺失时同时报 locale 缺失与 labelKey 缺失（对齐 theme-kit LOCALE_MISSING + LABELKEY_MISSING）'
+  - ParseBundle 对 labelKey 缺失的主题包返回 *ValidationError（不产生 Bundle）
+tests:
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestFlattenLocaleKeys
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestValidateSettingsLabelKeysNestedLocale
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestValidateSettingsLabelKeysDottedLocale
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestValidateSettingsLabelKeysNoLabelKeyFields
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestParseBundleLabelKeyValidation
+    type: unit
+status: passing

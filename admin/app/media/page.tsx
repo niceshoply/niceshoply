@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '@/lib/format';
 import {
   MEDIA_ACCEPT,
+  MEDIA_MAX_BYTES,
   deleteMediaAsset,
   formatBytes,
   listMediaAssets,
@@ -154,7 +155,7 @@ export default function AdminMediaPage() {
           选择图片上传
         </button>
         <p className="muted" style={{ margin: '8px 0 0' }}>
-          仅支持 JPEG / PNG / WebP / GIF，单文件 ≤ 10 MiB；服务端按文件内容识别类型。
+          仅支持 JPEG / PNG / WebP / GIF，单文件 ≤ {formatBytes(MEDIA_MAX_BYTES)}；服务端按文件内容识别类型。
         </p>
       </div>
 

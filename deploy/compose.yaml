@@ -212,6 +212,8 @@ services:
       dockerfile: admin/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+        # 前端媒体上传上限跟随后端 MEDIA_MAX_BYTES（构建期注入 NEXT_PUBLIC_MEDIA_MAX_BYTES；默认 10485760 = 10 MiB）
+        NEXT_PUBLIC_MEDIA_MAX_BYTES: ${MEDIA_MAX_BYTES:-10485760}
     profiles: ["web"]
     restart: unless-stopped
     environment:

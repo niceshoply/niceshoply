@@ -704,6 +704,12 @@ entries:
   - path: niceshoply/admin/tests/media.test.ts
     name: "getMediaAsset 对路径参数做 URL 编码"
     type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: parseMediaMaxBytes 解析 NEXT_PUBLIC_MEDIA_MAX_BYTES 并回退默认 10 MiB
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: NEXT_PUBLIC_MEDIA_MAX_BYTES 环境变量在模块加载时生效
+    type: unit
   status: passing
 - uc: UC-ADMIN-003
   requirement:
@@ -2305,4 +2311,81 @@ entries:
   - path: niceshoply/api/tests/integration/theme_settings_validation_test.go
     name: TestThemeSettingsUpdateValidation
     type: integration
+  status: passing
+- uc: UC-THEME-023
+  requirement:
+  - REQ-NICESHOPLY-054
+  tests:
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestFlattenLocaleKeys
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestValidateSettingsLabelKeysNestedLocale
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestValidateSettingsLabelKeysDottedLocale
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestValidateSettingsLabelKeysNoLabelKeyFields
+    type: unit
+  - path: niceshoply/api/internal/theme/domain/labelkey_test.go
+    name: TestParseBundleLabelKeyValidation
+    type: unit
+  status: passing
+- uc: UC-NOTIF-006
+  requirement:
+  - REQ-NICESHOPLY-051
+  tests:
+  - path: niceshoply/api/tests/integration/notification_w51_test.go
+    name: TestNotificationAuditTrail
+    type: integration
+  - path: niceshoply/api/tests/integration/notification_w51_test.go
+    name: TestNotificationRetentionCleanup
+    type: integration
+  - path: niceshoply/api/internal/notification/app/service_w51_test.go
+    name: TestNotificationAuditActionMapping
+    type: unit
+  - path: niceshoply/api/internal/notification/app/service_w51_test.go
+    name: TestNotificationErrorSummary
+    type: unit
+  - path: niceshoply/api/internal/notification/app/service_w51_test.go
+    name: TestNotificationRetentionDefaults
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadNotificationRetentionDays
+    type: unit
+  status: passing
+- uc: UC-MKT-005
+  requirement:
+  - REQ-MARKET-006
+  tests:
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestConfigValidateMarketBaseURLWhitelist
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadMarketBaseURLWhitelist
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadMarketDownloadTimeout
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_w51_test.go
+    name: TestMarketClientNewDownloadTimeoutConfig
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_w51_test.go
+    name: TestMarketClientDownloadTimeoutIndependentOfMetadataTimeout
+    type: unit
+  status: passing
+- uc: UC-CONN-006
+  requirement:
+  - REQ-NICESHOPLY-056
+  tests:
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadNetworkConnectorBackoff
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestConfigValidateBackoffStructLiteral
+    type: unit
+  - path: niceshoply/api/internal/networkconnector/app/service_w51_test.go
+    name: TestNetworkConnectorBackoffFromConfig
+    type: unit
   status: passing

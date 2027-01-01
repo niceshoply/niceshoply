@@ -1,0 +1,37 @@
+id: UC-NOTIF-006
+title: 通知发送终态写审计（system actor，after 不含邮箱/正文等 PII）与按 NOTIFICATION_RETENTION_DAYS 分批清理过期的终态通知（不删除 pending）
+requirement: [REQ-NICESHOPLY-051]
+system: niceshoply
+priority: P1
+preconditions:
+  - SMTP 发送器可用（sent）或注入失败发送器（pending/failed）；无收件人的 Outbox 事件产生 skipped
+  - 通知服务 RetentionDays 可配置（NOTIFICATION_RETENTION_DAYS 默认 90；<=0 表示禁用清理）
+given:
+  - 已存在 status=sent/failed/skipped 的终态通知记录，其中部分 updated_at 早于保留期（默认 90 天）；另有超期的 pending 记录、保留期内的 sent 记录与其它租户的超期记录
+when:
+  - 通知服务 ProcessOnce 将通知推进到 sent / failed / skipped 终态（发送失败未达上限的 pending 重试不写审计）
+  - 调用 CleanupExpired（RetentionDays<=0 时禁用；启用时按租户分批删除）以及 worker.RunOnce
+then:
+  - platform.audit_logs 写入 actor_type=system、resource_type=notification、resource_id=通知 id 的审计行：action 为 notification.sent / notification.failed / notification.skipped；after_summary 仅含 template_key/event_id/attempts（failed 附 error 摘要、skipped 附 reason=no_recipient），不含收件人邮箱/主题/正文；非终态 pending 不写审计
+  - 清理仅删除当前租户 updated_at 超过保留期的 sent/failed/skipped 记录，永不删除 pending、保留期内记录与其它租户记录；<=0 时不删除任何记录；分批删除并可重复调用（第二次返回 0）
+  - worker.RunOnce 调用清理，Result.NotificationsCleaned 与日志字段 notifications_cleaned 记录删除行数（SMTP 未配置时清理仍执行）
+tests:
+  - path: niceshoply/api/tests/integration/notification_w51_test.go
+    name: TestNotificationAuditTrail
+    type: integration
+  - path: niceshoply/api/tests/integration/notification_w51_test.go
+    name: TestNotificationRetentionCleanup
+    type: integration
+  - path: niceshoply/api/internal/notification/app/service_w51_test.go
+    name: TestNotificationAuditActionMapping
+    type: unit
+  - path: niceshoply/api/internal/notification/app/service_w51_test.go
+    name: TestNotificationErrorSummary
+    type: unit
+  - path: niceshoply/api/internal/notification/app/service_w51_test.go
+    name: TestNotificationRetentionDefaults
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadNotificationRetentionDays
+    type: unit
+status: passing

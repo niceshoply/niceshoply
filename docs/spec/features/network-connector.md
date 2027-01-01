@@ -62,7 +62,7 @@
    - 签名头：`X-Nodeshop-Node-Id: <node_id>`、`X-Nodeshop-Timestamp: <Unix 秒>`、`X-Nodeshop-Signature: v1=hex(HMAC-SHA256(secret, "{timestamp}." + raw_body))`，`Content-Type: application/json`，请求体为持久化的 `payload_json` 原始字节。签名实现与 `contracts/connector/v1/signature-vectors/` 向量一致（`domain/sign_test.go` 用复制的 testdata 断言）。
    - 2xx 且 `batch_id` 匹配（`FeedBatchAck`/`EventBatchAck`：`{batch_id, accepted_count, duplicate}`）→ 批次 `sent`；feed 批次更新 `last_sync_at` 并清 `last_error`；事件批次对应 `event_queue` 行置 `sent`。
    - 401 `NODE_REVOKED` → 连接置 `error`，所有未完成批次与事件置 `dead`，`last_error` 记录原因（保留凭据供诊断，重连时替换）。
-   - 网络错误 / 408 / 429 / 5xx → 可重试：`attempts+1`，未达 `MaxAttempts`（默认 8）则批次 `failed`、`next_attempt_at = now + Backoff(attempts)`（基数 5s、上限 5min 的指数退避）、连接 `last_error` 记录摘要；达到上限置 `dead` 并连接置 `error`。
+   - 网络错误 / 408 / 429 / 5xx → 可重试：`attempts+1`，未达 `MaxAttempts`（默认 8）则批次 `failed`、`next_attempt_at = now + Backoff(attempts)`（指数退避 `base * 2^(attempts-1)`，封顶 `max`；基数/上限由 `NETWORK_CONNECTOR_BACKOFF_BASE_SECONDS`（默认 5s）与 `NETWORK_CONNECTOR_BACKOFF_MAX_SECONDS`（默认 300s = 5min）配置，W51 / DEBT-M4-003；`domain.Backoff` 实现）、连接 `last_error` 记录摘要；达到上限置 `dead` 并连接置 `error`。
    - 其他 4xx（400/401 非撤销/409 等）→ 永久失败：批次 `dead`、事件 `dead`、连接 `error`。
 5. **配置拉取**：`config_version` 为空（首次连接后）时 `POST /connector/v1/config`（签名，`{protocol_version:"v1", sent_at}`），校验响应（心跳间隔 10..3600 秒、批大小 1..500、config_version 非空）后更新连接的心跳间隔与批上限。失败只 record 瞬时错误（不致命）；401 `NODE_REVOKED` 置 error。
 6. **心跳**：距上次心跳 ≥ `heartbeat_interval_seconds`（默认 60s）时 `POST /connector/v1/heartbeat`（签名，`{protocol_version:"v1", node_id, sent_at, pending_outbox}`），成功后更新 `last_heartbeat_at`；失败记录 `last_error`，不致命。
@@ -86,14 +86,18 @@
 | `NETWORK_CONNECTOR_HEARTBEAT_INTERVAL_SECONDS` | `60` | 默认心跳间隔（拉取到 Network 配置后以配置为准） |
 | `NETWORK_CONNECTOR_SYNC_BATCH_SIZE` | `500` | Feed 批次大小上限（≤500） |
 | `NETWORK_CONNECTOR_WORKER_INTERVAL_SECONDS` | `5` | worker 循环中执行 `ProcessOnce` 的最小间隔 |
+| `NETWORK_CONNECTOR_BACKOFF_BASE_SECONDS` | `5` | 失败批次指数退避基数（秒；W51 / DEBT-M4-003）；必须为正整数，显式 0/负数/非整数由 `Config.Validate()` 拒绝 |
+| `NETWORK_CONNECTOR_BACKOFF_MAX_SECONDS` | `300` | 失败批次指数退避上限（秒，默认 5min；W51 / DEBT-M4-003）；必须为正整数且 `max >= base`，显式 0/负数/非整数或 `max < base` 由 `Config.Validate()` 拒绝 |
 | `STOREFRONT_PUBLIC_URL` | `http://localhost:3000` | 生成 `official_url={url}/products/{productId}`；`official_domain` 省略时由其主机名推导（要求公网域名，例如 `https://shop.example.com`） |
+
+退避配置装配：`networkconnectorapp.New(d, cfg, logger)` 读取 `cfg.NetworkConnectorBackoffBase` / `cfg.NetworkConnectorBackoffMax` 注入 `Service.BackoffBase` / `Service.BackoffMax`（零值/`<=0` 回退 5s / 5min；`max < base` 时归一化为 `max = base`）；`worker` 调用 `failBatch` 时 `next_attempt_at = now + domain.Backoff(attempts, s.backoffBase(), s.backoffMax())`。测试可用 `Service.BackoffBase/BackoffMax` 覆盖为毫秒级（既有集成测试 `ncServer` 即如此注入）。
 
 ## 7. 测试映射
 
-- 单元测试：`api/internal/networkconnector/domain/sign_test.go`（契约签名向量正向/负向、重放窗口边界）、`feed_test.go`（FeedItem/Tombstone 映射、截断、无 PII）、`backoff_test.go`；`app/batch_test.go`（批次切分/快照映射）。
-- 集成测试（`//go:build integration`，`api/tests/integration/networkconnector_test.go`，假 Network 为 `httptest.NewTLSServer`）：`TestNetworkConnectorDisabledByDefault`（UC-CONN-001）、`TestNetworkConnectorConnectAndDisconnect`（UC-CONN-002）、`TestNetworkConnectorFullSync`（UC-CONN-003）、`TestNetworkConnectorEventSync`（UC-CONN-004）、`TestNetworkConnectorRetryAndDegrade`（UC-CONN-005）。
+- 单元测试：`api/internal/networkconnector/domain/sign_test.go`（契约签名向量正向/负向、重放窗口边界）、`feed_test.go`（FeedItem/Tombstone 映射、截断、无 PII）、`backoff_test.go`；`app/batch_test.go`（批次切分/快照映射）；`app/service_w51_test.go#TestNetworkConnectorBackoffFromConfig`（退避 env 配置 → Service → `domain.Backoff`，UC-CONN-006）；`api/internal/platform/config/config_w51_test.go#TestLoadNetworkConnectorBackoff`、`#TestConfigValidateBackoffStructLiteral`（退避 env 默认/校验，UC-CONN-006）。
+- 集成测试（`//go:build integration`，`api/tests/integration/networkconnector_test.go`，假 Network 为 `httptest.NewTLSServer`）：`TestNetworkConnectorDisabledByDefault`（UC-CONN-001）、`TestNetworkConnectorConnectAndDisconnect`（UC-CONN-002）、`TestNetworkConnectorFullSync`（UC-CONN-003）、`TestNetworkConnectorEventSync`（UC-CONN-004）、`TestNetworkConnectorRetryAndDegrade`（UC-CONN-005）；UC-CONN-006 为单测（配置 + 退避逻辑）。
 - 运行：`.\.agents\verify-api.ps1 -Database niceshoply_w30 -Integration -TestRun 'TestNetworkConnector'`（全量集成：`-Database niceshoply_w30 -Integration`）。
 
 ## 8. 限制与债务
 
-见 `docs/ai/debt.md` DEBT-M4-001..004：无节点 secret 轮换/KMS、每租户单连接、无事件重放/死信重放接口与退避参数配置、admin 前端尚未接入 Connector 管理端点。
+见 `docs/ai/debt.md` DEBT-M4-001..004：无节点 secret 轮换/KMS、每租户单连接、无事件重放/死信重放接口、admin 前端尚未接入 Connector 管理端点。DEBT-M4-003 的退避参数已可经 `NETWORK_CONNECTOR_BACKOFF_BASE_SECONDS` / `NETWORK_CONNECTOR_BACKOFF_MAX_SECONDS` 配置（W51，UC-CONN-006）；`MaxAttempts`（默认 8）仍固定，死信/错误恢复仍需管理员 disconnect 后 connect。

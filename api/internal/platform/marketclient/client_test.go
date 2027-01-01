@@ -49,7 +49,7 @@ func TestMarketClientListListingsQueryEncoding(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := New(srv.URL+"/", 2*time.Second, 0)
+	c := New(srv.URL+"/", 2*time.Second, 0, 0)
 	if !c.Configured() || c.BaseURL != srv.URL {
 		t.Fatalf("unexpected client config: %+v", c)
 	}
@@ -149,7 +149,7 @@ func TestMarketClientGetListingAndVersion(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(srv.URL, 120*time.Millisecond, 0)
+	c := New(srv.URL, 120*time.Millisecond, 0, 0)
 	ctx := context.Background()
 
 	detail, err := c.GetListing(ctx, "l1")
@@ -245,7 +245,7 @@ func TestMarketClientDownloadAndChecksum(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(srv.URL, time.Second, maxBytes)
+	c := New(srv.URL, time.Second, 0, maxBytes)
 	ctx := context.Background()
 
 	art, err := c.DownloadVersion(ctx, "l1", "1.0.0")
@@ -310,7 +310,7 @@ func TestMarketClientDownloadAndChecksum(t *testing.T) {
 // TestMarketClientErrorsAndLimits 覆盖未配置/默认值/超时等降级语义（UC-MKT-002）。
 func TestMarketClientErrorsAndLimits(t *testing.T) {
 	// 未配置：空 BaseURL 不阻止构造，调用返回 ErrNotConfigured（同时满足 errors.Is(err, ErrUnavailable)）。
-	unconfigured := New("  ", 0, 0)
+	unconfigured := New("  ", 0, 0, 0)
 	if unconfigured.Configured() {
 		t.Fatal("empty base URL must not be configured")
 	}
@@ -331,12 +331,12 @@ func TestMarketClientErrorsAndLimits(t *testing.T) {
 	wantSentinel(t, err, ErrNotConfigured, "nil client")
 
 	// 默认值：5s 超时、30s 下载超时、16 MiB 上限；timeout 大于 30s 时下载超时跟随。
-	d := New("http://market.example/", 0, 0)
+	d := New("http://market.example/", 0, 0, 0)
 	if d.BaseURL != "http://market.example" || d.Timeout != DefaultTimeout ||
 		d.DownloadTimeout != DefaultDownloadTimeout || d.MaxArtifactBytes != DefaultMaxArtifactBytes {
 		t.Fatalf("unexpected defaults: %+v", d)
 	}
-	long := New("http://market.example", 45*time.Second, 100)
+	long := New("http://market.example", 45*time.Second, 0, 100)
 	if long.DownloadTimeout != 45*time.Second || long.MaxArtifactBytes != 100 {
 		t.Fatalf("unexpected override handling: %+v", long)
 	}
@@ -349,7 +349,7 @@ func TestMarketClientErrorsAndLimits(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	c := New(srv.URL, 80*time.Millisecond, 0)
+	c := New(srv.URL, 80*time.Millisecond, 0, 0)
 	start := time.Now()
 	_, err = c.ListListings(context.Background(), ListQuery{Type: "plugin"})
 	wantSentinel(t, err, ErrUnavailable, "timeout")

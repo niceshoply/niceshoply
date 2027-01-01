@@ -134,10 +134,11 @@ pnpm --filter @niceshoply/storefront dev # 前台开发（:3000）
 
 | 集成 | 配置（`deploy/.env`） | 说明 |
 |---|---|---|
-| Market（插件/主题在线安装来源） | `MARKET_BASE_URL`（空=未配置）、`MARKET_MAX_ARTIFACT_BYTES`、`MARKET_HTTP_TIMEOUT_SECONDS` | 配置后扩展包安装/升级支持 `source_type=market`、主题支持 `POST /api/admin/v1/themes/market`、管理 API 提供 `GET /api/admin/v1/market/listings` 只读浏览；管理后台新增「应用市场」页（`/market`：按类型/关键词浏览、主题市场安装、跳转扩展安装预填）与扩展页 `market` 来源、主题页「从市场安装主题」表单（见 `docs/spec/features/admin-market-network-ui.md`）；Market 不可用时返回 503 `MARKET_UNAVAILABLE`，本地/ZIP/Git/Registry 来源不受影响。见 `docs/spec/features/market-integration.md`。 |
-| Network Connector（出站同步商品到开放连接网络） | `NETWORK_CONNECTOR_ENABLED=false`、`NETWORK_CONNECTOR_SECRET_KEY`（base64 32 字节）、`NETWORK_CONNECTOR_NETWORK_ADMIN_TOKEN`、`STOREFRONT_PUBLIC_URL` 等 | 默认关闭；启用后仍需管理员通过 `/api/admin/v1/network-connector/connect` 授权绑定才开始出站心跳/Feed/事件同步；管理后台新增「网络连接」页（`/network-connector`：状态查看、连接、立即同步、断开）。见 `docs/spec/features/network-connector.md`。 |
+| Market（插件/主题在线安装来源） | `MARKET_BASE_URL`（空=未配置；生产环境必须 `https://`，非生产允许 `http://`/`https://`）、`MARKET_MAX_ARTIFACT_BYTES`、`MARKET_HTTP_TIMEOUT_SECONDS`、`MARKET_DOWNLOAD_TIMEOUT_SECONDS`（默认 `max(30, MARKET_HTTP_TIMEOUT_SECONDS)`） | 配置后扩展包安装/升级支持 `source_type=market`、主题支持 `POST /api/admin/v1/themes/market`、管理 API 提供 `GET /api/admin/v1/market/listings` 只读浏览；管理后台新增「应用市场」页（`/market`：按类型/关键词浏览、主题市场安装、跳转扩展安装预填）与扩展页 `market` 来源、主题页「从市场安装主题」表单（见 `docs/spec/features/admin-market-network-ui.md`）；Market 不可用时返回 503 `MARKET_UNAVAILABLE`，本地/ZIP/Git/Registry 来源不受影响。见 `docs/spec/features/market-integration.md`。 |
+| Network Connector（出站同步商品到开放连接网络） | `NETWORK_CONNECTOR_ENABLED=false`、`NETWORK_CONNECTOR_SECRET_KEY`（base64 32 字节）、`NETWORK_CONNECTOR_NETWORK_ADMIN_TOKEN`、`NETWORK_CONNECTOR_BACKOFF_BASE_SECONDS`/`NETWORK_CONNECTOR_BACKOFF_MAX_SECONDS`（默认 5/300）、`STOREFRONT_PUBLIC_URL` 等 | 默认关闭；启用后仍需管理员通过 `/api/admin/v1/network-connector/connect` 授权绑定才开始出站心跳/Feed/事件同步；管理后台新增「网络连接」页（`/network-connector`：状态查看、连接、立即同步、断开）。见 `docs/spec/features/network-connector.md`。 |
+| 邮件通知（SMTP） | `SMTP_HOST`（空=不发送）、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD`、`SMTP_FROM`、`NOTIFICATION_RETENTION_DAYS`（默认 90，`<=0` 禁用清理） | 终态通知（sent/failed/skipped）写审计（不含邮箱/正文等 PII）；Worker 每轮分批清理超过保留期的终态通知（`pending` 永不删除，按租户过滤）。 |
 
-对象存储：`S3_ENDPOINT` 与 `S3_BUCKET` 同时配置时，扩展对象、主题包与媒体库统一经 S3 兼容存储（未配置时分别回退本地目录/`MEDIA_ROOT`）；仅配置其一时 API/worker 启动校验失败并退出，避免半配置静默回退。
+对象存储：`S3_ENDPOINT` 与 `S3_BUCKET` 同时配置时，扩展对象、主题包与媒体库统一经 S3 兼容存储（未配置时分别回退本地目录/`MEDIA_ROOT`）；仅配置其一时 API/worker 启动校验失败并退出，避免半配置静默回退。媒体库前台上传上限由 `MEDIA_MAX_BYTES` 经 admin 构建参数 `NEXT_PUBLIC_MEDIA_MAX_BYTES` 注入（默认 10 MiB，修改后需重建 admin 镜像）。
 
 运维资料：`deploy/observability/`（Prometheus 告警规则 + Grafana 看板，基于 API `/metrics`）、`docs/spec/runbook/`（备份恢复、发布回滚、Network 降级、Market 故障）。
 

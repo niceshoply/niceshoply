@@ -95,6 +95,86 @@ const starterThemeSettingsData = `{
   "social_url": "https://example.com/niceshoply"
 }`
 
+// defaultThemeSettingsLocale / starterThemeSettingsLocale 分别为对应的默认语言文件（labelKey 存在性校验依赖）：
+// default 为嵌套对象形态（复制自 niceshoply/storefront/themes/default/locales/en.default.json），
+// starter 为点号 key 形态（复制自 tests/parity/fixtures/theme/starter-theme/theme/locales/en.default.json）。
+const defaultThemeSettingsLocale = `{
+  "schema": {
+    "announcement_text": {
+      "label": "Announcement text",
+      "info": "Shown in the top announcement bar; plain text only."
+    },
+    "announcement_link": { "label": "Announcement link" },
+    "header_logo": {
+      "label": "Header logo",
+      "info": "Header logo image path (for example /theme-assets/logo.svg)."
+    },
+    "header_show_search": { "label": "Show search in header" },
+    "header_show_cart": { "label": "Show cart entry in header" },
+    "header_sticky": { "label": "Sticky header" },
+    "footer_text": { "label": "Footer text" },
+    "footer_show_payment_icons": { "label": "Show payment icons" }
+  },
+  "component": {
+    "product": {
+      "add_to_cart": "Add to cart",
+      "sold_out": "Sold out",
+      "buy_now": "Buy now"
+    },
+    "cart": {
+      "checkout": "Checkout",
+      "empty": "Your cart is empty."
+    },
+    "order": {
+      "lookup": "Lookup order",
+      "number": "Order number",
+      "email": "Email"
+    }
+  }
+}`
+
+const starterThemeSettingsLocale = `{
+  "schema": {
+    "brand_name.label": "Brand name",
+    "logo.label": "Logo image",
+    "accent_color.label": "Accent color",
+    "show_announcement.label": "Show announcement bar",
+    "announcement_text.label": "Announcement text",
+    "footer_text.label": "Footer text",
+    "social_url.label": "Social profile URL"
+  },
+  "component": {
+    "product.add_to_cart": "Add to cart",
+    "product.sold_out": "Sold out",
+    "product.quantity": "Quantity",
+    "product.sku": "SKU",
+    "product.attributes": "Attributes",
+    "product.description": "Description",
+    "product.share": "Share",
+    "product.copy_link": "Copy link",
+    "product.recommendations": "You may also like",
+    "cart.checkout": "Checkout",
+    "cart.empty": "Your cart is empty",
+    "cart.subtotal": "Subtotal",
+    "cart.shipping": "Shipping",
+    "cart.total": "Total",
+    "cart.note": "Order note",
+    "cart.coupon": "Coupon code",
+    "search.placeholder": "Search products",
+    "search.submit": "Search",
+    "search.results": "Search results",
+    "newsletter.email": "Email address",
+    "order.lookup.number": "Order number",
+    "order.lookup.email": "Email",
+    "order.lookup.submit": "Look up order",
+    "order.status": "Order status",
+    "footer.payment": "We accept",
+    "nav.home": "Home",
+    "nav.cart": "Cart",
+    "nav.search": "Search"
+  }
+}`
+
 // themeSettingsTestFiles 基于 themeTestFiles 覆盖 settings_schema / settings_data；data 为空串表示不提供 settings_data.json。
 func themeSettingsTestFiles(key, version, schema, data, logo string) map[string][]byte {
 	files := themeTestFiles(key, version, logo)
@@ -164,11 +244,16 @@ func TestThemePublishSettingsValidation(t *testing.T) {
 		t.Fatalf("unexpected publish response with empty image: %v", pub4)
 	}
 
-	// 4) storefront 默认主题样例与 starter 主题样例（parity fixture）settings_schema/settings_data 可发布。
-	if pub5 := themePublish(t, ts, hdr, themeArtifact(t, themeSettingsTestFiles(base+"default", "1.0.0", defaultThemeSettingsSchema, defaultThemeSettingsData, themeLogoV1))); s(pub5["theme_key"]) != base+"default" {
+	// 4) storefront 默认主题样例与 starter 主题样例（parity fixture）settings_schema/settings_data/locales 可发布
+	//    （labelKey 均存在于各自 en.default.json；嵌套对象与点号 key 两种 locale 形态）。
+	defaultSample := themeSettingsTestFiles(base+"default", "1.0.0", defaultThemeSettingsSchema, defaultThemeSettingsData, themeLogoV1)
+	defaultSample["locales/en.default.json"] = []byte(defaultThemeSettingsLocale)
+	if pub5 := themePublish(t, ts, hdr, themeArtifact(t, defaultSample)); s(pub5["theme_key"]) != base+"default" {
 		t.Fatalf("unexpected publish response for default theme sample: %v", pub5)
 	}
-	if pub6 := themePublish(t, ts, hdr, themeArtifact(t, themeSettingsTestFiles(base+"starter", "1.0.0", starterThemeSettingsSchema, starterThemeSettingsData, themeLogoV1))); s(pub6["theme_key"]) != base+"starter" {
+	starterSample := themeSettingsTestFiles(base+"starter", "1.0.0", starterThemeSettingsSchema, starterThemeSettingsData, themeLogoV1)
+	starterSample["locales/en.default.json"] = []byte(starterThemeSettingsLocale)
+	if pub6 := themePublish(t, ts, hdr, themeArtifact(t, starterSample)); s(pub6["theme_key"]) != base+"starter" {
 		t.Fatalf("unexpected publish response for starter theme sample: %v", pub6)
 	}
 

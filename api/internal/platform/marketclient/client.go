@@ -26,7 +26,8 @@ import (
 	"time"
 )
 
-// 默认值（可通过 config 环境变量覆盖：MARKET_HTTP_TIMEOUT_SECONDS / MARKET_MAX_ARTIFACT_BYTES）。
+// 默认值（可通过 config 环境变量覆盖：MARKET_HTTP_TIMEOUT_SECONDS / MARKET_DOWNLOAD_TIMEOUT_SECONDS /
+// MARKET_MAX_ARTIFACT_BYTES）。
 const (
 	DefaultTimeout          = 5 * time.Second
 	DefaultDownloadTimeout  = 30 * time.Second
@@ -185,15 +186,19 @@ type Client struct {
 }
 
 // New 创建 Market 客户端：baseURL 为空表示未配置（不阻止服务启动，调用时返回 ErrNotConfigured）。
-// timeout <= 0 时使用 DefaultTimeout（5s）；downloadTimeout 放宽到 DefaultDownloadTimeout（30s，且不小于 timeout）；
+// timeout <= 0 时使用 DefaultTimeout（5s）；
+// downloadTimeout > 0 时使用显式配置的下载超时（MARKET_DOWNLOAD_TIMEOUT_SECONDS，独立于元数据请求超时）；
+// downloadTimeout <= 0 时使用默认 max(DefaultDownloadTimeout(30s), timeout)（保持旧行为，向后兼容）；
 // maxArtifactBytes <= 0 时使用 DefaultMaxArtifactBytes（16 MiB）。
-func New(baseURL string, timeout time.Duration, maxArtifactBytes int64) *Client {
+func New(baseURL string, timeout, downloadTimeout time.Duration, maxArtifactBytes int64) *Client {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
-	downloadTimeout := DefaultDownloadTimeout
-	if timeout > downloadTimeout {
-		downloadTimeout = timeout
+	if downloadTimeout <= 0 {
+		downloadTimeout = DefaultDownloadTimeout
+		if timeout > downloadTimeout {
+			downloadTimeout = timeout
+		}
 	}
 	if maxArtifactBytes <= 0 {
 		maxArtifactBytes = DefaultMaxArtifactBytes

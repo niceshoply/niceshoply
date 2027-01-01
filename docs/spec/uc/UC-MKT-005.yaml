@@ -1,0 +1,34 @@
+id: UC-MKT-005
+title: Market 客户端加固：MARKET_BASE_URL 协议白名单（生产环境必须 https://）与独立可配置的 MARKET_DOWNLOAD_TIMEOUT_SECONDS（默认 max(30, MARKET_HTTP_TIMEOUT_SECONDS)）
+requirement: [REQ-MARKET-006]
+system: niceshoply
+priority: P1
+preconditions:
+  - APP_ENV 可切换 development / production；MARKET_BASE_URL、MARKET_HTTP_TIMEOUT_SECONDS、MARKET_DOWNLOAD_TIMEOUT_SECONDS 通过配置装载
+given:
+  - MARKET_BASE_URL 取值：空、https://、非生产环境 http://、生产环境 http://、ftp://、file://、无协议、缺少主机名
+  - MARKET_DOWNLOAD_TIMEOUT_SECONDS 取值：未设置（默认 max(30s, MARKET_HTTP_TIMEOUT_SECONDS)）、显式正整数（可独立小于或大于元数据超时）、0 / 负数 / 非整数
+when:
+  - 调用 config.Config.Validate() 与 config.Load()
+  - 通过 marketclient.New 构造客户端并发起元数据请求与制品下载
+then:
+  - 生产环境（APP_ENV=production）的 http:// MARKET_BASE_URL 被 Validate() 拒绝；ftp://、file://、无协议、缺少主机名一律拒绝；空（未配置）、https:// 与非生产环境 http:// 通过；既有测试/集成以 http:// 且非生产环境不受影响
+  - MARKET_DOWNLOAD_TIMEOUT_SECONDS 默认 max(30s, MARKET_HTTP_TIMEOUT_SECONDS)；显式正整数生效；显式 0/负数/非整数被 Validate() 拒绝
+  - 元数据请求使用 MARKET_HTTP_TIMEOUT_SECONDS，制品下载使用 MARKET_DOWNLOAD_TIMEOUT_SECONDS，两者互不影响（下载超时可独立小于或大于元数据超时）
+tests:
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestConfigValidateMarketBaseURLWhitelist
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadMarketBaseURLWhitelist
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadMarketDownloadTimeout
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_w51_test.go
+    name: TestMarketClientNewDownloadTimeoutConfig
+    type: unit
+  - path: niceshoply/api/internal/platform/marketclient/client_w51_test.go
+    name: TestMarketClientDownloadTimeoutIndependentOfMetadataTimeout
+    type: unit
+status: passing

@@ -7,7 +7,8 @@ package domain
 // schema 结构对齐 niceshoply-shared/contracts/manifests/theme-settings.schema.json（与 theme-kit sdk/schemas/theme-settings.schema.json 同源）。
 //
 // 实现边界（服务端静态校验子集）：
-//   - 不做 labelKey 在默认语言 locales/en.default.json 中的存在性检查（需要解析 locale 文件，不在本子集范围）；
+//   - labelKey 在默认语言 locales/en.default.json 中的存在性检查（对齐 theme-kit Rule 8 LABELKEY_MISSING）由
+//     ValidateSettingsLabelKeys 完成，并在 ParseBundle/validatePackageFiles 中与 schema 形状校验串联（schema 形状非法时跳过）；
 //   - 不合并 schema default 到 settings_data（缺省合并仍由 storefront resolveSettings 完成，服务端原样保存提交值）；
 //   - schema 顶层可选 required（[key...]）为兼容扩展（theme-settings.schema.json 未定义该字段，但本校验器支持）。
 
@@ -23,9 +24,11 @@ import (
 )
 
 // SettingsSchemaPath / SettingsDataPath 主题包内配置文件的规范相对路径，同时作为 Issue.Field 的默认前缀。
+// DefaultLocalePath 为默认语言 locale 文件的规范相对路径（labelKey 存在性检查的对照来源，对齐 theme-kit Rule 8）。
 const (
 	SettingsSchemaPath = "config/settings_schema.json"
 	SettingsDataPath   = "config/settings_data.json"
+	DefaultLocalePath  = "locales/en.default.json"
 )
 
 // settings_schema 的约束常量（对齐 theme-settings.schema.json）。
@@ -391,6 +394,78 @@ func ValidateSettings(schemaRaw []byte, data map[string]any, hasAsset func(rel s
 		dataPrefix = SettingsDataPath
 	}
 	return ValidateSettingsData(schema, data, hasAsset, dataPrefix)
+}
+
+// FlattenLocaleKeys 解析 locales/en.default.json 并返回默认语言扁平 key 集合，对齐 theme-kit
+// sdk/util.ts flattenLocale 与 validate.ts validateLocales 对 defaultLocale 的语义：
+//   - 嵌套对象以 "." 拼接递归展开；点号 key（如 {"schema":{"brand_name.label":"..."}} 或顶层 "schema.x.label"）原样保留为扁平 key；
+//   - 数组视为叶子值（不展开）；仅「非空字符串且不含 HTML」的叶子计入集合（theme-kit 的 defaultLocale 只收录合法文案值）；
+//   - JSON 非法或根不是对象时返回空集合。
+func FlattenLocaleKeys(raw []byte) map[string]bool {
+	keys := map[string]bool{}
+	if len(raw) == 0 {
+		return keys
+	}
+	var root any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return keys
+	}
+	flattenLocaleInto("", root, keys)
+	return keys
+}
+
+func flattenLocaleInto(prefix string, value any, out map[string]bool) {
+	obj, ok := value.(map[string]any)
+	if !ok {
+		return
+	}
+	for _, k := range sortedAnyKeys(obj) {
+		key := k
+		if prefix != "" {
+			key = prefix + "." + k
+		}
+		if child, isObj := obj[k].(map[string]any); isObj {
+			flattenLocaleInto(key, child, out)
+			continue
+		}
+		if s, isStr := obj[k].(string); isStr && s != "" && !containsHTML(s) {
+			out[key] = true
+		}
+	}
+}
+
+// ValidateSettingsLabelKeys 校验已解析 schema 中声明了 labelKey 的字段，其 labelKey 必须存在于默认语言
+// locales/en.default.json（对齐 theme-kit validate.ts Rule 8 LABELKEY_MISSING）。
+// defaultLocale 为 FlattenLocaleKeys(locales/en.default.json) 的结果（文件缺失/非法时为空集合，此时声明了
+// labelKey 的字段一律报缺失，与 theme-kit validateLocales 缺省返回 {} 一致）。
+// schema 形状非法时调用方应提前返回、不调用本函数（与 theme-kit validateSettings 一致）。
+// Issue 字段为 <schemaPrefix>.properties.<key>.labelKey，原因为 labelKey "<labelKey>" not found in locales/en.default.json。
+func ValidateSettingsLabelKeys(schema *SettingsSchema, defaultLocale map[string]bool, schemaPrefix string) []Issue {
+	if schemaPrefix == "" {
+		schemaPrefix = SettingsSchemaPath
+	}
+	if schema == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(schema.Properties))
+	for key := range schema.Properties {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	var issues []Issue
+	for _, key := range keys {
+		field := schema.Properties[key]
+		if field == nil || field.LabelKey == "" {
+			continue
+		}
+		if !defaultLocale[field.LabelKey] {
+			issues = append(issues, Issue{
+				Field:  schemaPrefix + ".properties." + key + ".labelKey",
+				Reason: fmt.Sprintf("labelKey %q not found in %s", field.LabelKey, DefaultLocalePath),
+			})
+		}
+	}
+	return issues
 }
 
 // checkSettingsFieldValue 校验单个字段值，返回空字符串表示合法，否则返回与 theme-kit checkFieldValue 对齐的错误原因。

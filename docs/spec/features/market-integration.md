@@ -3,8 +3,8 @@
 - 需求 ID：`REQ-MARKET-005`（搜索/浏览/详情）、`REQ-MARKET-006`（下载/更新检查/授权；离线可降级）、`REQ-NICESHOPLY-053`（扩展运行时与生命周期）、`REQ-NICESHOPLY-054`（主题运行时与生命周期）、`REQ-NICESHOPLY-055`（本地/离线扩展安装，不依赖 Market 才可运行）
 - 所属系统/产品目录：`niceshoply` / `niceshoply/`
 - 状态：In Progress（实现完成并通过自动化验证，待 lead 合并 traceability 后转 Verified）
-- 版本：v0.1（W37）
-- 负责人/评审人：W37（实现）/ lead（评审）
+- 版本：v0.2（W37 基线；W51 客户端加固：`MARKET_BASE_URL` 协议白名单 + 独立 `MARKET_DOWNLOAD_TIMEOUT_SECONDS`）
+- 负责人/评审人：W37（实现）/ W51（客户端加固）/ lead（评审）
 - 关联契约：`niceshoply-shared/contracts/rfcs/RFC-2027-008-market-contracts.md`、`niceshoply-market-public-v1.yaml`、`niceshoply-admin-v1.yaml`（tag `market`、`ExtensionPackageRequest` 的 `source_type=market` + `market_listing_id`/`market_version`、`POST /api/admin/v1/themes/market`、`GET /api/admin/v1/market/listings`）
 - 关联 ADR/RFC/TASK：TASK-M5-03（W37）、RFC-2027-008、ADR-012（tenant_id）、ADR-013（扩展三层模型）、ADR-014（主题受限 DSL）
 
@@ -12,7 +12,7 @@
 
 - 用户/业务问题：NiceShoply 需要从 Market（`niceshoply-market`）在线安装/升级扩展包与主题，并在 Market 不可达、超时、5xx 或未配置时**降级为 503 `MARKET_UNAVAILABLE` 且不产生任何本地状态变更**；本地/离线安装路径（`local_dir`/`zip_file`/`git`/`registry`/上传）必须始终可用。
 - 本功能目标：
-  1. 新增 `api/internal/platform/marketclient`：最小 Market Public API HTTP 客户端（列表/详情/版本元数据/下载/取最新版本；默认超时 5s、制品上限 16 MiB；`ErrUnavailable`/`ErrNotFound` 等哨兵；`X-Market-Checksum` 解析与 `VerifyArtifact` 三重校验）；
+  1. 新增 `api/internal/platform/marketclient`：最小 Market Public API HTTP 客户端（列表/详情/版本元数据/下载/取最新版本；默认元数据超时 5s、下载超时 `MARKET_DOWNLOAD_TIMEOUT_SECONDS`（默认 `max(30s, MARKET_HTTP_TIMEOUT_SECONDS)`，W51）、制品上限 16 MiB；`ErrUnavailable`/`ErrNotFound` 等哨兵；`X-Market-Checksum` 解析与 `VerifyArtifact` 三重校验）；`MARKET_BASE_URL` 协议白名单在 `config.Validate()` 强制（生产必须 `https://`，非生产允许 `http://`/`https://`，其它协议拒绝，W51 / DEBT-M5-006）；
   2. 扩展包 `POST /api/admin/v1/extension-packages` 与 `POST /api/admin/v1/extensions/{installationId}/upgrade` 支持 `source_type=market`（`market_listing_id` 必填 UUID、`market_version` 可选 SemVer；省略版本时选满足当前 NiceShoply 核心版本兼容范围的最高已发布 SemVer），复用既有解包/Manifest/签名策略/安装/升级/审计/幂等流程；
   3. 新增 `POST /api/admin/v1/themes/market`：从 Market 下载主题 ZIP，校验 checksum 后走既有主题发布入库流程（`Publish` 核心逻辑），201 新发布 / 200 同 checksum 幂等，不自动激活，可继续 preview/activate/rollback；
   4. 新增 `GET /api/admin/v1/market/listings`：只读代理 Market 公开浏览（透传 `type/q/cursor/limit`），权限 `extensions:manage` 或 `themes:manage` 任一；
@@ -45,8 +45,9 @@
 ## 4. 用户流程与交互
 
 1. 前置条件（配置项见 §8/§9）：
-   - `MARKET_BASE_URL`：Market Public API 基址（如 `https://market.example.test/api` 部署形式以实际网关为准；客户端在其后拼接 `/api/v1/listings...`），**默认空 = 未配置**；未配置不阻止服务启动，调用市场端点时返回 503 `MARKET_UNAVAILABLE`（消息含 `MARKET_BASE_URL`）；
-   - `MARKET_HTTP_TIMEOUT_SECONDS`：JSON 请求超时（默认 5s）；制品下载超时取 `max(30s, 该值)`；
+   - `MARKET_BASE_URL`：Market Public API 基址（如 `https://market.example.test/api` 部署形式以实际网关为准；客户端在其后拼接 `/api/v1/listings...`），**默认空 = 未配置**；未配置不阻止服务启动，调用市场端点时返回 503 `MARKET_UNAVAILABLE`（消息含 `MARKET_BASE_URL`）。协议白名单（W51 / DEBT-M5-006）：空允许；`https://` 允许；`http://` 仅非生产环境（`APP_ENV != production`）允许；`ftp://`/`file://`/无协议/缺主机名一律由 `Config.Validate()` 拒绝；生产环境必须 `https://`（`server.New`/`cmd/api`/`cmd/worker` 启动前校验快速失败）；
+   - `MARKET_HTTP_TIMEOUT_SECONDS`：JSON 元数据请求超时（默认 5s）；
+   - `MARKET_DOWNLOAD_TIMEOUT_SECONDS`：制品下载超时（W51，默认 `max(30s, MARKET_HTTP_TIMEOUT_SECONDS)`；须为正整数秒，显式 0/负数/非整数由 `Config.Validate()` 拒绝；显式值独立于元数据超时，可小于或大于它）；
    - `MARKET_MAX_ARTIFACT_BYTES`：单个下载制品字节上限（默认 `16777216` = 16 MiB，略大于 Market 上传上限 15 MiB）；超限返回 400（扩展 `EXT_PACKAGE_INVALID` / 主题 `VALIDATION_FAILED`）。
 2. 扩展包从 Market 安装（`POST /api/admin/v1/extension-packages`，`Idempotency-Key` 必填）：
    - 幂等只读检查（命中已完成且同键同请求 → 回放首次响应 + `Idempotency-Replayed: true`，不再访问 Market；同键不同请求 → 409 `CONFLICT_IDEMPOTENCY`）；
@@ -74,7 +75,7 @@
 | 规则 ID | 规则描述 | 来源/备注 |
 |---|---|---|
 | R-001 | Market 为可选上游：`MARKET_BASE_URL` 为空时服务正常启动；市场端点（扩展安装/升级 `source_type=market`、`POST /themes/market`、`GET /market/listings`）返回 503 `MARKET_UNAVAILABLE`，消息含 `MARKET_BASE_URL`；本地 `local_dir`/`zip_file`/`git`/`registry`/上传 与主题上传完全不经过 Market，照常工作 | `marketclient.Configured`、`app/packages.go#resolveMarket`、`theme/app/service.go#FetchMarketTheme`、`extension/http/market.go` |
-| R-002 | Market 客户端超时：JSON 请求（列表/详情/版本）`MARKET_HTTP_TIMEOUT_SECONDS`（默认 5s）；制品下载 `max(30s, 该值)`；网络错误/超时/5xx/429/异常 JSON/非法响应 → `ErrUnavailable`（扩展/主题/代理分别映射 503 `MARKET_UNAVAILABLE`，列表代理 429 特判 → 429 `RATE_LIMITED`） | `platform/marketclient/client.go` |
+| R-002 | Market 客户端超时：JSON 请求（列表/详情/版本）`MARKET_HTTP_TIMEOUT_SECONDS`（默认 5s）；制品下载使用 `MARKET_DOWNLOAD_TIMEOUT_SECONDS`（默认 `max(30s, MARKET_HTTP_TIMEOUT_SECONDS)`，W51 起可独立配置）；网络错误/超时/5xx/429/异常 JSON/非法响应 → `ErrUnavailable`（扩展/主题/代理分别映射 503 `MARKET_UNAVAILABLE`，列表代理 429 特判 → 429 `RATE_LIMITED`） | `platform/marketclient/client.go`、`config.Config.MarketDownloadTimeout` |
 | R-003 | 错误分类：Market 404 → `ErrNotFound`；410 `MARKET_VERSION_GONE` → `ErrGone`；400 → `ErrBadRequest`；429 → `ErrRateLimited`；下载字节 > `MARKET_MAX_ARTIFACT_BYTES` → `ErrArtifactTooLarge` | `marketclient.errorFromResponse`、`DownloadVersion` |
 | R-004 | checksum 三重校验（`marketclient.VerifyArtifact`）：`X-Market-Checksum` 响应头必须存在且匹配 `^sha256:[0-9a-f]{64}$`；头值必须等于下载字节 sha256；Market 版本元数据 `checksum` 必须合法且等于下载字节 sha256。任一不符：扩展 → 400 `EXT_PACKAGE_CHECKSUM_MISMATCH`；主题 → 409 `THEME_CHECKSUM_MISMATCH`；**不写入任何本地状态**（无 installation/版本行/主题/审计/幂等记录） | `marketclient.VerifyArtifact`、`extension/app/packages.go#resolveMarket`、`theme/app/service.go#FetchMarketTheme/PublishMarketTheme` |
 | R-005 | 扩展包版本选择：`market_version` 显式时直接使用（仍须版本已发布）；省略时在 `ListingDetail.versions` 中筛选 `published_at` 非空、合法 SemVer、`SatisfiesCurrentCoreRange(compat_range)`（以 `CurrentCoreVersion="1.0.0"` 解析范围）者取最高 SemVer（`CompareSemVer`）；无候选 → 404 `MARKET_LISTING_NOT_FOUND` | `extension/app/packages.go#selectLatestCompatibleMarketVersion`、`extension/domain/semver.go#SatisfiesCurrentCoreRange` |
@@ -90,6 +91,7 @@
 | R-015 | 降级与回退：Market 返回 503/超时/连接失败/未配置时扩展安装不创建 installation/版本行/审计、不缓存幂等；主题安装不改变既有主题版本与指针；所列 503 期间 `zip_file`/multipart 上传安装仍返回 201（`source=package:zip_file`），既有 `local_dir`/`git`/`registry`/主题上传不受影响 | `tests/integration/market_integration_test.go#TestMarketPackageErrorsAndDegrade` |
 | R-016 | 数据库：迁移 `20270101000022_extension_market_source.sql`（`-- owner: extension`）重建 `extension.installation_versions.source_type` CHECK 约束，枚举增加 `market`（原 `local_dir|zip_file|git|registry|manifest`）；Down 恢复原 5 值；仅约束变更、无 DML、无新表/列 | migration 000022 |
 | R-017 | 安全/输入校验：`market_listing_id` 必须为 UUID、`market_version` 必须为合法 SemVer、`market` 专用字段不得用于其它 source_type；路径/URL 等字段不得用于 market；列表代理参数本地校验先行；不使用用户可控字符串拼接 Market URL（listing id/version 走 `url.PathEscape`，query 走 `url.Values`）；响应不回显 Market 原始错误体细节/内部 URL | `extension/domain/package.go`、`theme/http/handlers.go`、`platform/marketclient/client.go` |
+| R-018 | 客户端加固（W51 / DEBT-M5-006）：① `MARKET_BASE_URL` 协议白名单由 `Config.Validate()` 强制——空 = 未配置（允许）；`https://`（须有主机名）允许；`http://`（须有主机名）仅 `Env != "production"` 允许；`ftp://`、`file://`、无协议、缺主机名、非法 URL 一律拒绝；生产环境（`APP_ENV=production`）必须 `https://`。② `MARKET_DOWNLOAD_TIMEOUT_SECONDS` 默认 `max(30s, MARKET_HTTP_TIMEOUT_SECONDS)`，显式正整数独立生效（可小于/大于元数据超时）；显式 0/负数/非整数由 `Load` 写入负值哨兵（`invalidDuration`）并由 `Validate()` 拒绝；`Config` 零值（直接构造字面量的测试/调用方）视为未显式配置、由 `marketclient.New` 取默认。③ `marketclient.New(baseURL, timeout, downloadTimeout, maxArtifactBytes)`：`timeout<=0` → 5s；`downloadTimeout<=0` → `max(30s, timeout)`（保持旧行为）；元数据请求走 `Timeout`，`DownloadVersion` 走 `DownloadTimeout` | `platform/config/config.go#Validate/validateMarketBaseURL`、`platform/marketclient/client.go#New`、`server.go` 装配 |
 
 ## 6. 状态机与生命周期
 
@@ -105,7 +107,7 @@
 - 主题版本行：`source` 仍为包格式 `artifact_zip`/`theme_zip`（无列变更）；Market 来源记录在审计 `theme.version.published` 的 after（R-014）。
 - 审计：复用 `platform.audit_logs`（扩展 `extension.package.installed`、`extension.package.unsigned_installed`、`extension.upgraded`；主题 `theme.version.published`；访问拒绝 `security.access_denied`）。
 - 幂等：复用 `platform.idempotency_keys`（scope `admin.ext.package.install` / `admin.ext.package.upgrade` / `admin.theme.market_install`）。
-- Feature Flag：无新增 flag；新增环境配置 `MARKET_BASE_URL`、`MARKET_HTTP_TIMEOUT_SECONDS`、`MARKET_MAX_ARTIFACT_BYTES`（见 §9）。
+- Feature Flag：无新增 flag；新增环境配置 `MARKET_BASE_URL`、`MARKET_HTTP_TIMEOUT_SECONDS`、`MARKET_DOWNLOAD_TIMEOUT_SECONDS`（W51）、`MARKET_MAX_ARTIFACT_BYTES`（见 §9）。
 
 ## 8. 接口与事件
 
@@ -153,11 +155,12 @@
 
 | 变量 | 默认 | 说明 | 位置 |
 |---|---|---|---|
-| `MARKET_BASE_URL` | 空（未配置） | Market Public API 基址（去尾部 `/`）；空 = 未配置，市场端点返回 503 `MARKET_UNAVAILABLE`，服务照常启动；`deploy/compose.yaml` 与 `deploy/.env.example` 已加（可选上游，默认空） | `config.Config.MarketBaseURL` |
+| `MARKET_BASE_URL` | 空（未配置） | Market Public API 基址（去尾部 `/`）；空 = 未配置，市场端点返回 503 `MARKET_UNAVAILABLE`，服务照常启动；协议白名单（W51 / DEBT-M5-006）：仅 `https://`；非生产环境（`APP_ENV!=production`）额外允许 `http://`；其它协议/缺主机名一律 `Validate()` 拒绝，生产环境必须 `https://`；`deploy/compose.yaml` 与 `deploy/.env.example` 已加（可选上游，默认空） | `config.Config.MarketBaseURL` |
 | `MARKET_MAX_ARTIFACT_BYTES` | `16777216`（16 MiB） | 单个下载制品字节上限；超限返回 `ErrArtifactTooLarge`（扩展 400 `EXT_PACKAGE_INVALID` / 主题 400 `VALIDATION_FAILED`） | `config.Config.MarketMaxArtifactBytes` |
-| `MARKET_HTTP_TIMEOUT_SECONDS` | `5` | Market JSON 请求超时秒数；下载超时取 `max(30s, 该值)` | `config.Config.MarketHTTPTimeout` |
+| `MARKET_HTTP_TIMEOUT_SECONDS` | `5` | Market JSON 元数据请求超时秒数 | `config.Config.MarketHTTPTimeout` |
+| `MARKET_DOWNLOAD_TIMEOUT_SECONDS` | `max(30, MARKET_HTTP_TIMEOUT_SECONDS)`（默认 30） | Market 制品下载超时秒数（W51 / DEBT-M5-006）；必须为正整数，显式 0/负数/非整数由 `Validate()` 拒绝；独立于元数据超时（可小于或大于它） | `config.Config.MarketDownloadTimeout` |
 
-服务装配：`api/internal/server/server.go` 创建 `marketClient := marketclient.New(cfg.MarketBaseURL, cfg.MarketHTTPTimeout, cfg.MarketMaxArtifactBytes)`，注入 `PackageService.Market`、`theme.Service.Market`、`Server.Market` 与 `MarketHandler`；`MarketBaseURL` 为空时客户端仍创建（`Configured()==false`）。测试：`tests/integration/harness_test.go` 默认 `MarketBaseURL=""`、`MarketHTTPTimeout=2s`、`MarketMaxArtifactBytes=16 MiB`，需要时用 `pkgServer(t, mutate)` 覆盖。
+服务装配：`api/internal/server/server.go` 创建 `marketClient := marketclient.New(cfg.MarketBaseURL, cfg.MarketHTTPTimeout, cfg.MarketDownloadTimeout, cfg.MarketMaxArtifactBytes)`，注入 `PackageService.Market`、`theme.Service.Market`、`Server.Market` 与 `MarketHandler`；`MarketBaseURL` 为空时客户端仍创建（`Configured()==false`）。测试：`tests/integration/harness_test.go` 默认 `MarketBaseURL=""`、`MarketHTTPTimeout=2s`、`MarketDownloadTimeout` 沿用 `Load()` 默认 30s、`MarketMaxArtifactBytes=16 MiB`，需要时用 `pkgServer(t, mutate)` 覆盖（假 Market 为 `http://127.0.0.1:*`，`APP_ENV` 为 development，通过协议白名单）。
 
 ## 10. 验收标准
 
@@ -167,11 +170,14 @@
 | UC-MKT-002 | 异常 listing（未知/版本不存在/类型不符/无兼容版本/已下架）；4 种 checksum 异常；未签名/非法签名 sidecar；假 Market 可注入 503/超时/关闭；另有未配置实例与 `EXTENSION_ALLOW_UNSIGNED=true` 实例 | 安装上述异常、Market 故障期间以 `zip_file` 与 multipart 上传安装、`allow_unsigned` 分支、参数校验负例 | 404 `MARKET_LISTING_NOT_FOUND`；400 `EXT_PACKAGE_CHECKSUM_MISMATCH` 无副作用；503 `MARKET_UNAVAILABLE` 无安装/版本/审计且不缓存幂等；`zip_file`/上传仍 201；422 `EXT_SIGNATURE_REQUIRED`/`EXT_SIGNATURE_INVALID`、400 `EXT_UNSIGNED_NOT_ALLOWED`、unsigned 201 + 审计；校验 400 带 details | `niceshoply/api/tests/integration/market_integration_test.go#TestMarketPackageErrorsAndDegrade` 及 `marketclient/client_test.go#TestMarketClientErrorsAndLimits`、`extension/app/market_test.go#TestMarketResolveErrorMapping` 等 | passing |
 | UC-MKT-003 | Market theme listing 含合法 1.0.0/1.1.0 与非法 1.3.0；plugin listing；checksum 头/元数据错误 listing；`themes:manage` 管理员 | `POST /api/admin/v1/themes/market` 安装 1.0.0、重放、新键重装、同版本改内容、安装 1.1.0、preview/activate、各类错误与权限/校验负例 | 201 `ThemeVersion`（规范化 checksum 正确，不自动激活，审计 `source=market` 等字段）；重放 `Idempotency-Replayed: true`；新键同内容 200 不新增版本/审计；改内容 409 `CONFLICT_DUPLICATE`；可 preview/activate；404/400/409 `THEME_CHECKSUM_MISMATCH`/503 映射；401/403/400 校验正确 | `niceshoply/api/tests/integration/market_integration_test.go#TestMarketThemeInstall` | passing |
 | UC-MKT-004 | 假 Market 已发布 plugin×2、theme×1 与 draft×1；受限管理员（order:read、extensions:manage、themes:manage） | `GET /api/admin/v1/market/listings` 过滤/分页/权限/非法参数/Market 400/429/503/超时/未配置 | 200 `MarketListingList` 字段对齐契约且不含 status/draft；参数透传；`next_cursor` 为 null 或游标翻页不重复；401/403；400/429/503 映射；成功代理不写审计 | `niceshoply/api/tests/integration/market_integration_test.go#TestMarketListingsProxy` 及 `marketclient/client_test.go#TestMarketClientListListingsQueryEncoding` 等 | passing |
+| UC-MKT-005 | `MARKET_BASE_URL` 空/https/非生产 http/生产 http/ftp/file/无协议/缺主机名；`MARKET_DOWNLOAD_TIMEOUT_SECONDS` 未设置/显式正整数/0/负数/非整数 | `config.Load()` + `Config.Validate()`；`marketclient.New(base, timeout, downloadTimeout, maxBytes)` 并发起元数据请求与下载 | 生产 http 与 ftp/file/无协议/缺主机名被拒绝，空/https/非生产 http 通过；下载超时默认 `max(30, HTTP)`、显式正整数独立生效、非正/非法被拒绝；元数据与下载超时互不干扰 | `niceshoply/api/internal/platform/config/config_w51_test.go`（`TestConfigValidateMarketBaseURLWhitelist`、`TestLoadMarketBaseURLWhitelist`、`TestLoadMarketDownloadTimeout`）与 `niceshoply/api/internal/platform/marketclient/client_w51_test.go`（`TestMarketClientNewDownloadTimeoutConfig`、`TestMarketClientDownloadTimeoutIndependentOfMetadataTimeout`） | passing |
 
 ## 11. 测试与证据
 
 - 单元测试：
   - `niceshoply/api/internal/platform/marketclient/client_test.go`：`TestMarketClientListListingsQueryEncoding`、`TestMarketClientGetListingAndVersion`、`TestMarketClientDownloadAndChecksum`、`TestMarketClientErrorsAndLimits`（URL/query 编码、404/410/400/429/503/超时/异常 JSON/超大响应、`X-Market-Checksum` 头缺失/非法/不一致、`VerifyArtifact` 三重校验、`ErrArtifactTooLarge`）。
+  - `niceshoply/api/internal/platform/marketclient/client_w51_test.go`（W51）：`TestMarketClientNewDownloadTimeoutConfig`、`TestMarketClientDownloadTimeoutIndependentOfMetadataTimeout`（下载超时/元数据超时相互独立）。
+  - `niceshoply/api/internal/platform/config/config_w51_test.go`（W51）：`TestConfigValidateMarketBaseURLWhitelist`、`TestLoadMarketBaseURLWhitelist`、`TestLoadMarketDownloadTimeout`（协议白名单与下载超时配置）。
   - `niceshoply/api/internal/extension/domain/market_test.go`：`TestValidateMarketPackageRequest`、`TestSatisfiesCurrentCoreRange`。
   - `niceshoply/api/internal/extension/app/market_test.go`：`TestSelectLatestCompatibleMarketVersion`、`TestMarketResolveErrorMapping`。
 - 集成/契约/E2E：`niceshoply/api/tests/integration/market_integration_test.go`（假 Market 为 `httptest.NewServer`，可注入 503/429/400/延迟/关闭、checksum 头缺失/错误/非法、元数据 checksum 错误、draft/unpublished 条目）：`TestMarketPackageInstallFromMarket`、`TestMarketPackageErrorsAndDegrade`、`TestMarketThemeInstall`、`TestMarketListingsProxy`；同时验证本地 `zip_file`/multipart 上传与主题上传回归（`extension_packages_test.go`、`theme_management_test.go` 全量通过）。
@@ -194,5 +200,6 @@
 | 主题包签名未强制（沿用既有主题管理仅 checksum；Market 主题 `signature` 元数据未消费） | lead | 主题签名波次（DEBT-M2-013、DEBT-M5-003） |
 | admin 前端未接入市场浏览/主题市场安装/扩展市场安装 UI（仅 API） | lead | admin 迭代（DEBT-M5-004） |
 | 列表代理 `limit` admin 允许 1..100 而 Market 上限 50：51..100 透传后由 Market 返回 400 → 400 `VALIDATION_FAILED`（未在本地截断） | lead | 视 Market 契约调整（DEBT-M5-005） |
-| 扩展 `Resolve` 结果不跨请求缓存；同一 Idempotency-Key 的并发首请求由 `idem.Replay` 判 409 `CONFLICT_IDEMPOTENCY`（需重试或复用原键） | lead | 后续优化（DEBT-M5-006） |
+| 扩展 `Resolve` 结果不跨请求缓存；同一 Idempotency-Key 的并发首请求由 `idem.Replay` 判 409 `CONFLICT_IDEMPOTENCY`（需重试或复用原键）（DEBT-M5-006 剩余） | lead | 后续优化（DEBT-M5-006） |
 | `MARKET_HTTP_TIMEOUT_SECONDS` 命名沿用仓库 `_SECONDS` 约定（RFC 文本提及 `MARKET_HTTP_TIMEOUT`），文档/部署已按 `_SECONDS` 登记 | lead | 合并时确认 |
+| ~~下载超时固定 `max(30s, MARKET_HTTP_TIMEOUT_SECONDS)` 不可单独配置~~ 已解决（W51：`MARKET_DOWNLOAD_TIMEOUT_SECONDS`，UC-MKT-005）；~~`MARKET_BASE_URL` 无协议白名单~~ 已解决（W51：`Config.Validate()` 协议白名单，生产必须 https，UC-MKT-005） | lead | 2027-01-01 W51 已关闭，剩余项仍见 DEBT-M5-006 |

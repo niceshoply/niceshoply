@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   MEDIA_ACCEPT,
+  MEDIA_MAX_BYTES,
   formatBytes,
   listMediaAssets,
   mergeMediaAssets,
@@ -120,7 +121,7 @@ export function MediaPicker({ open, onClose, onSelect }: MediaPickerProps) {
               style={{ display: 'none' }}
             />
           </label>
-          <span className="muted">支持 JPEG / PNG / WebP / GIF，单文件 ≤ 10 MiB</span>
+          <span className="muted">支持 JPEG / PNG / WebP / GIF，单文件 ≤ {formatBytes(MEDIA_MAX_BYTES)}</span>
         </div>
         {uploadError ? <p className="error" role="alert">{uploadError}</p> : null}
         {error ? (

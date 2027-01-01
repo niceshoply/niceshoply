@@ -2,6 +2,13 @@
 //
 // 消费方式为“只读 Outbox + notification.notifications.dedupe_key 幂等”：不 UPDATE/DELETE
 // platform.outbox（其状态由 webhook.Dispatcher 管理），重复调用 ProcessOnce 不重发。
+//
+// 审计与保留（DEBT-M2-005，UC-NOTIF-006）：
+//   - 发送终态（sent/failed/skipped）写入 platform.audit_logs（actor_type=system，resource_type=notification，
+//     resource_id=通知 id；after 仅含 template_key/event_id/attempts/error 摘要等非 PII 字段）；
+//     pending（待重试）不是终态，不写审计；
+//   - CleanupExpired 按 NOTIFICATION_RETENTION_DAYS（默认 90；<=0 禁用）分批删除过期的终态通知，
+//     永不删除 pending；按 tenant.FromContext(ctx) 租户隔离（与 ProcessOnce 一致）。
 package app
 
 import (
@@ -11,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"niceshoply/api/internal/platform/audit"
 	"niceshoply/api/internal/platform/db"
 	"niceshoply/api/internal/platform/ids"
 	"niceshoply/api/internal/platform/tenant"
@@ -23,6 +31,22 @@ const (
 	StatusSent    = "sent"
 	StatusFailed  = "failed"
 	StatusSkipped = "skipped"
+)
+
+// 通知发送终态审计（platform.audit_logs）action 与 resource_type（UC-NOTIF-006）。
+const (
+	AuditActionSent          = "notification.sent"
+	AuditActionFailed        = "notification.failed"
+	AuditActionSkipped       = "notification.skipped"
+	auditResourceTypeNotif   = "notification"
+	auditErrorSummaryMaxRune = 200
+)
+
+// 通知记录保留清理默认值（DEBT-M2-005）：默认保留 90 天；每批 500 行；单轮最多 100 批（50,000 行）避免长事务占用 worker。
+const (
+	DefaultRetentionDays  = 90
+	defaultRetentionBatch = 500
+	retentionMaxBatches   = 100
 )
 
 // interestedEvents 本模块消费的业务事件类型（与 contracts/events/niceshoply-events-v1.yaml 对齐）。
@@ -68,17 +92,23 @@ type Service struct {
 	Now         func() time.Time
 	Batch       int
 	Log         *slog.Logger
+	// RetentionDays 终态通知记录保留天数（NOTIFICATION_RETENTION_DAYS，默认 90）；<=0 表示禁用保留清理。
+	RetentionDays int
+	// RetentionBatch 保留清理每批删除行数（<=0 时使用默认 500）。
+	RetentionBatch int
 }
 
 // New 创建通知服务。默认 SMTP 未配置（Sender == nil），由组合根按配置注入 SMTP 发送器。
 func New(d *db.DB, resolver RecipientResolver) *Service {
 	return &Service{
-		D:           d,
-		Resolver:    resolver,
-		From:        "no-reply@niceshoply.local",
-		MaxAttempts: 3,
-		Now:         time.Now,
-		Batch:       50,
+		D:              d,
+		Resolver:       resolver,
+		From:           "no-reply@niceshoply.local",
+		MaxAttempts:    3,
+		Now:            time.Now,
+		Batch:          50,
+		RetentionDays:  DefaultRetentionDays,
+		RetentionBatch: defaultRetentionBatch,
 	}
 }
 
@@ -195,26 +225,40 @@ func (s *Service) ingestOne(ctx context.Context, tenantID string, e outboxEvent)
 	now := s.now()
 	dedupe := dedupeKey(e.id, templateKey)
 	status := initialStatus(email)
-	tag, err := s.D.Q(ctx).Exec(ctx, `
-		INSERT INTO notification.notifications
-			(tenant_id, id, channel, template_key, recipient, subject, body_text, status, attempts,
-			 source_event_id, source_event_type, dedupe_key, created_at, updated_at)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, 0, $9::uuid, $10, $11, $12, $12)
-		ON CONFLICT (tenant_id, dedupe_key) DO NOTHING`,
-		tenantID, id, ChannelEmail, templateKey, email, subject, body, status,
-		e.id, e.eventType, dedupe, now)
-	if err != nil {
+	inserted := false
+	if err := s.D.InTx(ctx, func(txctx context.Context) error {
+		tag, err := s.D.Q(txctx).Exec(txctx, `
+			INSERT INTO notification.notifications
+				(tenant_id, id, channel, template_key, recipient, subject, body_text, status, attempts,
+				 source_event_id, source_event_type, dedupe_key, created_at, updated_at)
+			VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, 0, $9::uuid, $10, $11, $12, $12)
+			ON CONFLICT (tenant_id, dedupe_key) DO NOTHING`,
+			tenantID, id, ChannelEmail, templateKey, email, subject, body, status,
+			e.id, e.eventType, dedupe, now)
+		if err != nil {
+			return err
+		}
+		// 仅当本次真正插入（未被 (tenant_id, dedupe_key) 去重命中）时才发送/写审计，避免并发/重入重复发信。
+		if tag.RowsAffected() != 1 {
+			return nil
+		}
+		inserted = true
+		if status == StatusSkipped {
+			// skipped 即终态：与插入同事务写审计（after 仅含 template_key/event_id/reason，无收件人 PII）。
+			return s.writeAudit(txctx, tenantID, id, StatusSkipped, templateKey, e.id, 0, "")
+		}
+		return nil
+	}); err != nil {
 		return res, err
 	}
-	// 仅当本次真正插入（未被 (tenant_id, dedupe_key) 去重命中）时才发送，避免并发/重入重复发信。
-	if tag.RowsAffected() != 1 {
+	if !inserted {
 		return res, nil
 	}
 	if status == StatusSkipped {
 		res.Skipped++
 		return res, nil
 	}
-	r, err := s.sendAndRecord(ctx, tenantID, id, email, subject, body, 0)
+	r, err := s.sendAndRecord(ctx, tenantID, id, templateKey, e.id, email, subject, body, 0)
 	if err != nil {
 		return res, err
 	}
@@ -233,7 +277,7 @@ func (s *Service) logWarn(msg string, args ...any) {
 func (s *Service) retryPending(ctx context.Context, tenantID string) (Result, error) {
 	var res Result
 	rows, err := s.D.Q(ctx).Query(ctx, `
-		SELECT id::text, recipient, subject, body_text, attempts
+		SELECT id::text, template_key, source_event_id::text, recipient, subject, body_text, attempts
 		FROM notification.notifications
 		WHERE tenant_id = $1::uuid AND status = 'pending' AND attempts < $2
 		ORDER BY created_at, id
@@ -242,13 +286,13 @@ func (s *Service) retryPending(ctx context.Context, tenantID string) (Result, er
 		return res, err
 	}
 	type pending struct {
-		id, recipient, subject, body string
-		attempts                     int
+		id, templateKey, eventID, recipient, subject, body string
+		attempts                                           int
 	}
 	var list []pending
 	for rows.Next() {
 		var p pending
-		if err := rows.Scan(&p.id, &p.recipient, &p.subject, &p.body, &p.attempts); err != nil {
+		if err := rows.Scan(&p.id, &p.templateKey, &p.eventID, &p.recipient, &p.subject, &p.body, &p.attempts); err != nil {
 			rows.Close()
 			return res, err
 		}
@@ -259,7 +303,7 @@ func (s *Service) retryPending(ctx context.Context, tenantID string) (Result, er
 		return res, err
 	}
 	for _, p := range list {
-		r, err := s.sendAndRecord(ctx, tenantID, p.id, p.recipient, p.subject, p.body, p.attempts)
+		r, err := s.sendAndRecord(ctx, tenantID, p.id, p.templateKey, p.eventID, p.recipient, p.subject, p.body, p.attempts)
 		if err != nil {
 			return res, err
 		}
@@ -270,29 +314,41 @@ func (s *Service) retryPending(ctx context.Context, tenantID string) (Result, er
 }
 
 // sendAndRecord 尝试发送并更新通知状态：成功 → sent；失败且未达上限 → 保持 pending 待重试；达上限 → failed。
-func (s *Service) sendAndRecord(ctx context.Context, tenantID, id, recipient, subject, body string, prevAttempts int) (Result, error) {
+// 终态（sent/failed）的状态更新与审计写入（platform.audit_logs）在同一事务提交；pending 非终态不写审计。
+// SMTP 发送在事务外执行（事务内不调用外部 I/O）。
+func (s *Service) sendAndRecord(ctx context.Context, tenantID, id, templateKey, eventID, recipient, subject, body string, prevAttempts int) (Result, error) {
 	var res Result
 	sendErr := s.Sender.Send(ctx, Message{From: s.From, To: recipient, Subject: subject, Body: body})
 	attempts := prevAttempts + 1
 	now := s.now()
 	switch nextStatus(sendErr, attempts, s.maxAttempts()) {
 	case StatusSent:
-		if _, err := s.D.Q(ctx).Exec(ctx, `
-			UPDATE notification.notifications
-			SET status = 'sent', attempts = $3, last_error = NULL, sent_at = $4, updated_at = $4
-			WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id, attempts, now); err != nil {
+		if err := s.D.InTx(ctx, func(txctx context.Context) error {
+			if _, err := s.D.Q(txctx).Exec(txctx, `
+				UPDATE notification.notifications
+				SET status = 'sent', attempts = $3, last_error = NULL, sent_at = $4, updated_at = $4
+				WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id, attempts, now); err != nil {
+				return err
+			}
+			return s.writeAudit(txctx, tenantID, id, StatusSent, templateKey, eventID, attempts, "")
+		}); err != nil {
 			return res, err
 		}
 		res.Sent++
 	case StatusFailed:
-		if _, err := s.D.Q(ctx).Exec(ctx, `
-			UPDATE notification.notifications
-			SET status = 'failed', attempts = $3, last_error = $4, updated_at = $5
-			WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id, attempts, errText(sendErr), now); err != nil {
+		if err := s.D.InTx(ctx, func(txctx context.Context) error {
+			if _, err := s.D.Q(txctx).Exec(txctx, `
+				UPDATE notification.notifications
+				SET status = 'failed', attempts = $3, last_error = $4, updated_at = $5
+				WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id, attempts, errText(sendErr), now); err != nil {
+				return err
+			}
+			return s.writeAudit(txctx, tenantID, id, StatusFailed, templateKey, eventID, attempts, errorSummary(sendErr))
+		}); err != nil {
 			return res, err
 		}
 		res.Failed++
-	default: // pending（待重试）
+	default: // pending（待重试，非终态）
 		if _, err := s.D.Q(ctx).Exec(ctx, `
 			UPDATE notification.notifications
 			SET status = 'pending', attempts = $3, last_error = $4, updated_at = $5
@@ -301,6 +357,109 @@ func (s *Service) sendAndRecord(ctx context.Context, tenantID, id, recipient, su
 		}
 	}
 	return res, nil
+}
+
+// auditActionForStatus 返回发送终态对应的审计 action；非终态（pending 等未知状态）返回空串（不写审计）。
+func auditActionForStatus(status string) string {
+	switch status {
+	case StatusSent:
+		return AuditActionSent
+	case StatusFailed:
+		return AuditActionFailed
+	case StatusSkipped:
+		return AuditActionSkipped
+	default:
+		return ""
+	}
+}
+
+// errorSummary 生成审计用错误摘要：折叠换行/连续空白并截断到 auditErrorSummaryMaxRune，避免超长错误原文进入审计。
+func errorSummary(err error) string {
+	if err == nil {
+		return ""
+	}
+	text := strings.Join(strings.Fields(err.Error()), " ")
+	if r := []rune(text); len(r) > auditErrorSummaryMaxRune {
+		text = string(r[:auditErrorSummaryMaxRune])
+	}
+	return text
+}
+
+// writeAudit 写通知发送终态审计（actor_type=system；resource_type=notification，resource_id=通知 id）。
+// after 仅含 template_key / event_id / attempts（失败附 error 摘要、跳过附 reason），
+// 不含收件人邮箱、主题、正文等 PII。调用方需在业务事务上下文中调用以与状态更新同事务提交。
+func (s *Service) writeAudit(ctx context.Context, tenantID, notificationID, status, templateKey, eventID string, attempts int, errSummary string) error {
+	action := auditActionForStatus(status)
+	if action == "" {
+		return nil
+	}
+	after := map[string]any{
+		"template_key": templateKey,
+		"event_id":     eventID,
+		"attempts":     attempts,
+	}
+	switch status {
+	case StatusFailed:
+		if errSummary != "" {
+			after["error"] = errSummary
+		}
+	case StatusSkipped:
+		after["reason"] = "no_recipient"
+	}
+	return audit.Write(ctx, s.D, audit.Entry{
+		TenantID: tenantID, ActorType: audit.ActorSystem,
+		Action: action, ResourceType: auditResourceTypeNotif, ResourceID: notificationID,
+		After: after,
+	})
+}
+
+// retentionBatchSize 返回保留清理的批大小（<=0 时使用默认 500）。
+func (s *Service) retentionBatchSize() int {
+	if s.RetentionBatch <= 0 {
+		return defaultRetentionBatch
+	}
+	return s.RetentionBatch
+}
+
+// CleanupExpired 删除超过保留期的终态通知（status ∈ sent/failed/skipped），返回删除行数（DEBT-M2-005，UC-NOTIF-006）。
+//
+// 语义：
+//   - RetentionDays <= 0 表示禁用清理（直接返回 0，不访问数据库）；
+//   - 只删除终态记录，pending（待重试）等未终态记录永不删除；
+//   - 以 updated_at（进入终态的时间）早于 now - RetentionDays*24h 判定过期；
+//   - 分批删除（每批 retentionBatchSize() 行，单轮最多 retentionMaxBatches 批 = 50,000 行），可重复调用（幂等）；
+//   - 租户上下文：与 ProcessOnce 一致，按 tenant.FromContext(ctx) 过滤（ADR-012 所有查询带 tenant_id），
+//     不做跨租户删除；worker 进程（cmd/worker）以 DEFAULT_TENANT_ID 作为上下文租户运行（单租户默认模式）。
+func (s *Service) CleanupExpired(ctx context.Context) (int, error) {
+	if s.RetentionDays <= 0 || s.D == nil {
+		return 0, nil
+	}
+	tenantID := tenant.FromContext(ctx)
+	cutoff := s.now().Add(-time.Duration(s.RetentionDays) * 24 * time.Hour)
+	batch := s.retentionBatchSize()
+	total := 0
+	for i := 0; i < retentionMaxBatches; i++ {
+		tag, err := s.D.Q(ctx).Exec(ctx, `
+			DELETE FROM notification.notifications
+			WHERE tenant_id = $1::uuid
+			  AND id IN (
+			      SELECT id FROM notification.notifications
+			      WHERE tenant_id = $1::uuid
+			        AND status IN ('sent', 'failed', 'skipped')
+			        AND updated_at < $2
+			      ORDER BY updated_at, id
+			      LIMIT $3
+			  )`, tenantID, cutoff, batch)
+		if err != nil {
+			return total, err
+		}
+		n := int(tag.RowsAffected())
+		total += n
+		if n < batch {
+			break
+		}
+	}
+	return total, nil
 }
 
 // nextStatus 计算一次发送后的目标状态（纯逻辑，便于单测）。

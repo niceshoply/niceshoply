@@ -25,7 +25,7 @@
 - 不修改 `storefront/**` 与 `admin/**`：storefront 消费主题 API、admin 主题管理 UI 属后续波次。
 - 不实现主题市场/在线安装、在线主题编辑器、签名校验（Ed25519 信任公钥）、配额与版本数上限、灰度/定时发布。
 - 公开端点租户解析沿用既有公开路由的默认租户上下文（与媒体公开读取一致），不引入独立域名/头解析。
-- 服务端静态校验仅覆盖 storefront `loader.ts`/`validate.ts` 的静态规则子集：不做模板结构 DSL 深度校验、不要求 11 个白名单模板全部存在、不校验 SVG 内容安全、不做 locale 键一致性检查；全局 `config/settings_schema.json` / `config/settings_data.json` 的深度校验见 §7.1（其中 `labelKey` 在默认语言中的存在性不在服务端校验范围）。
+- 服务端静态校验仅覆盖 storefront `loader.ts`/`validate.ts` 的静态规则子集：不做模板结构 DSL 深度校验、不要求 11 个白名单模板全部存在、不校验 SVG 内容安全、不做 locale 键一致性检查（非默认语言的缺失/多余键回退告警）；全局 `config/settings_schema.json` / `config/settings_data.json` 的深度校验及 `labelKey` 在默认语言中的存在性校验（`LABELKEY_MISSING`）见 §7.1。
 
 ## 3. 角色与权限
 
@@ -107,7 +107,7 @@
 - 必需与语义：`theme.json`（`schemaVersion=="1"`、`id` 匹配 `^[a-z0-9]+(\.[a-z0-9-]+)+$`、SemVer、`name`/`vendor` 非空且无 `<>`、`compatibility.themeApi=="1"`、`compatibility.niceshoply` 非空、`locales` 非空 BCP47 数组且包含 `"en"`、`tokens` 五组基本结构）；`config/settings_schema.json`（JSON 对象，按 `theme-settings.schema.json` 校验结构，§7.1）；`config/settings_data.json` 可选（JSON 对象，按 `settings_schema` 深度校验，§7.1；`image` 资源按包内文件判断存在）；`templates/*.json`（直接子级、JSON 对象、至少 1 个，仅 v1 白名单 11 个：index/product/collection/search/cart/page/blog/article/404/order-lookup/order-status；拒绝锁定交易页 checkout/payment/payment-result/payment-callback/login/register/admin 与未知模板）；`locales/*.json`（直接子级、JSON 对象、必须含 `en.default.json`，其余为 BCP47 代码）。
 - 任何错误聚合为 400 `VALIDATION_FAILED`（`details` 列出字段级原因），不写对象存储与数据库。
 
-### 7.1 settings_schema 与 settings_data 深度校验（DEBT-M2-013 / UC-THEME-021、UC-THEME-022）
+### 7.1 settings_schema 与 settings_data 深度校验（DEBT-M2-013 / UC-THEME-021、UC-THEME-022、UC-THEME-023）
 
 服务端在主题包解析（`ParseBundle`）与设置更新入口（`preview` / `activate` / `rollback` 携带 `settings_data`）按目标版本的 `config/settings_schema.json` 对 `settings_data` 做深度校验；`Publish` 的默认设置即包内 `config/settings_data.json`，由 `ParseBundle` 校验。`storefront` 的 `resolveSettings` 仍负责「schema default ← settings_data」合并；**服务端不填充 default**，保存并返回调用方提交的 `settings_data`（省略时写入 `{}`，与既有语义及 UC-THEME-014 兼容）。
 
@@ -150,7 +150,7 @@
 - 字段定义必须为对象且 `type` 属于 10 种之一；仅允许该类型声明的属性（`text`/`textarea`：`type/default/maxLength/labelKey/info`；`number`：`type/default/min/max/labelKey/info`；`range` 另加 `step`；`select`：`type/default/options/labelKey/info`；其余：`type/default/labelKey/info`）。
 - `labelKey` 1..120 字符；`info` ≤500 字符；`text.maxLength` 整数 1..200、`textarea.maxLength` 整数 1..2000；`min`/`max` 须为数字且 `min ≤ max`；`range.step > 0`；`select.options` 1..50 项且每项 `{value, label}` 为非空字符串（≤100 字符）。
 - 字段 `default` 必须通过同类型字段值规则（含 HTML/URL/颜色/图片路径/枚举/范围/步长）；`image` default 额外 ≤300 字符且（主题包场景）必须指向包内存在的资源；`url` default 额外 ≤500 字符且协议前缀区分大小写（`https://`/`mailto:`/`tel:` 小写，与 schema pattern 一致）。
-- schema 形状非法时提前返回（不再校验 `settings_data`，与 theme-kit `validateSettings` 一致）。
+- schema 形状非法时提前返回（不再校验 `settings_data`，也不做 labelKey 检查，与 theme-kit `validateSettings` 一致）；schema 形状合法时对声明了 `labelKey` 的字段做默认语言存在性校验（§7.1.6）。
 
 #### 7.1.5 与 theme-kit 规则对照
 
@@ -163,9 +163,20 @@
 | `IMAGE_SETTING_RE` / `resolveImageSetting` / `isSafeRelPath` | `settingsImageRe` / `matchSettingsImage` / `isSafeRelPath` | 同一正则、同一「含 `/` 用原路径，否则 `assets/<value>`」候选规则 |
 | `checkFieldValue`（10 种类型 + maxLength 缺省 200/2000/4000） | `checkSettingsFieldValue` | 同错误文案；字符串长度按 UTF-16 code unit（JS `.length`） |
 | `validateSettings`：schema 校验 → 提前返回 → data 未知 key/值校验 | `ValidateSettingsSchemaShape` → `ValidateSettings` / `ValidateSettingsData` | schema 形状校验字段集合同 `theme-settings.schema.json` |
-| `validateSettings` 的 `labelKey` 在 `en.default.json` 存在性检查 | 未实现 | 服务端静态校验子集不解析 locale 键（留待后续；不影响 settings_data 值校验） |
+| `validateSettings` 的 `labelKey` 在 `en.default.json` 存在性检查（`LABELKEY_MISSING`） | `FlattenLocaleKeys` + `ValidateSettingsLabelKeys`（在 `ParseBundle`/`validatePackageFiles` 接入） | 对齐 theme-kit Rule 8：嵌套对象与点号 key 展开、仅非空且不含 HTML 的文案值计入；schema 形状非法时跳过；字段 `config/settings_schema.json.properties.<key>.labelKey`，原因同 theme-kit 消息（§7.1.6） |
 | `SettingsFieldDef` / `ThemeSettingsSchema` 类型 | `SettingsField` / `SettingsSchema` | Go 侧只保留校验所需字段 |
 | `default` 合并（storefront `resolveSettings` / `defaultSettings`） | 不在服务端实现 | 服务端原样保存 `settings_data`；`PublicActive` 同时返回 `settings_schema` 与 `settings_data` 由 storefront 合并 |
+
+#### 7.1.6 labelKey 存在性校验（对齐 theme-kit Rule 8 `LABELKEY_MISSING`）
+
+- 仅当 `config/settings_schema.json` 形状合法时执行（形状非法时提前返回、不做 labelKey 检查，与 theme-kit `validateSettings` 一致）；在 `ParseBundle`/`validatePackageFiles` 中与 schema/data 校验一起执行，失败时主题包整体被拒绝（400 `VALIDATION_FAILED`，不产生 `Bundle`）。
+- 默认语言 `locales/en.default.json` 解析为扁平 key 集合（`FlattenLocaleKeys`，对齐 theme-kit `sdk/util.ts flattenLocale` + `validateLocales` 的 `defaultLocale`）：
+  - 嵌套对象以 `.` 递归展开（storefront 默认主题 `{"schema":{"announcement_text":{"label":"..."}}}` → `schema.announcement_text.label`）；父对象自身不产生 key；
+  - 点号 key 原样保留（theme-kit starter `{"schema":{"brand_name.label":"..."}}` → `schema.brand_name.label`；顶层 `"schema.brand_name.label"` 等价）；
+  - 数组视为叶子值不展开；仅「非空字符串且不含 HTML」的叶子计入集合（与 theme-kit `validateLocales` 的 `good` 映射一致）；JSON 非法或根不是对象时为空集合。
+- schema 中声明了 `labelKey` 的字段其 `labelKey` 必须在上述集合中；未声明 `labelKey` 的字段 / 无 labelKey 的 schema 不检查；locale 中多余 key 不影响。
+- 缺失报 issue：字段 `config/settings_schema.json.properties.<key>.labelKey`，原因 `labelKey "<labelKey>" not found in locales/en.default.json`（按字段 key 排序聚合；schema prefix 可定制）。`locales/en.default.json` 缺失/非法时集合为空，声明了 labelKey 的字段仍报缺失（同时保留既有 locale 缺失错误，对齐 theme-kit 测试同时断言 `LOCALE_MISSING` 与 `LABELKEY_MISSING`）。
+- 该检查仅作用于主题包静态校验（`ParseBundle`）；`preview`/`activate`/`rollback` 设置更新沿用已发布版本的 schema，不重新读取 locale 文件。
 
 ## 8. 完整性、并发、幂等与审计
 
@@ -190,6 +201,6 @@
 
 ## 11. 验证与测试映射
 
-- 单元测试：`niceshoply/api/internal/theme/domain/bundle_test.go`（真实 theme-kit 产物夹具 checksum 复刻、普通 ZIP 规范化、JS `stableStringify`/数字语义、非法包/锁定模板/禁止扩展名/限超/路径穿越拒绝）、`niceshoply/api/internal/theme/domain/settings_validate_test.go`（10 种字段类型合法/非法、HTML/富文本链接/URL/图片路径规则、未知 key 与 required、schema 形状畸形、ParseBundle 默认 settings_data 校验、storefront 默认主题与 starter 样例；UC-THEME-021）、`niceshoply/api/internal/theme/app/service_test.go`（store 为 nil 全操作 503）。
+- 单元测试：`niceshoply/api/internal/theme/domain/bundle_test.go`（真实 theme-kit 产物夹具 checksum 复刻、普通 ZIP 规范化、JS `stableStringify`/数字语义、非法包/锁定模板/禁止扩展名/限超/路径穿越拒绝）、`niceshoply/api/internal/theme/domain/settings_validate_test.go`（10 种字段类型合法/非法、HTML/富文本链接/URL/图片路径规则、未知 key 与 required、schema 形状畸形、ParseBundle 默认 settings_data 校验、storefront 默认主题与 starter 样例；UC-THEME-021）、`niceshoply/api/internal/theme/domain/labelkey_test.go`（locale 嵌套对象/点号 key 展开、labelKey 缺失报错、无 labelKey 字段通过、schema 形状非法跳过、ParseBundle 集成；UC-THEME-023）、`niceshoply/api/internal/theme/app/service_test.go`（store 为 nil 全操作 503）。
 - 集成测试：`niceshoply/api/tests/integration/theme_management_test.go`（`//go:build integration`），映射 UC-THEME-013~018；`niceshoply/api/tests/integration/theme_settings_validation_test.go`（`//go:build integration`），映射 UC-THEME-022（发布合法/非法 settings_data 与畸形 schema 的主题包、preview/activate/rollback 提交非法/合法 settings_data、DB 持久化与不变断言）；真实夹具 `api/tests/integration/testdata/theme-kit-starter-theme.zip`（sha256 `8b42a8abe4e9b23badbe2bd1516767cf7c0a66a2449ffa9ca16a29820cc2a7d0`，checksum `sha256:e8c348a91d6c946eb56688c3ca16902039770c6ecffdb786b2a8d3682b65423a`）。
 - 验证命令：`verify-api.ps1 -Database niceshoply_w21 -Integration`、`verify-arch.ps1`、`gofmt -l niceshoply/api`。

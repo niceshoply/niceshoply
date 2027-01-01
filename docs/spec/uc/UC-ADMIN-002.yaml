@@ -55,4 +55,10 @@ tests:
   - path: niceshoply/admin/tests/media.test.ts
     name: getMediaAsset 对路径参数做 URL 编码
     type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: parseMediaMaxBytes 解析 NEXT_PUBLIC_MEDIA_MAX_BYTES 并回退默认 10 MiB
+    type: unit
+  - path: niceshoply/admin/tests/media.test.ts
+    name: NEXT_PUBLIC_MEDIA_MAX_BYTES 环境变量在模块加载时生效
+    type: unit
 status: passing

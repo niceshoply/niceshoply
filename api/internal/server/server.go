@@ -114,12 +114,15 @@ func New(d *db.DB, cfg config.Config, logger *slog.Logger) *Server {
 	disp := webhook.NewDispatcher(d)
 
 	notif := notificationapp.New(d, orders)
+	// 通知发送记录保留期（DEBT-M2-005）：NOTIFICATION_RETENTION_DAYS 默认 90 天；<=0 表示禁用终态通知清理。
+	notif.RetentionDays = cfg.NotificationRetentionDays
 	ext := extensionapp.New(d)
 	ext.Log = logger
 	extPkgs := extensionapp.NewPackageService(d, cfg.ExtensionRegistryDir, cfg.ExtensionSourceRoots, cfg.ExtensionAllowUnsigned)
 	extPkgs.Log = logger
 	// NiceShoply × Market 集成（M5-03 / RFC-2027-008）：可选上游；MARKET_BASE_URL 为空表示未配置（返回 503 MARKET_UNAVAILABLE）。
-	marketClient := marketclient.New(cfg.MarketBaseURL, cfg.MarketHTTPTimeout, cfg.MarketMaxArtifactBytes)
+	// 元数据请求使用 MARKET_HTTP_TIMEOUT_SECONDS；制品下载使用独立的 MARKET_DOWNLOAD_TIMEOUT_SECONDS（DEBT-M5-006）。
+	marketClient := marketclient.New(cfg.MarketBaseURL, cfg.MarketHTTPTimeout, cfg.MarketDownloadTimeout, cfg.MarketMaxArtifactBytes)
 	extPkgs.Market = marketClient
 	med := mediaapp.New(d, cfg)
 	var objStore objstore.Store

@@ -2,8 +2,8 @@
 
 - 需求 ID：`REQ-NICESHOPLY-011`（品牌实体）、`REQ-NICESHOPLY-017`（媒体库与图片上传）
 - 所属系统/产品目录：`niceshoply` / `niceshoply/admin`
-- 状态：已实现（`verify-web.ps1 -App admin -Build` 通过；`pnpm -C niceshoply/admin test` 22 个单测全部通过）
-- 版本：W17（管理后台消费端）
+- 状态：已实现（`verify-web.ps1 -App admin -Build` 通过；`pnpm -C niceshoply/admin test` 24 个单测全部通过）
+- 版本：W17（管理后台消费端）/ W50（媒体上传上限跟随 `NEXT_PUBLIC_MEDIA_MAX_BYTES` 配置）
 - 关联契约：`niceshoply-shared/contracts/openapi/niceshoply-admin-v1.yaml`（`/api/admin/v1/brands*`、`/api/admin/v1/media/assets*`、`AdminBrand*`、`BrandInput`、`BrandUpdateRequest`、`MediaAsset*`）；公开消费端点 `niceshoply-public-v1.yaml`（`GET /api/v1/catalog/brands*`）
 - 关联文档：`niceshoply/docs/spec/features/brands.md`、`niceshoply/docs/spec/features/media.md`（W10 后端/契约规范，只读）；本文件只描述 Admin 前端界面与前端库约定。
 - 关联 UC：`UC-ADMIN-001`（品牌界面）、`UC-ADMIN-002`（媒体界面）
@@ -24,7 +24,7 @@ W10 已交付品牌实体（catalog）与媒体库（media）后端与契约。�
 |---|---|---|
 | `admin/lib/pagination.ts` | 纯函数 | `withQuery`（跳过空参数构造查询串）、`mergeUniquePage`（游标拼接按 key 去重）、`normalizeNextCursor`（空串/null 归一化为 null） |
 | `admin/lib/brands.ts` | 纯函数 + API | 品牌类型、表单草稿转换、`validateBrandDraft`、`buildBrandCreatePayload`、`buildBrandPatch`、`mergeBrands`、`brandErrorMessage`、`listBrands`/`getBrand`/`createBrand`/`updateBrand`/`deleteBrand` |
-| `admin/lib/media.ts` | 纯函数 + API | 媒体类型、类型白名单/10MiB 前置校验 `validateMediaFile`、`formatBytes`、错误映射 `mapUploadError`/`mediaErrorMessage`、`mergeMediaAssets`、`listMediaAssets`/`getMediaAsset`/`deleteMediaAsset` 与直接 `fetch` 的 `uploadMediaAsset`、401 处理 `redirectToLogin` |
+| `admin/lib/media.ts` | 纯函数 + API | 媒体类型、类型白名单/大小上限前置校验 `validateMediaFile`（上限 `MEDIA_MAX_BYTES` 由构建期环境变量 `NEXT_PUBLIC_MEDIA_MAX_BYTES` 配置、默认 10 MiB；`parseMediaMaxBytes` 解析并回退默认）、`formatBytes`、错误映射 `mapUploadError`/`mediaErrorMessage`、`mergeMediaAssets`、`listMediaAssets`/`getMediaAsset`/`deleteMediaAsset` 与直接 `fetch` 的 `uploadMediaAsset`、401 处理 `redirectToLogin` |
 | `admin/components/MediaPicker.tsx` | `'use client'` 组件 | 弹窗选择器：列出媒体资产、上传新文件、点击缩略图选中并回调 `onSelect`、加载更多、ESC/遮罩关闭 |
 | `admin/app/brands/page.tsx` | 页面（客户端） | 品牌列表、状态筛选、游标加载更多、新建品牌表单（含媒体库选 Logo）、删除二次确认、空态/错误态 |
 | `admin/app/brands/[id]/page.tsx` | 页面（客户端） | 品牌详情（id/handle/status/created_at/updated_at）+ 编辑表单（PATCH 仅提交变更字段）、媒体库选 Logo、删除 |
@@ -67,7 +67,7 @@ W10 已交付品牌实体（catalog）与媒体库（media）后端与契约。�
 - 数据加载：`listMediaAssets({ limit: 24, cursor })` → `GET /api/admin/v1/media/assets?limit=&cursor=`；游标加载更多用 `mergeMediaAssets` 按 `id` 去重拼接。
 - 上传区（`.dropzone`）：
   - 支持拖拽文件到区域（`onDragOver`/`onDrop`，拖入时高亮）或点击「选择图片上传」打开文件选择框（`accept="image/jpeg,image/png,image/webp,image/gif"`，`multiple`）；
-  - 逐个文件先执行 `validateMediaFile` 客户端前置校验：空文件、非白名单 MIME、超过 10 MiB（`MEDIA_MAX_BYTES = 10 * 1024 * 1024`）在本地拒绝并列出「文件名：中文原因」，不发请求；
+  - 逐个文件先执行 `validateMediaFile` 客户端前置校验：空文件、非白名单 MIME、超过 `MEDIA_MAX_BYTES`（默认 `10 * 1024 * 1024` = 10 MiB；构建期环境变量 `NEXT_PUBLIC_MEDIA_MAX_BYTES` 可配置，`parseMediaMaxBytes` 仅接受正的十进制整数字节，空/非法/非正数回退默认 10 MiB）在本地拒绝并列出「文件名：中文原因」，不发请求；上传区提示文案按 `formatBytes(MEDIA_MAX_BYTES)` 动态展示上限；
   - 通过校验的文件调用 `uploadMediaAsset(file)`：直接 `fetch(`${API_BASE}/api/admin/v1/media/assets`, { method: 'POST', headers: { Accept, Authorization }, body: FormData })`，FormData 字段名为 `file`，**不手动设置 `Content-Type`**（由浏览器生成 multipart boundary）；
   - 成功 201 的资产并入网格（新资产在前，按 id 去重）；失败文件（400/413/500 等）在结果区逐条显示中文错误（`mapUploadError` 映射 `exceeds maximum size` → 超出大小上限、`unsupported media type`/`invalid image data` → 仅支持有效图片等，未知错误保留后端 message）；
   - 上传中禁用按钮并显示「上传中…」。
@@ -108,7 +108,7 @@ interface MediaPickerProps {
 1. 删除二次确认使用原生 `window.confirm`，未做自定义确认弹窗（与现有 admin 页面风格一致）。
 2. 品牌列表新建/详情编辑没有内联行编辑；列表「编辑」与名称链接跳转详情页。
 3. `AdminBrand` 契约无 `version` 字段，详情页展示 `id/handle/status/created_at/updated_at`；并发控制依赖后端（契约未要求乐观锁字段）。
-4. 上传大小上限前端固定为 10 MiB（与后端 `MediaMaxBytes` 默认值一致）；若部署时修改后端 `MEDIA_MAX_BYTES`，前端前置校验不会自动同步（仅影响本地提示，服务端仍会校验并返回 400，由 `mapUploadError` 映射提示）。
+4. 上传大小上限 `MEDIA_MAX_BYTES` 默认为 10 MiB（与后端 `MediaMaxBytes` 默认值一致），可通过构建期环境变量 `NEXT_PUBLIC_MEDIA_MAX_BYTES`（字节）配置；`NEXT_PUBLIC_*` 由 Next.js 在构建时内联到客户端包，修改后需重新构建（`admin/Dockerfile` 新增 `ARG NEXT_PUBLIC_MEDIA_MAX_BYTES=10485760`，`deploy/compose.yaml` 以 `${MEDIA_MAX_BYTES:-10485760}` 作为 admin build arg 传入，与 API 的 `MEDIA_MAX_BYTES` 同源）。若仅修改后端 `MEDIA_MAX_BYTES` 而未重新构建 admin，前端前置校验仍按构建时上限（服务端始终校验并返回 400，由 `mapUploadError` 映射提示，提示文案同样基于前端 `MEDIA_MAX_BYTES`）。
 5. 图片预览直接使用 `MediaAsset.url`（不可变公开 URL）；当 `MEDIA_BASE_URL` 配置为站内相对路径（默认 `/media`）时，需要部署网关把 `/media` 代理到 API，或配置为绝对 URL（`deploy/compose.yaml` 默认 `${PUBLIC_API_URL}/media`）。
 6. 创建/编辑表单的 `description` 等可选文本在创建时为空则省略字段，编辑时清空才发送空字符串；未支持多语言字段。
 7. 媒体上传逐文件串行执行，未做并发/进度条；上传失败不自动重试。
@@ -120,8 +120,8 @@ interface MediaPickerProps {
 - 单测（真实执行，非伪造）：
   - 工具：因 admin 原先没有测试 runner，且在沙箱外安装 `vitest` 的权限申请被用户拒绝，采用 Node 20 内置 `node:test` + 现有 `typescript` devDependency 编译（`admin/tsconfig.test.json` → `.test-dist/`，不新增依赖、不改 lockfile）。`admin/package.json` 新增 `"test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/brands.test.js .test-dist/tests/media.test.js"`。
   - `admin/tests/brands.test.ts`（10 个用例）：游标查询串与 `next_cursor` 规范化、`mergeBrands` 去重、草稿校验、创建 payload、PATCH 仅变更字段与空字符串清空、POST/PATCH/DELETE 请求方法/路径/鉴权/幂等头、204 空响应体、错误映射、401 清 token。
-  - `admin/tests/media.test.ts`（12 个用例）：类型白名单/空文件/大小上限前置校验、字节格式化、`mergeMediaAssets` 去重、上传错误映射、multipart FormData 字段 `file` 且不手动设 `Content-Type`、前置校验失败不发请求、401 清 token 并跳 `/login`、400 映射、列表游标与鉴权头、DELETE 204 空体、错误映射、路径参数编码。
-  - 命令与结果：`pnpm -C niceshoply/admin test` → 22 tests / 22 pass / 0 fail（exit 0）。
+  - `admin/tests/media.test.ts`（14 个用例）：类型白名单/空文件/大小上限前置校验、字节格式化、`parseMediaMaxBytes` 解析 `NEXT_PUBLIC_MEDIA_MAX_BYTES` 与回退默认 10 MiB、`NEXT_PUBLIC_MEDIA_MAX_BYTES` 环境变量在模块加载时生效（含非法值回退）、`mergeMediaAssets` 去重、上传错误映射、multipart FormData 字段 `file` 且不手动设 `Content-Type`、前置校验失败不发请求、401 清 token 并跳 `/login`、400 映射、列表游标与鉴权头、DELETE 204 空体、错误映射、路径参数编码。
+  - 命令与结果：`pnpm -C niceshoply/admin test` → 24 tests / 24 pass / 0 fail（exit 0）。
 - 构建与类型：
   - 命令：`powershell -NoProfile -ExecutionPolicy Bypass -File .agents/verify-web.ps1 -App admin -Build`（在工作区根目录执行）
   - 结果：`typecheck OK`；`next build` 编译/TypeScript/静态生成 10/10 通过；路由表包含 `/brands`、`/brands/[id]`、`/media`（以及既有 `/`、`/flags`、`/login`、`/orders`、`/orders/[id]`、`/products`、`/products/[id]`、`/settings`）；`build OK`，exit 0。

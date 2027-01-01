@@ -586,7 +586,9 @@ func validatePackageFiles(files map[string][]byte) []Issue {
 	}
 
 	// config/settings_schema.json 必需：JSON 对象，且按 theme-kit theme-settings.schema.json 校验结构
-	// （type=="object"、additionalProperties===false、properties 字段定义与 default 合法性）。
+	// （type=="object"、additionalProperties===false、properties 字段定义与 default 合法性）；
+	// schema 形状合法时再校验每个字段的 labelKey 存在于 locales/en.default.json（theme-kit Rule 8 LABELKEY_MISSING；
+	// schema 形状非法时提前返回、不做 labelKey 检查）。
 	// config/settings_data.json 可选：存在时须为 JSON 对象，并在 schema 合法时按其深度校验
 	// （字段类型/范围/HTML/URL/图片资源存在性/未知 key；image 资源按包内文件判断存在）。
 	hasAsset := func(rel string) bool {
@@ -601,6 +603,11 @@ func validatePackageFiles(files map[string][]byte) []Issue {
 	} else {
 		settingsSchema, schemaIssues = ValidateSettingsSchemaShape(schemaRaw, hasAsset)
 		issues = append(issues, schemaIssues...)
+		if len(schemaIssues) == 0 {
+			// 默认语言文件缺失/非法时 FlattenLocaleKeys 返回空集合，声明了 labelKey 的字段仍会报缺失
+			// （与 theme-kit 在 locales/en.default.json 缺失时同时报 LOCALE_MISSING 与 LABELKEY_MISSING 一致）。
+			issues = append(issues, ValidateSettingsLabelKeys(settingsSchema, FlattenLocaleKeys(files[DefaultLocalePath]), SettingsSchemaPath)...)
+		}
 	}
 	if dataRaw, ok := files["config/settings_data.json"]; ok {
 		var dataVal any

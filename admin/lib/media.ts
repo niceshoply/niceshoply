@@ -6,7 +6,23 @@ import { mergeUniquePage, normalizeNextCursor, withQuery, type PageResponse } fr
 export const MEDIA_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 export const MEDIA_ACCEPT = MEDIA_ALLOWED_TYPES.join(',');
 // 与后端 MediaMaxBytes 默认值保持一致：10 MiB。
-export const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+export const DEFAULT_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+
+// parseMediaMaxBytes 解析 NEXT_PUBLIC_MEDIA_MAX_BYTES（字节）：仅接受正的十进制整数；空/非法/非正数回退默认 10 MiB。
+export function parseMediaMaxBytes(raw: string | number | null | undefined): number {
+  if (typeof raw === 'number') {
+    return Number.isSafeInteger(raw) && raw > 0 ? raw : DEFAULT_MEDIA_MAX_BYTES;
+  }
+  if (typeof raw !== 'string') return DEFAULT_MEDIA_MAX_BYTES;
+  const trimmed = raw.trim();
+  if (!/^[0-9]+$/.test(trimmed)) return DEFAULT_MEDIA_MAX_BYTES;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) && n > 0 ? n : DEFAULT_MEDIA_MAX_BYTES;
+}
+
+// 前端媒体上传大小上限：构建期由 NEXT_PUBLIC_MEDIA_MAX_BYTES 注入（Next.js 内联到客户端包），默认 10 MiB；
+// deploy/compose.yaml 将 MEDIA_MAX_BYTES 作为 admin 构建参数传入，与后端 MediaMaxBytes 同源。
+export const MEDIA_MAX_BYTES = parseMediaMaxBytes(process.env.NEXT_PUBLIC_MEDIA_MAX_BYTES);
 
 export interface MediaAsset {
   id: string;

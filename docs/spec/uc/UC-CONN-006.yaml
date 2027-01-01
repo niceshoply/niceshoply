@@ -1,0 +1,27 @@
+id: UC-CONN-006
+title: Network Connector 失败批次退避参数可配置（NETWORK_CONNECTOR_BACKOFF_BASE_SECONDS 默认 5s、NETWORK_CONNECTOR_BACKOFF_MAX_SECONDS 默认 300s；非正/非法与 max < base 被 Validate 拒绝）
+requirement: [REQ-NICESHOPLY-056]
+system: niceshoply
+priority: P1
+preconditions:
+  - 通过 env 或 Config 字段配置失败批次指数退避的基数与上限
+given:
+  - 未设置退避 env（默认 5s / 300s）；显式合法值（如 15s / 900s、max == base）；非法值（0 / 负数 / 非整数）；max < base；仅配置 base 或仅配置 max
+when:
+  - 调用 config.Load() 与 config.Config.Validate()
+  - 调用 networkconnector app.New(d, cfg, logger) 构造 Connector 服务并计算 domain.Backoff(attempts, base, max)
+then:
+  - 默认退避基数为 5s、上限为 300s；显式正整数生效并注入 Service.BackoffBase / Service.BackoffMax
+  - 退避按 base*2^(attempts-1) 增长并封顶 max；仅配置其一时另一项回退默认（5s / 300s）；绕过 Validate 直接构造 max < base 时归一化为 max=base
+  - 显式 0 / 负数 / 非整数的退避 env、max < base（含 base 大于默认 max 且未配置 max）均被 Validate() 拒绝
+tests:
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestLoadNetworkConnectorBackoff
+    type: unit
+  - path: niceshoply/api/internal/platform/config/config_w51_test.go
+    name: TestConfigValidateBackoffStructLiteral
+    type: unit
+  - path: niceshoply/api/internal/networkconnector/app/service_w51_test.go
+    name: TestNetworkConnectorBackoffFromConfig
+    type: unit
+status: passing

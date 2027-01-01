@@ -1,4 +1,4 @@
-// Package worker 实现后台任务：超时未支付订单取消、Outbox → Webhook 投递、幂等键清理。
+// Package worker 实现后台任务：超时未支付订单取消、Outbox → Webhook 投递、通知发送与保留清理、Network Connector 同步。
 package worker
 
 import (
@@ -34,6 +34,8 @@ type Result struct {
 	Published       int
 	Deliveries      int
 	Notifications   int
+	// NotificationsCleaned 本轮保留清理删除的过期终态通知行数（DEBT-M2-005；RetentionDays<=0 时为 0）。
+	NotificationsCleaned int
 }
 
 // RunOnce 执行一轮后台任务。
@@ -65,6 +67,21 @@ func (w *Worker) RunOnce(ctx context.Context) (Result, error) {
 			return res, err
 		}
 		res.Notifications = nr.Sent + nr.Skipped + nr.Failed
+		// 通知记录保留清理（DEBT-M2-005）：与 SMTP 是否配置无关（ProcessOnce 在 Sender==nil 时跳过，但清理仍执行）；
+		// RetentionDays<=0 表示禁用清理（CleanupExpired 直接返回 0）。错误向上返回由 Worker 下一轮重试。
+		cleaned, err := w.Notifications.CleanupExpired(ctx)
+		if err != nil {
+			return res, err
+		}
+		res.NotificationsCleaned = cleaned
+		if w.Log != nil && (res.Notifications > 0 || cleaned > 0) {
+			w.Log.Info("notifications_processed",
+				"notifications_sent", nr.Sent,
+				"notifications_skipped", nr.Skipped,
+				"notifications_failed", nr.Failed,
+				"notifications_cleaned", cleaned,
+				"notification_retention_days", w.Notifications.RetentionDays)
+		}
 	}
 	// Network Connector：仅在部署启用时运行；失败只记录日志，不影响订单/支付/通知等交易相关任务。
 	if w.NetworkConnector != nil && w.NetworkConnector.Enabled {
