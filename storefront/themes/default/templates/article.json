@@ -2,6 +2,15 @@
   "template": "article",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "article": {
       "type": "article-content",
@@ -9,5 +18,5 @@
     },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "article", "footer"]
+  "order": ["announcement", "header", "article", "footer"]
 }

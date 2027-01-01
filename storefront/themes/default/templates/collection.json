@@ -2,6 +2,15 @@
   "template": "collection",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "collectionHeader": {
       "type": "collection-header",
@@ -13,9 +22,9 @@
     },
     "grid": {
       "type": "collection-product-grid",
-      "settings": { "columns": "3", "show_pagination": true }
+      "settings": { "columns": "4", "show_pagination": true }
     },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "collectionHeader", "filters", "grid", "footer"]
+  "order": ["announcement", "header", "collectionHeader", "filters", "grid", "footer"]
 }

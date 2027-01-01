@@ -503,7 +503,7 @@ describe('resolveActiveThemeBundle fetch fallback gate and cache', () => {
 
     const localHero = localPage.page.sections.find((s) => s.type === 'hero-banner');
     const remoteHero = remotePage.page.sections.find((s) => s.type === 'hero-banner');
-    expect(localHero?.settings.heading).toBe('欢迎来到 NiceShoply');
+    expect(localHero?.settings.heading).toBe('秋日精选');
     expect(remoteHero?.settings.heading).toBe('远程主题专属标题');
     expect(JSON.stringify(remotePage.page)).not.toBe(JSON.stringify(localPage.page));
   });

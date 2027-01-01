@@ -1,51 +1,21 @@
 'use client';
 // 首页/通用组件：hero-banner、featured-collections、featured-products、
 // image-with-text、rich-text、newsletter-signup。
-import { useEffect, useState } from 'react';
-import { api, money } from '@/lib/api';
+// 视觉遵循 Aurelle：全幅摄影首屏 + 衬线标题、留白商品网格、方形分类图、亚麻色图文分栏。
+import { useEffect, useState, type CSSProperties } from 'react';
+import { api } from '@/lib/api';
 import {
   selectFeaturedCollections,
   type CollectionView,
   type ProductSummaryView,
 } from '@/lib/theme/adapters';
 import {
-  EmptyHint, RichTextView, SafeLink, Section, num, str, type ThemeComponentProps,
+  ArrowIcon, EmptyHint, ProductGrid, RichTextView, SafeLink, Section, SectionHeading,
+  num, str, useThemeRuntime, type ThemeComponentProps,
 } from './shared';
 
-function ProductGrid({ products, columns }: { products: ProductSummaryView[]; columns: number }) {
-  return (
-    <div
-      className="ns-grid"
-      style={{
-        display: 'grid',
-        gap: 'var(--ns-spacing-unit, 4px)',
-        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-      }}
-    >
-      {products.map((p) => {
-        const min = p.price_range?.min;
-        const max = p.price_range?.max;
-        const price = min && max && min.amount_minor !== max.amount_minor
-          ? `${money(min)} – ${money(max)}`
-          : money(min);
-        return (
-          <a key={p.id} href={`/products/${p.id}`} className="ns-product-card card" style={{ color: 'inherit' }}>
-            <div style={{ height: 160, background: 'var(--ns-color-surface)', borderRadius: 'var(--ns-radius-medium)', marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              {p.image_url
-                ? // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.image_url} alt={p.name} style={{ maxHeight: 150, maxWidth: '100%' }} />
-                : <span className="muted">No image</span>}
-            </div>
-            <strong>{p.name}</strong>
-            <div style={{ color: 'var(--ns-color-muted)' }}>{price}</div>
-          </a>
-        );
-      })}
-    </div>
-  );
-}
-
 export function HeroBanner({ settings }: ThemeComponentProps) {
+  const ctx = useThemeRuntime();
   const heading = str(settings, 'heading');
   const sub = str(settings, 'subheading');
   const image = str(settings, 'image');
@@ -53,27 +23,31 @@ export function HeroBanner({ settings }: ThemeComponentProps) {
   const overlay = num(settings, 'overlay', 30);
   const buttonLabel = str(settings, 'button_label');
   const buttonLink = str(settings, 'button_link');
+  const zh = ctx.locale === 'zh-CN';
+  const overlayAlpha = Math.max(0, Math.min(80, overlay)) / 100;
   return (
-    <Section
-      style={{
-        borderRadius: 'var(--ns-radius-large)',
-        overflow: 'hidden',
-        background: image
-          ? `linear-gradient(rgba(0,0,0,${overlay / 100}), rgba(0,0,0,${overlay / 100})), url(${image}) center/cover`
-          : 'linear-gradient(135deg, var(--ns-color-primary), var(--ns-color-text))',
-        color: '#fff',
-        textAlign: align as 'left' | 'center' | 'right',
-        padding: '72px 32px',
-      }}
+    <section
+      className={`ns-section ns-hero au-hero align-${align}`}
+      aria-label={heading || (zh ? '精选系列' : 'Featured collections')}
+      style={{ '--au-overlay': overlayAlpha } as CSSProperties}
     >
-      <h1 style={{ fontSize: 'calc(2rem * var(--ns-typography-heading-scale))', margin: '0 0 12px' }}>{heading}</h1>
-      {sub ? <p style={{ maxWidth: 640, margin: align === 'center' ? '0 auto 20px' : '0 0 20px', whiteSpace: 'pre-line' }}>{sub}</p> : null}
-      {buttonLabel ? (
-        <SafeLink href={buttonLink} className="btn" style={{ background: '#fff', color: 'var(--ns-color-primary)' }}>
-          {buttonLabel}
-        </SafeLink>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="au-hero-img" src={image} alt="" fetchPriority="high" />
+      ) : <div className="au-hero-fallback" aria-hidden="true" />}
+      {heading || sub || buttonLabel ? (
+        <div className="au-copy">
+          {sub ? <span className="au-eyebrow">{sub}</span> : null}
+          {heading ? <h1>{heading}</h1> : null}
+          {buttonLabel ? (
+            <SafeLink href={buttonLink} className="au-cta">
+              <span>{buttonLabel}</span>
+              <ArrowIcon />
+            </SafeLink>
+          ) : null}
+        </div>
       ) : null}
-    </Section>
+    </section>
   );
 }
 
@@ -88,6 +62,7 @@ export function FeaturedProducts({ settings, ctx }: ThemeComponentProps) {
     serverItems ? serverItems.slice(0, Math.max(0, limit)) : [],
   );
   const [failed, setFailed] = useState(serverError);
+  const zh = ctx.locale === 'zh-CN';
 
   useEffect(() => {
     if (serverItems || serverError) return;
@@ -108,12 +83,15 @@ export function FeaturedProducts({ settings, ctx }: ThemeComponentProps) {
   }, [limit, collection, serverError, serverItems !== null]);
 
   const visible = serverItems ? serverItems.slice(0, Math.max(0, limit)) : items;
+  const allHref = collection ? `/collections/${encodeURIComponent(collection)}` : '/products';
 
   return (
     <Section>
-      {heading ? <h2>{heading}</h2> : null}
-      {failed ? <EmptyHint>商品暂时无法加载。</EmptyHint> : null}
-      {!failed && visible.length === 0 ? <EmptyHint>暂无精选商品。</EmptyHint> : null}
+      {heading || visible.length > 0 ? (
+        <SectionHeading title={heading} linkHref={allHref} linkLabel={zh ? '查看全部' : 'View all'} />
+      ) : null}
+      {failed ? <EmptyHint>{zh ? '商品暂时无法加载。' : 'Products are temporarily unavailable.'}</EmptyHint> : null}
+      {!failed && visible.length === 0 ? <EmptyHint>{zh ? '暂无精选商品。' : 'No featured products yet.'}</EmptyHint> : null}
       {visible.length > 0 ? <ProductGrid products={visible} columns={columns} /> : null}
     </Section>
   );
@@ -127,6 +105,7 @@ export function FeaturedCollections({ settings, ctx }: ThemeComponentProps) {
   const serverItems = Array.isArray(ctx.data.collections) ? (ctx.data.collections as CollectionView[]) : null;
   const serverError = ctx.data.collectionsError === true;
   const [clientItems, setClientItems] = useState<CollectionView[]>([]);
+  const zh = ctx.locale === 'zh-CN';
 
   useEffect(() => {
     if (serverItems || serverError) return;
@@ -143,20 +122,33 @@ export function FeaturedCollections({ settings, ctx }: ThemeComponentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverError, serverItems !== null]);
 
-  const items = serverItems ? selectFeaturedCollections(serverItems, handles, limit) : selectFeaturedCollections(clientItems, handles, limit);
+  const items = serverItems
+    ? selectFeaturedCollections(serverItems, handles, limit)
+    : selectFeaturedCollections(clientItems, handles, limit);
   if (items.length === 0) return null;
   return (
     <Section>
-      {heading ? <h2>{heading}</h2> : null}
-      <div style={{ display: 'grid', gap: 16, gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
+      <SectionHeading
+        title={heading}
+        linkHref="/collections"
+        linkLabel={zh ? '全部分类' : 'All categories'}
+      />
+      <div className="au-categories" style={{ '--ns-grid-cols': Math.max(1, Math.min(4, Math.round(columns) || 4)) } as CSSProperties}>
         {items.map((c) => (
-          <a key={c.id} href={`/collections/${encodeURIComponent(c.handle)}`} className="card" style={{ color: 'inherit' }}>
-            {c.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={c.image_url} alt={c.name} style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 8 }} />
-            ) : null}
-            <strong>{c.name}</strong>
-            {c.description ? <p className="muted">{c.description}</p> : null}
+          <a key={c.id} href={`/collections/${encodeURIComponent(c.handle)}`} className="au-category-card">
+            <span className="au-category-media">
+              {c.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.image_url} alt="" loading="lazy" />
+              ) : (
+                <span className="au-category-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>
+              )}
+              <span className="au-category-name">
+                <span>{c.name}</span>
+                <ArrowIcon />
+              </span>
+            </span>
+            {c.description ? <span className="au-category-desc">{c.description}</span> : null}
           </a>
         ))}
       </div>
@@ -172,21 +164,22 @@ export function ImageWithText({ settings }: ThemeComponentProps) {
   const buttonLabel = str(settings, 'button_label');
   const buttonLink = str(settings, 'button_link');
   return (
-    <Section>
-      <div style={{ display: 'grid', gap: 32, gridTemplateColumns: '1fr 1fr', alignItems: 'center', direction: position === 'right' ? 'rtl' : 'ltr' }}>
-        <div style={{ direction: 'ltr' }}>
+    <Section className="au-story-section">
+      <div className={`au-story${position === 'right' ? ' is-right' : ''}`}>
+        <div className="au-story-media">
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt={heading} style={{ width: '100%', borderRadius: 'var(--ns-radius-large)' }} />
-          ) : (
-            <div style={{ aspectRatio: '4/3', background: 'var(--ns-color-surface)', borderRadius: 'var(--ns-radius-large)' }} />
-          )}
+            <img src={image} alt={heading} loading="lazy" />
+          ) : <div className="au-story-placeholder" aria-hidden="true" />}
         </div>
-        <div style={{ direction: 'ltr' }}>
+        <div className="au-story-copy">
           {heading ? <h2>{heading}</h2> : null}
           <RichTextView text={content} />
           {buttonLabel ? (
-            <SafeLink href={buttonLink} className="btn" style={{ marginTop: 12 }}>{buttonLabel}</SafeLink>
+            <SafeLink href={buttonLink} className="au-link">
+              <span>{buttonLabel}</span>
+              <ArrowIcon />
+            </SafeLink>
           ) : null}
         </div>
       </div>
@@ -200,9 +193,11 @@ export function RichText({ settings }: ThemeComponentProps) {
   const align = str(settings, 'align', 'left');
   if (!heading && !content) return null;
   return (
-    <Section style={{ textAlign: align as 'left' | 'center' }}>
-      {heading ? <h2>{heading}</h2> : null}
-      <RichTextView text={content} />
+    <Section className={`au-richtext-section align-${align}`}>
+      <div className="au-richtext-inner">
+        {heading ? <h2>{heading}</h2> : null}
+        <RichTextView text={content} />
+      </div>
     </Section>
   );
 }
@@ -213,10 +208,12 @@ export function NewsletterSignup({ settings, ctx }: ThemeComponentProps) {
   const zh = ctx.locale === 'zh-CN';
   // 后端尚无订阅/邮件营销接口：不提供假提交，仅展示未开放提示（功能开放后接入真实 API）。
   return (
-    <Section style={{ background: 'var(--ns-color-surface)', borderRadius: 'var(--ns-radius-large)', textAlign: 'center', padding: '48px 24px' }}>
-      {heading ? <h2>{heading}</h2> : null}
-      {description ? <p className="muted">{description}</p> : null}
-      <p className="muted" style={{ marginTop: 12 }}>{zh ? '订阅功能暂未开放，敬请期待。' : 'Subscriptions are not open yet.'}</p>
+    <Section className="au-newsletter-section">
+      <div className="au-newsletter">
+        {heading ? <h2>{heading}</h2> : null}
+        {description ? <p className="au-newsletter-desc">{description}</p> : null}
+        <p className="au-newsletter-note">{zh ? '订阅功能暂未开放，敬请期待。' : 'Subscriptions are not open yet.'}</p>
+      </div>
     </Section>
   );
 }

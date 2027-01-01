@@ -2,20 +2,29 @@
   "template": "order-lookup",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "lookup": {
       "type": "order-lookup-form",
-      "settings": { "instructions": "输入订单号与下单邮箱查询订单状态。" }
+      "settings": { "instructions": "输入订单号与下单时使用的邮箱，即可查询订单状态与物流进度。" }
     },
     "help": {
       "type": "rich-text",
       "settings": {
         "heading": "需要帮助？",
-        "content": "如查询不到订单，请确认邮箱与下单时一致，或联系客服。",
+        "content": "如查询不到订单，请确认邮箱与下单时一致；你也可以前往 [我的订单](/orders) 查看全部订单。",
         "align": "center"
       }
     },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "lookup", "help", "footer"]
+  "order": ["announcement", "header", "lookup", "help", "footer"]
 }

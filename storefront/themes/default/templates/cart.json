@@ -2,6 +2,15 @@
   "template": "cart",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "items": {
       "type": "cart-items",
@@ -15,5 +24,5 @@
     "recommendations": { "type": "product-recommendations", "settings": { "heading": "你可能还喜欢", "limit": 4 } },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "items", "summary", "checkout", "recommendations", "footer"]
+  "order": ["announcement", "header", "items", "summary", "checkout", "recommendations", "footer"]
 }

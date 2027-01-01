@@ -16,8 +16,6 @@ import { recordRenderError } from '@/lib/theme/render';
 import { componentRegistry } from '@/lib/theme/registry';
 import { ThemeRuntimeReactContext, type ThemeComponentProps } from './v2/shared';
 
-const CHROME_TYPES = new Set(['announcement-bar', 'header', 'footer']);
-
 export interface ThemeRendererProps {
   page: ResolvedPage;
   locale?: string;
@@ -124,19 +122,11 @@ export function ThemeRenderer({ page, locale = 'en', tokens, ctx, onError }: The
             </div>
           }
         >
-          {page.sections.map((section) => {
-            const node = <SectionNode key={section.key} section={section} ctx={runtimeCtx} onError={onError} />;
-            if (CHROME_TYPES.has(section.type)) return node;
-            return (
-              <div
-                key={section.key}
-                className="ns-container"
-                style={{ maxWidth: 'var(--ns-layout-page-width)', margin: '0 auto', padding: '0 24px' }}
-              >
-                {node}
-              </div>
-            );
-          })}
+          {/* 各组件自带 .ns-section 留白/宽度（由主题 CSS 的 --au-gutter 与 --ns-layout-page-width 控制），
+              这里不再包一层固定宽容器，首屏、公告条、页脚与内容区块可各自全宽铺开（Aurelle 版式）。 */}
+          {page.sections.map((section) => (
+            <SectionNode key={section.key} section={section} ctx={runtimeCtx} onError={onError} />
+          ))}
         </RenderErrorBoundary>
       </div>
     </ThemeRuntimeReactContext.Provider>

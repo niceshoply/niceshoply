@@ -2,10 +2,20 @@
   "template": "search",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
-    "searchForm": { "type": "search-form", "settings": { "placeholder": "搜索商品" } },
-    "results": { "type": "search-results", "settings": { "columns": "3" } },
+    "searchForm": { "type": "search-form", "settings": { "placeholder": "搜索商品名称、颜色或材质" } },
+    "filters": { "type": "collection-filters", "settings": { "style": "sidebar", "show_count": false } },
+    "results": { "type": "search-results", "settings": { "columns": "4" } },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "searchForm", "results", "footer"]
+  "order": ["announcement", "header", "searchForm", "filters", "results", "footer"]
 }

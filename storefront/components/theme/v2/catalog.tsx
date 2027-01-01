@@ -4,9 +4,11 @@
 // 路由页服务端已装配 ctx.data（products/nextCursor/collection/collections/searchResults 等）；
 // 组件在缺少服务端数据时仍保留浏览器端 API 回退（首页局部使用/独立组件渲染）。
 import { useEffect, useState } from 'react';
-import { api, money } from '@/lib/api';
+import { api } from '@/lib/api';
 import type { CollectionView, ProductSummaryView } from '@/lib/theme/adapters';
-import { EmptyHint, Section, bool, str, type ThemeComponentProps } from './shared';
+import {
+  ArrowIcon, EmptyHint, ProductGrid, Section, bool, str, type ThemeComponentProps,
+} from './shared';
 
 function searchParam(ctx: ThemeComponentProps['ctx'], key: string): string {
   const v = ctx.searchParams[key];
@@ -34,6 +36,19 @@ function catalogQuery(handle: string, ctx: ThemeComponentProps['ctx'], cursor: s
   }
   if (cursor) params.set('cursor', cursor);
   return params;
+}
+
+function Breadcrumb({ items }: { items: { href?: string; label: string }[] }) {
+  return (
+    <nav className="au-crumb" aria-label="面包屑">
+      {items.map((it, i) => (
+        <span key={`${it.label}-${i}`} className="au-crumb-item">
+          {i > 0 ? <span className="au-crumb-sep" aria-hidden="true">/</span> : null}
+          {it.href ? <a href={it.href}>{it.label}</a> : <span aria-current="page">{it.label}</span>}
+        </span>
+      ))}
+    </nav>
+  );
 }
 
 export function CollectionHeader({ settings, ctx }: ThemeComponentProps) {
@@ -64,32 +79,43 @@ export function CollectionHeader({ settings, ctx }: ThemeComponentProps) {
 
   if (!handle && serverCollections) {
     return (
-      <Section>
-        <h1 style={{ marginBottom: 4 }}>{zh ? '全部分类' : 'All collections'}</h1>
+      <Section className="au-collection-header">
+        <Breadcrumb items={[{ href: '/', label: zh ? '首页' : 'Home' }, { label: zh ? '全部分类' : 'All collections' }]} />
+        <h1 className="au-page-title">{zh ? '全部分类' : 'All collections'}</h1>
         {showDescription ? (
-          <p className="muted">{zh ? '按分类浏览全部商品。' : 'Browse products by collection.'}</p>
+          <p className="au-page-lede">{zh ? '按分类浏览全部商品。' : 'Browse products by collection.'}</p>
         ) : null}
         {serverCollections.length === 0 ? <EmptyHint>{zh ? '暂无分类。' : 'No collections yet.'}</EmptyHint> : null}
-        <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', marginTop: 16 }}>
-          {serverCollections.map((c) => (
-            <a key={c.id} href={`/collections/${encodeURIComponent(c.handle)}`} className="card" style={{ color: 'inherit' }}>
-              {showImage && c.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.image_url} alt={c.name} style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 8 }} />
-              ) : null}
-              <strong>{c.name}</strong>
-              {showDescription && c.description ? <p className="muted">{c.description}</p> : null}
-            </a>
-          ))}
-        </div>
+        {serverCollections.length > 0 ? (
+          <div className="au-categories">
+            {serverCollections.map((c) => (
+              <a key={c.id} href={`/collections/${encodeURIComponent(c.handle)}`} className="au-category-card">
+                <span className="au-category-media">
+                  {showImage && c.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.image_url} alt="" loading="lazy" />
+                  ) : (
+                    <span className="au-category-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>
+                  )}
+                  <span className="au-category-name">
+                    <span>{c.name}</span>
+                    <ArrowIcon />
+                  </span>
+                </span>
+                {showDescription && c.description ? <span className="au-category-desc">{c.description}</span> : null}
+              </a>
+            ))}
+          </div>
+        ) : null}
       </Section>
     );
   }
 
   if (!handle) {
     return (
-      <Section>
-        <h1 style={{ marginBottom: 4 }}>{zh ? '全部商品' : 'All products'}</h1>
+      <Section className="au-collection-header">
+        <Breadcrumb items={[{ href: '/', label: zh ? '首页' : 'Home' }, { label: zh ? '全部商品' : 'All products' }]} />
+        <h1 className="au-page-title">{zh ? '全部商品' : 'All products'}</h1>
         {collectionMissing ? <p className="error">{zh ? '该分类不存在或已下线。' : 'Collection not found.'}</p> : null}
       </Section>
     );
@@ -97,13 +123,22 @@ export function CollectionHeader({ settings, ctx }: ThemeComponentProps) {
 
   const current = serverCollection ?? col;
   return (
-    <Section>
+    <Section className="au-collection-header">
+      <Breadcrumb
+        items={[
+          { href: '/', label: zh ? '首页' : 'Home' },
+          { href: '/products', label: zh ? '全部商品' : 'Shop' },
+          { label: current?.name ?? handle },
+        ]}
+      />
       {showImage && current?.image_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={current.image_url} alt={current.name ?? ''} style={{ width: '100%', maxHeight: 240, objectFit: 'cover', borderRadius: 'var(--ns-radius-large)' }} />
+        <div className="au-collection-banner">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={current.image_url} alt={current.name ?? ''} />
+        </div>
       ) : null}
-      <h1 style={{ marginBottom: 4 }}>{current?.name ?? handle}</h1>
-      {showDescription && current?.description ? <p className="muted">{current.description}</p> : null}
+      <h1 className="au-page-title">{current?.name ?? handle}</h1>
+      {showDescription && current?.description ? <p className="au-page-lede">{current.description}</p> : null}
       {collectionError ? <p className="muted">{zh ? '分类信息暂时无法加载。' : 'Collection details are temporarily unavailable.'}</p> : null}
       {collectionMissing ? <p className="error">{zh ? '该分类不存在或已下线。' : 'Collection not found.'}</p> : null}
     </Section>
@@ -123,36 +158,41 @@ export function CollectionFilters({ settings, ctx }: ThemeComponentProps) {
   const currentSort = searchParam(ctx, 'sort') || 'newest';
   const minPrice = searchParam(ctx, 'min_price');
   const maxPrice = searchParam(ctx, 'max_price');
+  const hasFilter = currentSort !== 'newest' || Boolean(minPrice) || Boolean(maxPrice);
+  const clearHref = queryCollection && !ctx.params.handle
+    ? `${routePath}?collection=${encodeURIComponent(queryCollection)}`
+    : routePath;
 
   return (
-    <aside
-      className="ns-collection-filters"
-      data-style={style}
-      style={{
-        border: '1px solid var(--ns-color-border)', borderRadius: 'var(--ns-radius-medium)',
-        padding: 16, minWidth: 200, alignSelf: 'flex-start',
-      }}
-    >
-      <h3 style={{ marginTop: 0 }}>{zh ? '筛选' : 'Filters'}</h3>
-      <form method="get" action={routePath} style={{ display: 'grid', gap: 8 }}>
+    <aside className="ns-collection-filters au-filters" data-style={style} aria-label={zh ? '筛选与排序' : 'Filters'}>
+      <form method="get" action={routePath} className="au-filter-form">
         {queryCollection && !ctx.params.handle ? (
           <input type="hidden" name="collection" value={queryCollection} />
         ) : null}
-        <label htmlFor="ns-filter-sort">{zh ? '排序' : 'Sort'}</label>
-        <select id="ns-filter-sort" name="sort" defaultValue={currentSort}>
-          <option value="newest">{zh ? '最新' : 'Newest'}</option>
-          <option value="price_asc">{zh ? '价格从低到高' : 'Price: low to high'}</option>
-          <option value="price_desc">{zh ? '价格从高到低' : 'Price: high to low'}</option>
-          <option value="name_asc">{zh ? '名称升序' : 'Name A–Z'}</option>
-        </select>
-        <label htmlFor="ns-filter-min">{zh ? '最低价（分）' : 'Min price (minor units)'}</label>
-        <input id="ns-filter-min" type="number" name="min_price" min={0} step={1} defaultValue={minPrice} />
-        <label htmlFor="ns-filter-max">{zh ? '最高价（分）' : 'Max price (minor units)'}</label>
-        <input id="ns-filter-max" type="number" name="max_price" min={0} step={1} defaultValue={maxPrice} />
-        <button type="submit" className="secondary">{zh ? '应用筛选' : 'Apply filters'}</button>
+        <div className="au-field">
+          <label htmlFor="ns-filter-sort">{zh ? '排序' : 'Sort'}</label>
+          <select id="ns-filter-sort" name="sort" defaultValue={currentSort}>
+            <option value="newest">{zh ? '最新' : 'Newest'}</option>
+            <option value="price_asc">{zh ? '价格从低到高' : 'Price: low to high'}</option>
+            <option value="price_desc">{zh ? '价格从高到低' : 'Price: high to low'}</option>
+            <option value="name_asc">{zh ? '名称升序' : 'Name A–Z'}</option>
+          </select>
+        </div>
+        <div className="au-field">
+          <label htmlFor="ns-filter-min">{zh ? '最低价（分）' : 'Min price (minor units)'}</label>
+          <input id="ns-filter-min" type="number" name="min_price" min={0} step={1} defaultValue={minPrice} placeholder="0" />
+        </div>
+        <div className="au-field">
+          <label htmlFor="ns-filter-max">{zh ? '最高价（分）' : 'Max price (minor units)'}</label>
+          <input id="ns-filter-max" type="number" name="max_price" min={0} step={1} defaultValue={maxPrice} placeholder={zh ? '不限' : 'Any'} />
+        </div>
+        <div className="au-filter-actions">
+          <button type="submit" className="au-solid-btn">{zh ? '应用筛选' : 'Apply filters'}</button>
+          {hasFilter ? <a href={clearHref} className="au-link-btn">{zh ? '清除筛选' : 'Clear'}</a> : null}
+        </div>
       </form>
       {showCount ? (
-        <p className="muted" style={{ marginTop: 12 }}>
+        <p className="muted au-filters-note">
           {zh ? '商品数量以列表接口为准' : 'Product counts follow the catalog API.'}
         </p>
       ) : null}
@@ -160,38 +200,11 @@ export function CollectionFilters({ settings, ctx }: ThemeComponentProps) {
   );
 }
 
-// 与首页商品网格一致：多规格价格不同时展示区间，单一价格直接展示金额。
-function priceLabel(p: ProductSummaryView): string {
-  const min = p.price_range?.min;
-  const max = p.price_range?.max;
-  if (!min) return '';
-  if (max && min.amount_minor !== max.amount_minor) return `${money(min)} – ${money(max)}`;
-  return money(min);
-}
-
-function ProductGrid({ items, columns }: { items: ProductSummaryView[]; columns: number }) {
-  return (
-    <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
-      {items.map((p) => (
-        <a key={p.id} href={`/products/${p.id}`} className="card" style={{ color: 'inherit' }}>
-          <div style={{ height: 140, background: 'var(--ns-color-surface)', borderRadius: 8, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {p.image_url
-              ? // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.image_url} alt={p.name} style={{ maxHeight: 120, maxWidth: '100%' }} />
-              : <span className="muted">No image</span>}
-          </div>
-          <strong>{p.name}</strong>
-          <div>{priceLabel(p)}</div>
-        </a>
-      ))}
-    </div>
-  );
-}
-
 export function CollectionProductGrid({ settings, ctx }: ThemeComponentProps) {
   const columns = Number(str(settings, 'columns', '3')) || 3;
   const showPagination = bool(settings, 'show_pagination', true);
   const handle = useCollectionHandle(ctx);
+  const zh = ctx.locale === 'zh-CN';
   const serverItems = Array.isArray(ctx.data.products) ? (ctx.data.products as ProductSummaryView[]) : null;
   const serverCursor = typeof ctx.data.nextCursor === 'string' ? ctx.data.nextCursor : '';
   const serverError = ctx.data.productsError === true
@@ -224,13 +237,15 @@ export function CollectionProductGrid({ settings, ctx }: ThemeComponentProps) {
   }, [handle]);
 
   return (
-    <Section>
+    <Section className="au-plp-grid-section">
       {error ? <p className="error">{error}</p> : null}
-      {!error && items.length === 0 ? <EmptyHint>该分类下暂无商品。</EmptyHint> : null}
-      <ProductGrid items={items} columns={columns} />
+      {!error && items.length === 0 ? <EmptyHint>{zh ? '该分类下暂无商品。' : 'No products in this collection yet.'}</EmptyHint> : null}
+      {items.length > 0 ? <ProductGrid products={items} columns={columns} /> : null}
       {showPagination && cursor ? (
-        <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <button className="secondary" onClick={() => load(true)}>加载更多</button>
+        <div className="au-loadmore">
+          <button type="button" className="au-outline-btn" onClick={() => load(true)}>
+            {zh ? '加载更多' : 'Load more'}
+          </button>
         </div>
       ) : null}
     </Section>
@@ -238,13 +253,23 @@ export function CollectionProductGrid({ settings, ctx }: ThemeComponentProps) {
 }
 
 export function SearchForm({ settings, ctx }: ThemeComponentProps) {
-  const placeholder = str(settings, 'placeholder', 'Search');
+  const placeholder = str(settings, 'placeholder', '搜索商品');
   const q = searchParam(ctx, 'q');
+  const zh = ctx.locale === 'zh-CN';
   return (
-    <Section>
-      <form action="/search" method="get" className="row">
-        <input type="search" name="q" defaultValue={q} placeholder={placeholder} style={{ minWidth: 280 }} />
-        <button type="submit">搜索</button>
+    <Section className="au-search-section">
+      <Breadcrumb items={[{ href: '/', label: zh ? '首页' : 'Home' }, { label: zh ? '搜索' : 'Search' }]} />
+      <h1 className="au-page-title">{zh ? '搜索' : 'Search'}</h1>
+      <form action="/search" method="get" className="au-find" role="search">
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          required
+        />
+        <button type="submit" className="au-solid-btn">{zh ? '搜索' : 'Search'}</button>
       </form>
     </Section>
   );
@@ -253,6 +278,7 @@ export function SearchForm({ settings, ctx }: ThemeComponentProps) {
 export function SearchResults({ settings, ctx }: ThemeComponentProps) {
   const columns = Number(str(settings, 'columns', '3')) || 3;
   const q = searchParam(ctx, 'q').trim();
+  const zh = ctx.locale === 'zh-CN';
   const serverResults = Array.isArray(ctx.data.searchResults) ? (ctx.data.searchResults as ProductSummaryView[]) : null;
   const serverError = ctx.data.searchError === true;
   const [items, setItems] = useState<ProductSummaryView[]>(serverResults ?? []);
@@ -291,12 +317,21 @@ export function SearchResults({ settings, ctx }: ThemeComponentProps) {
   }, [q, serverError, serverResults !== null]);
 
   return (
-    <Section>
-      {q ? <h2>“{q}” 的搜索结果</h2> : null}
-      {!q ? <EmptyHint>输入关键词搜索商品。</EmptyHint> : null}
+    <Section className="au-search-results">
+      {q ? (
+        <div className="au-results-head">
+          <h2 className="au-results-title">
+            {zh ? <>“{q}” 的搜索结果</> : <>Results for “{q}”</>}
+          </h2>
+          {!error && searched ? (
+            <span className="muted">{zh ? `共 ${items.length} 件商品` : `${items.length} products`}</span>
+          ) : null}
+        </div>
+      ) : null}
+      {!q ? <EmptyHint>{zh ? '输入关键词搜索商品。' : 'Enter a keyword to search products.'}</EmptyHint> : null}
       {error ? <p className="error">{error}</p> : null}
-      {!error && searched && items.length === 0 ? <EmptyHint>没有找到匹配商品。</EmptyHint> : null}
-      <ProductGrid items={items} columns={columns} />
+      {!error && searched && items.length === 0 ? <EmptyHint>{zh ? '没有找到匹配商品。' : 'No matching products found.'}</EmptyHint> : null}
+      {items.length > 0 ? <ProductGrid products={items} columns={columns} /> : null}
     </Section>
   );
 }

@@ -2,6 +2,15 @@
   "template": "product",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "main": {
       "type": "product-detail",
@@ -13,19 +22,27 @@
       },
       "blocks": {
         "price": { "type": "product-price", "settings": { "show_compare_at_price": true } },
-        "variants": { "type": "product-variant-picker", "settings": { "style": "buttons" } },
+        "variants": { "type": "product-variant-picker", "settings": { "style": "dropdown" } },
         "buy": { "type": "product-buy-button", "settings": { "show_quantity": true, "show_dynamic_checkout": false } },
         "description": { "type": "product-description", "settings": { "heading": "商品描述" } },
-        "attributes": { "type": "product-attributes", "settings": { "heading": "规格参数", "show_long_text": true } },
+        "attributes": { "type": "product-attributes", "settings": { "heading": "细节与材质", "show_long_text": true } },
         "share": { "type": "product-share", "settings": { "show_copy_link": true } }
       },
       "blockOrder": ["price", "variants", "buy", "description", "attributes", "share"]
     },
     "recommendations": {
       "type": "product-recommendations",
-      "settings": { "heading": "猜你喜欢", "limit": 4 }
+      "settings": { "heading": "你可能还喜欢", "limit": 4 }
+    },
+    "service": {
+      "type": "rich-text",
+      "settings": {
+        "heading": "配送与退换",
+        "content": "单笔订单满 $150 即可享受免费配送；30 天内支持无忧退换。\n如有疑问，可前往 [订单查询](/orders/lookup) 或 [品牌杂志](/blog) 了解更多。",
+        "align": "left"
+      }
     },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "main", "recommendations", "footer"]
+  "order": ["announcement", "header", "main", "recommendations", "service", "footer"]
 }

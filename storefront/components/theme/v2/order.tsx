@@ -1,7 +1,8 @@
 'use client';
 // 订单组件：order-lookup-form（公开查询：订单号 + 邮箱，由核心接口校验）
 // 与 order-status（展示订单状态；/orders/[id] 由客户端适配层携带登录凭据取数并注入）。
-import { useState } from 'react';
+// 视觉遵循 Aurelle：方形表单控件、衬线标题与细分隔线。
+import { useState, type FormEvent } from 'react';
 import { api, money } from '@/lib/api';
 import { getTokens } from '@/lib/session';
 import { OrderStatusBadge } from '@/components/theme/OrderStatusBadge';
@@ -39,7 +40,7 @@ export function OrderLookupForm({ settings, ctx }: ThemeComponentProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setResult(null);
@@ -60,34 +61,39 @@ export function OrderLookupForm({ settings, ctx }: ThemeComponentProps) {
   }
 
   return (
-    <Section>
-      <div className="card" style={{ maxWidth: 560 }}>
-        <h1>{zh ? '订单查询' : 'Order lookup'}</h1>
-        <p className="muted">{instructions}</p>
-        <form onSubmit={submit}>
-          <label>{zh ? '订单号' : 'Order number'}</label>
-          <input
-            value={orderNumber}
-            onChange={(e) => setOrderNumber(e.target.value)}
-            placeholder="ORD-YYYYMMDD-NNNN"
-            required
-            style={{ width: '100%' }}
-          />
-          <label>{zh ? '下单邮箱' : 'Email'}</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{ width: '100%' }}
-          />
-          <div style={{ marginTop: 12 }}>
-            <button type="submit" disabled={busy}>{zh ? '查询' : 'Lookup'}</button>
+    <Section className="au-order-section">
+      <div className="au-panel au-lookup">
+        <span className="au-eyebrow">{zh ? '订单服务' : 'Client care'}</span>
+        <h1 className="au-page-title">{zh ? '订单查询' : 'Order lookup'}</h1>
+        <p className="au-page-lede">{instructions}</p>
+        <form onSubmit={submit} className="au-form">
+          <div className="au-field-block">
+            <label htmlFor="ns-lookup-order">{zh ? '订单号' : 'Order number'}</label>
+            <input
+              id="ns-lookup-order"
+              value={orderNumber}
+              onChange={(e) => setOrderNumber(e.target.value)}
+              placeholder="ORD-YYYYMMDD-NNNN"
+              required
+            />
           </div>
+          <div className="au-field-block">
+            <label htmlFor="ns-lookup-email">{zh ? '下单邮箱' : 'Email'}</label>
+            <input
+              id="ns-lookup-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+          <button type="submit" className="au-solid-btn" disabled={busy}>
+            {zh ? '查询' : 'Lookup'}
+          </button>
         </form>
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
         {result ? (
-          <div style={{ marginTop: 16 }}>
+          <div className="au-lookup-result">
             <p><strong>{result.order_number}</strong></p>
             <div className="row">
               <OrderStatusBadge value={result.status} />
@@ -126,10 +132,10 @@ export function OrderStatus({ settings, ctx }: ThemeComponentProps) {
   if (state.error) {
     const needLogin = state.error.includes('登录') || state.error.includes('401');
     return (
-      <Section>
-        <div className="card">
+      <Section className="au-order-section">
+        <div className="au-panel">
           <p className="error">{state.error}</p>
-          {needLogin ? <a href="/login">前往登录</a> : null}
+          {needLogin ? <a href="/login" className="au-solid-btn">前往登录</a> : null}
         </div>
       </Section>
     );
@@ -173,39 +179,42 @@ export function OrderStatus({ settings, ctx }: ThemeComponentProps) {
   }
 
   return (
-    <Section>
-      <div className="card">
-        <h1 style={{ marginTop: 0 }}>{order.order_number}</h1>
-        <div className="row">
+    <Section className="au-order-section">
+      <div className="au-panel au-order">
+        <span className="au-eyebrow">我的订单</span>
+        <h1 className="au-page-title">{order.order_number}</h1>
+        <div className="row au-order-badges">
           <OrderStatusBadge value={order.status} />
           <OrderStatusBadge value={order.payment_status} />
           {order.fulfillment_status ? <OrderStatusBadge value={order.fulfillment_status} /> : null}
           {order.refund_status ? <OrderStatusBadge value={order.refund_status} /> : null}
-          <span>{money(order.grand_total)}</span>
+          <span className="au-order-total">{money(order.grand_total)}</span>
         </div>
-        {message ? <p className="ok">{message}</p> : null}
+        {message ? <p className="ok" role="status">{message}</p> : null}
         {showItems && order.items.length > 0 ? (
-          <table style={{ marginTop: 16 }}>
-            <thead>
-              <tr><th>商品</th><th>选项</th><th>单价</th><th>数量</th></tr>
-            </thead>
-            <tbody>
-              {order.items.map((it) => (
-                <tr key={it.id}>
-                  <td>
-                    {it.product_name}
-                    {it.sku_code ? <div className="muted">{it.sku_code}</div> : null}
-                  </td>
-                  <td>{it.options.map((o) => `${o.option_name}: ${o.value}`).join('；')}</td>
-                  <td>{it.unit_price ? money(it.unit_price) : ''}</td>
-                  <td>{it.quantity}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="au-table-wrap">
+            <table className="au-spec-table au-order-table">
+              <thead>
+                <tr><th>商品</th><th>选项</th><th>单价</th><th>数量</th></tr>
+              </thead>
+              <tbody>
+                {order.items.map((it) => (
+                  <tr key={it.id}>
+                    <td>
+                      {it.product_name}
+                      {it.sku_code ? <div className="muted">{it.sku_code}</div> : null}
+                    </td>
+                    <td>{it.options.map((o) => `${o.option_name}: ${o.value}`).join('；')}</td>
+                    <td>{it.unit_price ? money(it.unit_price) : ''}</td>
+                    <td>{it.quantity}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
         {order.subtotal || order.grand_total ? (
-          <p style={{ textAlign: 'right', marginTop: 12 }}>
+          <p className="au-order-totals">
             {order.subtotal ? <span>商品小计 {money(order.subtotal)} · </span> : null}
             {order.shipping_total ? <span>运费 {money(order.shipping_total)} · </span> : null}
             {order.tax_total ? <span>税费 {money(order.tax_total)} · </span> : null}
@@ -214,7 +223,7 @@ export function OrderStatus({ settings, ctx }: ThemeComponentProps) {
           </p>
         ) : null}
         {showShipping && (order.shipping || order.shipments.length > 0) ? (
-          <div style={{ marginTop: 12 }}>
+          <div className="au-order-shipping">
             {order.shipping?.address ? (
               <p className="muted">收货地址：{order.shipping.address}</p>
             ) : null}
@@ -230,15 +239,15 @@ export function OrderStatus({ settings, ctx }: ThemeComponentProps) {
           </div>
         ) : null}
         {actions ? (
-          <div className="row" style={{ marginTop: 12 }}>
+          <div className="row au-order-actions">
             {order.status === 'pending_payment' ? (
               <>
-                <button onClick={() => runAction('pay')} disabled={busy}>创建/复用沙箱支付</button>
-                <button className="secondary" onClick={() => runAction('cancel')} disabled={busy}>取消订单</button>
+                <button type="button" className="au-solid-btn" onClick={() => runAction('pay')} disabled={busy}>创建/复用沙箱支付</button>
+                <button type="button" className="au-outline-btn" onClick={() => runAction('cancel')} disabled={busy}>取消订单</button>
               </>
             ) : null}
             {order.status === 'fulfilled' ? (
-              <button onClick={() => runAction('confirm')} disabled={busy}>确认收货</button>
+              <button type="button" className="au-solid-btn" onClick={() => runAction('confirm')} disabled={busy}>确认收货</button>
             ) : null}
           </div>
         ) : null}

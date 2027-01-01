@@ -2,41 +2,72 @@
   "template": "index",
   "version": "1",
   "sections": {
-    "announcement": { "type": "announcement-bar", "settings": { "text": "", "link": "" } },
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "hero": {
       "type": "hero-banner",
       "settings": {
-        "heading": "欢迎来到 NiceShoply",
-        "subheading": "模块化电商内核 · 受限 DSL 主题运行时",
-        "image": "",
-        "button_label": "浏览全部商品",
+        "heading": "秋日精选",
+        "subheading": "新季系列 · 以简约剪裁迎接凉意",
+        "image": "/theme-assets/images/hero.webp",
+        "button_label": "立即选购",
         "button_link": "/products",
-        "align": "center",
+        "align": "left",
         "overlay": 30
       }
     },
     "featured": {
       "type": "featured-products",
-      "settings": { "heading": "精选商品", "limit": 8, "columns": "4" }
+      "settings": { "heading": "新品上市", "limit": 8, "columns": "4" }
     },
     "collections": {
       "type": "featured-collections",
-      "settings": { "heading": "精选分类", "limit": 4, "columns": "4", "collections": [] }
+      "settings": { "heading": "按类别选购", "limit": 4, "columns": "4", "collections": [] }
     },
-    "intro": {
+    "story": {
+      "type": "image-with-text",
+      "settings": {
+        "heading": "我们的故事",
+        "content": "我们围绕你每天都会伸手拿起的那几件单品来设计：一件柔软的针织衫、一件会随着时间越发好看的夹克、一条可以从白天穿到夜晚的连衣裙。",
+        "image": "/theme-assets/images/knit.webp",
+        "image_position": "left",
+        "button_label": "探索系列",
+        "button_link": "/products"
+      }
+    },
+    "values": {
       "type": "rich-text",
       "settings": {
-        "heading": "关于 NiceShoply",
-        "content": "主题即数据：JSON 模板、白名单组件与设计 Token，**不执行任意脚本**。",
+        "heading": "品牌理念",
+        "content": "Aurelle 相信，**少而精**的衣橱更经得起时间。我们只选用天然面料与可追溯的供应商，以克制的剪裁回应当下的生活。",
         "align": "center"
       }
     },
+    "journal": {
+      "type": "blog-posts",
+      "settings": { "limit": 3, "columns": "3", "show_excerpt": true }
+    },
     "newsletter": {
       "type": "newsletter-signup",
-      "settings": { "heading": "订阅更新", "description": "获取新品与功能动态。", "button_label": "订阅" }
+      "settings": {
+        "heading": "订阅 Aurelle 通讯",
+        "description": "第一时间获取新品发布、限量系列与品牌故事。",
+        "button_label": "订阅"
+      }
+    },
+    "appSlot": {
+      "type": "app-block",
+      "settings": { "appBlockId": "com.niceshoply.extensions:home-highlight" }
     },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["announcement", "header", "hero", "featured", "collections", "intro", "newsletter", "footer"]
+  "order": ["announcement", "header", "hero", "featured", "collections", "story", "values", "journal", "newsletter", "appSlot", "footer"]
 }

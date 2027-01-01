@@ -1,10 +1,10 @@
 {
-  "announcement_text": "",
-  "announcement_link": "",
+  "announcement_text": "订单满 $150 免费配送 · 30 天无忧退换",
+  "announcement_link": "/products",
   "header_logo": "/theme-assets/logo.svg",
   "header_show_search": true,
   "header_show_cart": true,
   "header_sticky": true,
-  "footer_text": "NiceShoply — 模块化电商内核默认主题。",
+  "footer_text": "Aurelle — 以简约剪裁与天然面料，陪伴每一个日常。",
   "footer_show_payment_icons": false
 }

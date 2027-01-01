@@ -2,16 +2,14 @@ import type { ReactNode } from 'react';
 import { SiteHeader } from '@/components/SiteHeader';
 import { Footer } from '@/components/theme/Footer';
 
-// 旧版硬编码页面（cart/checkout/orders/login/products 等）继续使用原有站点头尾，
-// 保持 M2-02 v0.1 不回归；这些页面将在后续模板接入波次迁移到 ThemeRenderer。
+// 旧版硬编码页面（checkout / login / orders 等锁定交易与认证页）继续使用旧版核心实现，
+// 通过 SiteHeader/Footer 与 Aurelle 主题页头页脚保持同一视觉；主题化页面走 ThemeRenderer。
 export default function LegacyLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <SiteHeader />
-      <main>{children}</main>
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '0 24px 24px' }}>
-        <Footer />
-      </div>
+      <main className="legacy-main">{children}</main>
+      <Footer />
     </>
   );
 }

@@ -12,14 +12,18 @@ export function NotFound({ settings, ctx }: ThemeComponentProps) {
   const zh = ctx.locale === 'zh-CN';
   const buttonLabel = zh && rawButtonLabel === 'Back to home' ? '返回首页' : rawButtonLabel;
   return (
-    <Section style={{ textAlign: 'center', padding: '72px 24px' }}>
-      <h1 style={{ fontSize: 'calc(2.4rem * var(--ns-typography-heading-scale))' }}>
-        {zh && heading === 'Page not found' ? '页面不存在' : heading}
-      </h1>
-      {message ? <p className="muted">{message}</p> : (
-        <p className="muted">{zh ? '你访问的页面不存在或已被移动。' : 'The page you requested does not exist.'}</p>
+    <Section className="au-notfound">
+      <span className="au-notfound-code" aria-hidden="true">404</span>
+      <h1>{zh && heading === 'Page not found' ? '页面不存在' : heading}</h1>
+      {message ? <p className="au-notfound-msg">{message}</p> : (
+        <p className="au-notfound-msg">{zh ? '你访问的页面不存在或已被移动。' : 'The page you requested does not exist.'}</p>
       )}
-      <SafeLink href={buttonLink} className="btn" style={{ marginTop: 12 }}>{buttonLabel}</SafeLink>
+      <SafeLink href={buttonLink} className="au-solid-btn">{buttonLabel}</SafeLink>
+      <div className="au-notfound-links">
+        <a href="/products">{zh ? '浏览全部商品 →' : 'Shop all →'}</a>
+        <a href="/blog">{zh ? '品牌杂志 →' : 'Journal →'}</a>
+        <a href="/orders/lookup">{zh ? '订单查询 →' : 'Order lookup →'}</a>
+      </div>
     </Section>
   );
 }
@@ -46,7 +50,7 @@ export function AppBlock({ settings, ctx }: ThemeComponentProps) {
   if (!safe) return null;
 
   return (
-    <div className="ns-app-block" data-app-block={appBlockId}>
+    <div className="ns-app-block au-app-block" data-app-block={appBlockId}>
       <iframe
         title={appBlockId}
         src={entry}

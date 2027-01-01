@@ -9,7 +9,7 @@
       "label": "站点头部 Logo",
       "info": "头部 Logo 图片路径（例如 /theme-assets/logo.svg）。"
     },
-    "header_show_search": { "label": "头部显示搜索框" },
+    "header_show_search": { "label": "头部显示搜索入口" },
     "header_show_cart": { "label": "头部显示购物车入口" },
     "header_sticky": { "label": "头部吸顶" },
     "footer_text": { "label": "页脚文案" },

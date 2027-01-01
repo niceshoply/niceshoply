@@ -4,13 +4,13 @@
   "properties": {
     "announcement_text": {
       "type": "text",
-      "default": "",
+      "default": "订单满 $150 免费配送 · 30 天无忧退换",
       "labelKey": "schema.announcement_text.label",
       "info": "Shown in the top announcement bar; plain text only."
     },
     "announcement_link": {
       "type": "url",
-      "default": "",
+      "default": "/products",
       "labelKey": "schema.announcement_link.label"
     },
     "header_logo": {
@@ -36,7 +36,7 @@
     },
     "footer_text": {
       "type": "textarea",
-      "default": "NiceShoply — modular commerce core.",
+      "default": "Aurelle — 以简约剪裁与天然面料，陪伴每一个日常。",
       "labelKey": "schema.footer_text.label"
     },
     "footer_show_payment_icons": {

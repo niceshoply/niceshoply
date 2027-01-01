@@ -340,3 +340,13 @@ pnpm -C storefront build
 
 - `tests/theme-remote.test.ts`（21 例，`// spec: UC-THEME-019`）：ActiveTheme 映射字段、locale 键归一化、settings_data 合并与未知键拒绝、200 正常解析、404/503/网络错误/超时回退、锁定模板/未知组件/禁止扩展名被 `validateBundle` 拒绝并回退、TTL 缓存与过期重取、`THEME_API_REVALIDATE_SECONDS` 覆盖/0 禁用、失败短缓存、并发去重、`THEME_SOURCE=local` 不 fetch、`THEME_SOURCE=api` 强制回退、`resetThemeCacheForTests`、Next `DYNAMIC_SERVER_USAGE` 错误原样抛回、远程模板渲染与本地不同、`buildThemePageProps` 采用远程模板。
 - `tests/theme-remote-assets.test.ts`（8 例，`// spec: UC-THEME-020`）：远程资产代理响应头与字节、If-None-Match 304、穿越/编码变体 400/404、API 失败（404/503/网络）回退本地、资产不在清单回退本地/404、`THEME_SOURCE=local` 走本地、60s 缓存、回源字节 sha256 不符回退。
+
+## 16. 波次 7 补充：默认主题 Aurelle 视觉改版（2027-01-01）
+
+> 仅视觉与版式改版，不改变主题 DSL、组件 registry、校验规则、设置键与锁定页边界（UC-THEME-001..023 行为不变）。
+
+- **主题包**（`storefront/themes/default/`）：`theme.json` 的 `id` 保持 `com.niceshoply.default`、`name` 改为 `"Aurelle"`、`version` `"2.0.0"`；tokens 改为 ink `#211f1c` / linen `#f6f4f0` / line `#dedad4`、正文 `14px/1.5` 无衬线 + 衬线标题（`headingScale 1.25`）、零圆角、`layout.pageWidth 1680`。`config/settings_schema.json` 与 `settings_data.json` 保留旧默认主题全部 8 个设置键（`announcement_text`/`announcement_link`/`header_logo=/theme-assets/logo.svg`/`header_show_search`/`header_show_cart`/`header_sticky`/`footer_text`/`footer_show_payment_icons`），`locales/en.default.json` 与 `zh-CN.json` 键集不变（`labelKey` 仍存在）；`assets/logo.svg` 换为 Aurelle 字标，新增 `assets/images/{hero,knit,blazer,cashmere,dress,leather}.webp`（图片设置引用 `image` 资源，经 `/theme-assets/[...path]` 提供）。11 个模板全部重写且仍含 `announcement-bar` + `header` + `footer` 全局组件；首页 `templates.index.json` 的 `sections.hero` 仍为 `hero-banner`（`theme-remote.test.ts` 远程覆盖夹具继续有效，hero 默认文案为「秋日精选」）。
+- **首屏与全局组件**：公告条（深色 `#211f1c`）、三栏页头（移动菜单按钮 + 品牌 logo + 7 项导航：首页/全部商品/分类/品牌故事 `/pages/about`/品牌杂志/我的订单/订单查询 + 搜索切换面板 `/search?q=` + 登录态/登录 + 购物车角标）、分栏页脚（品牌 + 文案 + 选购/客户服务/探索三组链接 + 版权/驱动/可选支付图标）。
+- **内容组件（`components/theme/v2/*`）**：全部 32 个 registry v1 组件保留原有数据来源、交互与降级行为（API 失败/空态提示、服务端数据与客户端回退、加购/数量/删除/筛选/查询/退出等），仅重写 markup 与 className 为 `.au-*`；`ThemeRenderer` 不再包固定宽 `.ns-container`，由各 section 的 `.ns-section` CSS（`--au-gutter` / `--ns-layout-page-width`）控制宽度与留白，hero/story/newsletter 为全幅区块。`app/globals.css` 提供 `.theme-root` 下的完整 Aurelle 设计系统与 ≤1120px / ≤760px 响应式规则（含 `prefers-reduced-motion`）。
+- **Legacy 锁定页**：`components/SiteHeader.tsx`、`components/theme/Footer.tsx`、`app/(legacy)/layout.tsx` 改用同一 Aurelle 页头/页脚样式，路由与功能不变。
+- **验证**：`pnpm -C storefront typecheck`、`vitest` 134 用例（含 `starter-theme` 11 模板无降级、`theme-assets` logo 断言、`theme-remote` 21 用例）、`next build` 通过；预览栈 Playwright 桌面/移动走查见 `../niceshoply-shared/docs/ai/evidence/multiagent-wave7-2027-01-01.md`。

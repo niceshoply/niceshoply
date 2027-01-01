@@ -9,8 +9,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN">
       <body>
-        <AdminHeader />
-        <main>{children}</main>
+        {/* 左右结构外壳：左侧 AdminHeader（现为固定侧边栏，/login 返回 null）+ 右侧满宽内容区 */}
+        <div className="admin-shell">
+          <AdminHeader />
+          <div className="admin-main">
+            <main>{children}</main>
+          </div>
+        </div>
       </body>
     </html>
   );

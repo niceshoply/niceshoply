@@ -1,5 +1,6 @@
 'use client';
-// 站点头部：导航按 feature flag niceshoply.storefront.new_nav 切换（默认关闭 = 经典导航）。
+// 站点头部（旧版锁定页 checkout / login / orders 使用）：与 Aurelle 主题页头保持同一视觉语言。
+// 导航按 feature flag niceshoply.storefront.new_nav 切换（默认关闭 = 经典导航）。
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { clearTokens, getTokens } from '@/lib/session';
@@ -39,23 +40,28 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="site">
-      <strong><a href="/" style={{ color: 'inherit' }}>NiceShoply</a></strong>
-      <nav data-nav={newNav ? 'v2' : 'classic'}>
+    <header className="site au-header au-legacy-header">
+      <a href="/" className="au-brand" aria-label="Aurelle">Aurelle</a>
+      <nav className="au-nav" data-nav={newNav ? 'v2' : 'classic'} aria-label="主导航">
+        <a href="/">首页</a>
         <a href="/products">商品</a>
         <a href="/cart">购物车</a>
         <a href="/orders">我的订单</a>
         <a href="/orders/lookup">订单查询</a>
         {newNav ? <a href="/pages/about">关于</a> : null}
       </nav>
-      {email ? (
-        <span className="row">
-          <span className="muted">{email}</span>
-          <button className="secondary" onClick={logout}>退出</button>
-        </span>
-      ) : (
-        <a href="/login">登录 / 注册</a>
-      )}
+      <div className="au-actions">
+        {email ? (
+          <>
+            <span className="au-account au-account-logged">
+              <span className="au-account-email" title={email}>{email}</span>
+            </span>
+            <button type="button" className="au-link-btn" onClick={logout}>退出</button>
+          </>
+        ) : (
+          <a href="/login" className="au-link">登录 / 注册</a>
+        )}
+      </div>
     </header>
   );
 }

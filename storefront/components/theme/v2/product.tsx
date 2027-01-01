@@ -1,10 +1,14 @@
 'use client';
 // 商品组件：product-detail（blocks 容器）+ 6 个 block 组件 + product-recommendations。
 // 动态数据来自公开商品/购物车 API；交互仅使用核心标准加购动作，主题不接触结算/支付。
+// 视觉遵循 Aurelle：大图 + 右侧留白信息栏、衬线商品名、方形下拉/按钮与整行深色加购按钮。
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { api, money } from '@/lib/api';
 import { cartHeaders, getTokens, setCartToken } from '@/lib/session';
-import { EmptyHint, Section, bool, num, str, type ThemeComponentProps } from './shared';
+import { adaptProductList, type ProductSummaryView } from '@/lib/theme/adapters';
+import {
+  EmptyHint, ProductGrid, Section, SectionHeading, bool, num, str, useThemeRuntime, type ThemeComponentProps,
+} from './shared';
 
 interface OptionValue { value: string }
 interface ProductOption { id: string; name: string; type: string; values?: OptionValue[] }
@@ -160,37 +164,43 @@ export function ProductDetail(props: ThemeComponentProps) {
   const { product, loading, error } = state;
   const layout = str(settings, 'media_layout', 'gallery-left');
   const showSku = bool(settings, 'show_sku', true);
+  const zh = ctx.locale === 'zh-CN';
 
   const sku = product?.skus?.find((s) => s.id === state.skuId);
 
-  if (loading) return <Section><EmptyHint>商品加载中…</EmptyHint></Section>;
-  if (error || !product) return <Section><p className="error">{error ?? '商品不存在'}</p></Section>;
+  if (loading) return <Section><EmptyHint>{zh ? '商品加载中…' : 'Loading product…'}</EmptyHint></Section>;
+  if (error || !product) return <Section><p className="error">{error ?? (zh ? '商品不存在' : 'Product not found')}</p></Section>;
 
-  const media = (
-    <div style={{
-      flex: layout === 'stacked' ? '1 1 100%' : '0 0 320px',
-      height: 320, background: 'var(--ns-color-surface)', borderRadius: 'var(--ns-radius-large)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-    }}>
-      {product.images?.[0]?.url
-        ? // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.images[0].url} alt={product.name} style={{ maxHeight: 300, maxWidth: '100%' }} />
-        : <span className="muted">No image</span>}
-    </div>
-  );
+  const images = product.images ?? [];
 
   return (
     <ProductCtx.Provider value={state}>
-      <Section>
-        <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap', flexDirection: layout === 'gallery-right' ? 'row-reverse' : 'row' }}>
-          {media}
-          <div style={{ flex: 1, minWidth: 280 }}>
-            <h1 style={{ marginTop: 0 }}>{product.name}</h1>
-            {product.brand ? <p className="muted">{product.brand}</p> : null}
-            {showSku && sku ? <p className="muted">SKU: {sku.sku_code}</p> : null}
+      <Section className={`au-pdp-section layout-${layout}`}>
+        <nav className="au-crumb" aria-label="面包屑">
+          <span className="au-crumb-item"><a href="/">{zh ? '首页' : 'Home'}</a></span>
+          <span className="au-crumb-item"><span className="au-crumb-sep" aria-hidden="true">/</span><a href="/products">{zh ? '全部商品' : 'Shop'}</a></span>
+          <span className="au-crumb-item"><span className="au-crumb-sep" aria-hidden="true">/</span><span aria-current="page">{product.name}</span></span>
+        </nav>
+        <div className="au-pdp">
+          <div className="au-pdp-media">
+            {images.length > 0 ? images.slice(0, 6).map((img, i) => (
+              <div key={`${img.url}-${i}`} className={`au-pdp-image${i === 0 ? ' is-main' : ''}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.url} alt={img.alt || product.name} loading={i === 0 ? 'eager' : 'lazy'} />
+              </div>
+            )) : (
+              <div className="au-pdp-image is-main au-pdp-placeholder" aria-hidden="true">
+                <span>{product.name.slice(0, 1)}</span>
+              </div>
+            )}
+          </div>
+          <div className="au-pdp-info">
+            <span className="au-eyebrow">{product.brand || 'Aurelle'}</span>
+            <h1 className="au-pdp-title">{product.name}</h1>
+            {showSku && sku ? <p className="au-pdp-sku muted">SKU: {sku.sku_code}</p> : null}
             {/* blocks 按 blockOrder 渲染：price / variant / buy / description / attributes / share */}
             {renderBlocks()}
-            {blocks.length === 0 ? <p>{product.description}</p> : null}
+            {blocks.length === 0 ? <p className="ns-richtext au-pdp-desc">{product.description}</p> : null}
           </div>
         </div>
       </Section>
@@ -200,21 +210,26 @@ export function ProductDetail(props: ThemeComponentProps) {
 
 export function ProductPrice({ settings }: ThemeComponentProps) {
   const state = useProductState();
+  const ctx = useThemeRuntime();
+  const zh = ctx.locale === 'zh-CN';
   const showCompare = bool(settings, 'show_compare_at_price', true);
   const sku = state?.product?.skus?.find((s) => s.id === state.skuId);
-  if (!sku) return <p style={{ fontSize: 22, fontWeight: 700 }}>—</p>;
+  if (!sku) return <p className="au-pdp-price">—</p>;
   return (
-    <p style={{ fontSize: 22, fontWeight: 700, margin: '8px 0' }}>
-      {money(sku.price)}
+    <p className="au-pdp-price">
+      <span>{money(sku.price)}</span>
       {showCompare && sku.compare_at_price && sku.compare_at_price.amount_minor > sku.price.amount_minor ? (
-        <s className="muted" style={{ fontSize: 14, fontWeight: 400, marginLeft: 8 }}>{money(sku.compare_at_price)}</s>
+        <s className="au-pdp-compare">{money(sku.compare_at_price)}</s>
       ) : null}
+      {!sku.available ? <span className="au-badge au-badge-soldout">{zh ? '已售罄' : 'Sold out'}</span> : null}
     </p>
   );
 }
 
 export function ProductVariantPicker({ settings }: ThemeComponentProps) {
   const state = useProductState();
+  const ctx = useThemeRuntime();
+  const zh = ctx.locale === 'zh-CN';
   const style = str(settings, 'style', 'buttons');
   const product = state?.product;
   const selectOptions = (product?.options ?? []).filter((o) => o.type === 'select');
@@ -249,27 +264,30 @@ export function ProductVariantPicker({ settings }: ThemeComponentProps) {
   }
 
   return (
-    <div className="ns-variant-picker" style={{ margin: '12px 0' }}>
+    <div className="ns-variant-picker au-variant-picker">
       {selectOptions.map((o) => (
-        <div key={o.id} style={{ marginBottom: 10 }}>
-          <label>{o.name}</label>
+        <div key={o.id} className="au-field-block">
+          <label htmlFor={`ns-opt-${o.id}`}>{o.name}</label>
           {style === 'dropdown' ? (
             <select
+              id={`ns-opt-${o.id}`}
+              className="au-select"
               value={state.selectValues[o.id] ?? ''}
               onChange={(e) => chooseOption(o.id, o.name, e.target.value)}
             >
-              <option value="">请选择 {o.name}</option>
+              <option value="">{zh ? `请选择 ${o.name}` : `Select ${o.name}`}</option>
               {(o.values ?? []).map((v) => <option key={v.value} value={v.value}>{v.value}</option>)}
             </select>
           ) : (
-            <div className="row" style={{ gap: 8 }}>
+            <div className="au-option-buttons" role="group" aria-label={o.name}>
               {(o.values ?? []).map((v) => {
                 const active = state.selectValues[o.id] === v.value;
                 return (
                   <button
                     type="button"
                     key={v.value}
-                    className={active ? '' : 'secondary'}
+                    aria-pressed={active}
+                    className={`au-option-btn${active ? ' is-active' : ''}`}
                     onClick={() => chooseOption(o.id, o.name, v.value)}
                   >
                     {v.value}
@@ -282,18 +300,18 @@ export function ProductVariantPicker({ settings }: ThemeComponentProps) {
       ))}
 
       {freeOptions.map((o) => (
-        <div key={o.id} style={{ marginBottom: 10 }}>
-          <label>{o.name}（自由文本）</label>
+        <div key={o.id} className="au-field-block">
+          <label htmlFor={`ns-opt-free-${o.id}`}>{zh ? `${o.name}（自由文本）` : `${o.name} (free text)`}</label>
           {o.type === 'textarea' ? (
             <textarea
+              id={`ns-opt-free-${o.id}`}
               rows={3}
-              style={{ width: '100%' }}
               value={state.freeText[o.id] ?? ''}
               onChange={(e) => state.setFreeText({ ...state.freeText, [o.id]: e.target.value })}
             />
           ) : (
             <input
-              style={{ width: '100%' }}
+              id={`ns-opt-free-${o.id}`}
               value={state.freeText[o.id] ?? ''}
               onChange={(e) => state.setFreeText({ ...state.freeText, [o.id]: e.target.value })}
             />
@@ -301,14 +319,14 @@ export function ProductVariantPicker({ settings }: ThemeComponentProps) {
         </div>
       ))}
 
-      <div>
-        <label>SKU</label>
-        <select value={state.skuId} onChange={(e) => state.setSkuId(e.target.value)}>
-          <option value="">请选择规格</option>
+      <div className="au-field-block">
+        <label htmlFor="ns-sku-select">SKU</label>
+        <select id="ns-sku-select" className="au-select" value={state.skuId} onChange={(e) => state.setSkuId(e.target.value)}>
+          <option value="">{zh ? '请选择规格' : 'Select variant'}</option>
           {matchedSkus.map((s) => (
             <option key={s.id} value={s.id} disabled={!s.available}>
               {(s.option_values ?? []).map((v) => v.value).join(' / ') || s.sku_code}
-              {s.available ? '' : '（缺货）'} — {money(s.price)}
+              {s.available ? '' : (zh ? '（缺货）' : ' (sold out)')} — {money(s.price)}
             </option>
           ))}
         </select>
@@ -319,27 +337,41 @@ export function ProductVariantPicker({ settings }: ThemeComponentProps) {
 
 export function ProductBuyButton({ settings }: ThemeComponentProps) {
   const state = useProductState();
+  const ctx = useThemeRuntime();
+  const zh = ctx.locale === 'zh-CN';
   const showQty = bool(settings, 'show_quantity', true);
   // show_dynamic_checkout 为 v1 保留字段：渲染器固定不启用动态结算按钮（锁定交易流程）。
   if (!state) return null;
   const sku = state.product?.skus?.find((s) => s.id === state.skuId);
+  const soldOut = sku ? !sku.available : false;
   return (
-    <div className="row" style={{ margin: '16px 0' }}>
+    <div className="au-buy">
       {showQty ? (
-        <>
-          <label style={{ margin: 0 }}>数量</label>
+        <div className="au-buy-qty">
+          <label htmlFor="ns-buy-qty">{zh ? '数量' : 'Qty'}</label>
           <input
-            type="number" min={1} max={999} value={state.qty} style={{ width: 90 }}
+            id="ns-buy-qty"
+            type="number"
+            min={1}
+            max={999}
+            value={state.qty}
             onChange={(e) => state.setQty(Math.max(1, Math.min(999, Number(e.target.value) || 1)))}
           />
-        </>
+        </div>
       ) : null}
-      <button onClick={state.addToCart} disabled={state.busy || !sku?.available}>
-        {state.busy ? '…' : '加入购物车'}
-      </button>
-      <a href="/cart" className="secondary btn">去购物车</a>
+      <div className="au-buy-actions">
+        <button
+          type="button"
+          className="au-solid-btn au-add-to-cart"
+          onClick={state.addToCart}
+          disabled={state.busy || !sku?.available}
+        >
+          {state.busy ? '…' : soldOut ? (zh ? '已售罄' : 'Sold out') : (zh ? '加入购物车' : 'Add to cart')}
+        </button>
+        <a href="/cart" className="au-outline-btn">{zh ? '去购物车' : 'View bag'}</a>
+      </div>
       {state.message ? (
-        <span className={state.message.startsWith('已加入') ? 'ok' : 'error'}>{state.message}</span>
+        <p className={`au-buy-msg ${state.message.startsWith('已加入') ? 'ok' : 'error'}`} role="status">{state.message}</p>
       ) : null}
     </div>
   );
@@ -347,31 +379,33 @@ export function ProductBuyButton({ settings }: ThemeComponentProps) {
 
 export function ProductDescription({ settings }: ThemeComponentProps) {
   const state = useProductState();
+  const ctx = useThemeRuntime();
   const heading = str(settings, 'heading');
   const description = state?.product?.description;
   if (!description) return null;
   return (
-    <div className="ns-product-description" style={{ marginTop: 24 }}>
-      {heading ? <h3>{heading}</h3> : <h3>商品描述</h3>}
-      <p style={{ whiteSpace: 'pre-line' }}>{description}</p>
+    <div className="ns-product-description au-pdp-block">
+      <h3 className="au-pdp-block-title">{heading || (ctx.locale === 'zh-CN' ? '商品描述' : 'Description')}</h3>
+      <p className="au-pdp-desc">{description}</p>
     </div>
   );
 }
 
 export function ProductAttributes({ settings }: ThemeComponentProps) {
   const state = useProductState();
+  const ctx = useThemeRuntime();
   const heading = str(settings, 'heading');
   const showLongText = bool(settings, 'show_long_text', true);
   const attrs = state?.product?.attributes ?? [];
   if (attrs.length === 0) return null;
   return (
-    <div className="ns-product-attributes" style={{ marginTop: 16 }}>
-      {heading ? <h3>{heading}</h3> : <h3>商品属性</h3>}
-      <table>
+    <div className="ns-product-attributes au-pdp-block">
+      <h3 className="au-pdp-block-title">{heading || (ctx.locale === 'zh-CN' ? '商品属性' : 'Details')}</h3>
+      <table className="au-spec-table">
         <tbody>
           {attrs.map((a) => (
             <tr key={a.name}>
-              <th style={{ width: 160 }}>{a.name}</th>
+              <th scope="row">{a.name}</th>
               <td>{showLongText ? (a.display_value ?? a.value) : (a.display_value ?? a.value).slice(0, 120)}</td>
             </tr>
           ))}
@@ -382,14 +416,16 @@ export function ProductAttributes({ settings }: ThemeComponentProps) {
 }
 
 export function ProductShare({ settings }: ThemeComponentProps) {
+  const ctx = useThemeRuntime();
+  const zh = ctx.locale === 'zh-CN';
   const showCopy = bool(settings, 'show_copy_link', true);
   const [copied, setCopied] = useState(false);
   if (!showCopy) return null;
   return (
-    <div className="ns-product-share" style={{ margin: '12px 0' }}>
+    <div className="ns-product-share au-pdp-block au-pdp-share">
       <button
         type="button"
-        className="secondary"
+        className="au-outline-btn"
         onClick={() => {
           if (typeof window !== 'undefined' && navigator.clipboard) {
             navigator.clipboard.writeText(window.location.href).then(() => {
@@ -399,7 +435,7 @@ export function ProductShare({ settings }: ThemeComponentProps) {
           }
         }}
       >
-        {copied ? '已复制链接' : '复制链接'}
+        {copied ? (zh ? '已复制链接' : 'Link copied') : (zh ? '复制链接' : 'Copy link')}
       </button>
     </div>
   );
@@ -408,10 +444,11 @@ export function ProductShare({ settings }: ThemeComponentProps) {
 export function ProductRecommendations({ settings, ctx }: ThemeComponentProps) {
   const heading = str(settings, 'heading');
   const limit = num(settings, 'limit', 4);
+  const zh = ctx.locale === 'zh-CN';
   const serverRecs = Array.isArray(ctx.data.recommendations)
-    ? (ctx.data.recommendations as { id: string; name: string }[])
+    ? (ctx.data.recommendations as ProductSummaryView[])
     : null;
-  const [items, setItems] = useState<{ id: string; name: string }[]>(serverRecs ?? []);
+  const [items, setItems] = useState<ProductSummaryView[]>(serverRecs ?? []);
   useEffect(() => {
     if (serverRecs) return;
     let alive = true;
@@ -419,20 +456,20 @@ export function ProductRecommendations({ settings, ctx }: ThemeComponentProps) {
       const productId = ctx.params.id;
       if (productId) {
         try {
-          const r = await api<{ items?: { id: string; name: string }[] }>(
+          const r = await api<unknown>(
             `/api/v1/catalog/products/${encodeURIComponent(productId)}/recommendations?limit=${limit}`,
           );
           if (!alive) return;
           if (r.status === 200) {
-            setItems(r.data.items ?? []);
+            setItems(adaptProductList(r.data).items.slice(0, Math.max(0, limit)));
             return;
           }
         } catch {
           /* 推荐位失败时回退到商品列表 */
         }
       }
-      const r = await api<{ items?: { id: string; name: string }[] }>(`/api/v1/catalog/products?limit=${limit}`);
-      if (alive && r.status === 200) setItems(r.data.items ?? []);
+      const r = await api<unknown>(`/api/v1/catalog/products?limit=${limit}`);
+      if (alive && r.status === 200) setItems(adaptProductList(r.data).items.slice(0, Math.max(0, limit)));
     };
     load().catch(() => undefined);
     return () => {
@@ -440,17 +477,12 @@ export function ProductRecommendations({ settings, ctx }: ThemeComponentProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [limit, ctx.params.id, serverRecs !== null]);
-  if (items.length === 0) return null;
+  const visible = serverRecs ? serverRecs.slice(0, Math.max(0, limit)) : items;
+  if (visible.length === 0) return null;
   return (
-    <Section>
-      {heading ? <h2>{heading}</h2> : <h2>猜你喜欢</h2>}
-      <div className="grid">
-        {items.map((p) => (
-          <a key={p.id} href={`/products/${p.id}`} className="card" style={{ color: 'inherit' }}>
-            <strong>{p.name}</strong>
-          </a>
-        ))}
-      </div>
+    <Section className="au-recommendations">
+      <SectionHeading title={heading || (zh ? '猜你喜欢' : 'You may also like')} />
+      <ProductGrid products={visible} columns={Math.min(4, Math.max(2, visible.length))} />
     </Section>
   );
 }

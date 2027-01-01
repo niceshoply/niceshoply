@@ -2,21 +2,34 @@
   "template": "404",
   "version": "1",
   "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {
+        "text": "订单满 $150 免费配送 · 30 天无忧退换",
+        "link": "/products",
+        "background": "#211f1c",
+        "text_color": "#ffffff"
+      }
+    },
     "header": { "type": "header", "settings": {} },
     "notFound": {
       "type": "not-found",
       "settings": {
-        "heading": "Page not found",
+        "heading": "页面不存在",
         "message": "",
-        "button_label": "Back to home",
+        "button_label": "返回首页",
         "button_link": "/"
       }
     },
     "newsletter": {
       "type": "newsletter-signup",
-      "settings": { "heading": "订阅更新", "description": "", "button_label": "订阅" }
+      "settings": {
+        "heading": "订阅 Aurelle 通讯",
+        "description": "第一时间获取新品发布、限量系列与品牌故事。",
+        "button_label": "订阅"
+      }
     },
     "footer": { "type": "footer", "settings": {} }
   },
-  "order": ["header", "notFound", "newsletter", "footer"]
+  "order": ["announcement", "header", "notFound", "newsletter", "footer"]
 }

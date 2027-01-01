@@ -104,8 +104,8 @@ docker compose -f deploy/compose.yaml -f deploy/compose.images.yaml \
 
 ```text
 api/              Go 模块 niceshoply/api：cmd/{api,worker,migrate,seed,sandbox-pay}、internal/、migrations/、tests/
-admin/            管理后台（Next.js）
-storefront/       默认商城前台（Next.js，含主题组件 registry 骨架）
+admin/            管理后台（Next.js，左侧固定侧栏导航 + 右侧满宽内容区）
+storefront/       默认商城前台（Next.js，内置 Aurelle 默认主题 + 主题组件 registry 与 Theme Renderer）
 deploy/           自托管部署：compose.yaml、compose.images.yaml、otel-collector.yaml、.env.example
 docs/spec/        产品 UC 规格卡、traceability、特性开关登记；docs/ai/ 为 AI 开发规则与技术债
 tests/            parity/契约夹具；e2e/ 为浏览器端 E2E 预留
