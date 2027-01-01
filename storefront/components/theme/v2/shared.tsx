@@ -36,6 +36,17 @@ export function str(s: Record<string, unknown>, key: string, fallback = ''): str
   return typeof v === 'string' ? v : fallback;
 }
 
+/**
+ * 主题资源路径映射（主题 DSL：image 类型设置使用 assets/ 相对路径，如 assets/images/hero.webp）：
+ * 映射到 /theme-assets/<rel> 静态资源路由；已以 /、协议或 // 开头的值原样返回（兼容既有数据）。
+ */
+export function themeAssetSrc(value: string): string {
+  if (!value) return '';
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/)/i.test(value)) return value;
+  const rel = value.startsWith('assets/') ? value.slice('assets/'.length) : value;
+  return `/theme-assets/${rel}`;
+}
+
 export function bool(s: Record<string, unknown>, key: string, fallback = false): boolean {
   const v = s[key];
   return typeof v === 'boolean' ? v : fallback;

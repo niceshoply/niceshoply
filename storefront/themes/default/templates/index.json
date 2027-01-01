@@ -17,7 +17,7 @@
       "settings": {
         "heading": "秋日精选",
         "subheading": "新季系列 · 以简约剪裁迎接凉意",
-        "image": "/theme-assets/images/hero.webp",
+        "image": "assets/images/hero.webp",
         "button_label": "立即选购",
         "button_link": "/products",
         "align": "left",
@@ -37,7 +37,7 @@
       "settings": {
         "heading": "我们的故事",
         "content": "我们围绕你每天都会伸手拿起的那几件单品来设计：一件柔软的针织衫、一件会随着时间越发好看的夹克、一条可以从白天穿到夜晚的连衣裙。",
-        "image": "/theme-assets/images/knit.webp",
+        "image": "assets/images/knit.webp",
         "image_position": "left",
         "button_label": "探索系列",
         "button_link": "/products"

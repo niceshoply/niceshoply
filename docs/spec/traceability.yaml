@@ -2389,3 +2389,32 @@ entries:
     name: TestNetworkConnectorBackoffFromConfig
     type: unit
   status: passing
+  - uc: UC-SRCH-007
+    requirement: [REQ-NICESHOPLY-016, REQ-NICESHOPLY-054]
+    tests:
+      - path: niceshoply/api/tests/integration/catalog_search_test.go
+        name: TestCatalogListProductsHandleFilter
+        type: integration
+      - path: niceshoply/api/internal/catalog/http/search_params_test.go
+        name: TestParseHandleFilter
+        type: unit
+      - path: niceshoply/storefront/tests/adapters.test.ts
+        name: validates product handles and builds product links preferring handle with id fallback
+        type: unit
+    status: passing
+  - uc: UC-THEME-024
+    requirement: [REQ-NICESHOPLY-054]
+    tests:
+      - path: niceshoply/storefront/tests/route-data.test.ts
+        name: assembleProductDataByHandle resolves a handle to product detail and recommendations
+        type: unit
+      - path: niceshoply/storefront/tests/route-data.test.ts
+        name: assembleProductDataByHandle redirects old handles and treats unknown or unsafe targets as notFound
+        type: unit
+      - path: niceshoply/storefront/tests/route-data.test.ts
+        name: assembleProductDataByHandle rejects invalid handles without fetching
+        type: unit
+      - path: niceshoply/storefront/tests/route-data.test.ts
+        name: assembleProductDataByHandle degrades on API failures and validates redirect targets
+        type: unit
+    status: passing

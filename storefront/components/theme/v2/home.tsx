@@ -11,14 +11,14 @@ import {
 } from '@/lib/theme/adapters';
 import {
   ArrowIcon, EmptyHint, ProductGrid, RichTextView, SafeLink, Section, SectionHeading,
-  num, str, useThemeRuntime, type ThemeComponentProps,
+  num, str, themeAssetSrc, useThemeRuntime, type ThemeComponentProps,
 } from './shared';
 
 export function HeroBanner({ settings }: ThemeComponentProps) {
   const ctx = useThemeRuntime();
   const heading = str(settings, 'heading');
   const sub = str(settings, 'subheading');
-  const image = str(settings, 'image');
+  const image = themeAssetSrc(str(settings, 'image'));
   const align = str(settings, 'align', 'center');
   const overlay = num(settings, 'overlay', 30);
   const buttonLabel = str(settings, 'button_label');
@@ -159,7 +159,7 @@ export function FeaturedCollections({ settings, ctx }: ThemeComponentProps) {
 export function ImageWithText({ settings }: ThemeComponentProps) {
   const heading = str(settings, 'heading');
   const content = str(settings, 'content');
-  const image = str(settings, 'image');
+  const image = themeAssetSrc(str(settings, 'image'));
   const position = str(settings, 'image_position', 'left');
   const buttonLabel = str(settings, 'button_label');
   const buttonLink = str(settings, 'button_link');

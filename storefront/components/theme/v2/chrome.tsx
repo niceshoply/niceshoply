@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { cartHeaders, clearTokens, getTokens, setCartToken } from '@/lib/session';
-import { ArrowIcon, SafeLink, bool, str, type ThemeComponentProps } from './shared';
+import { ArrowIcon, SafeLink, bool, str, themeAssetSrc, type ThemeComponentProps } from './shared';
 
 export function AnnouncementBar({ settings }: ThemeComponentProps) {
   const text = str(settings, 'text');
@@ -61,7 +61,7 @@ function CloseIcon() {
 }
 
 export function Header({ settings, ctx }: ThemeComponentProps) {
-  const logo = str(settings, 'logo');
+  const logo = themeAssetSrc(str(settings, 'logo'));
   const showSearch = bool(settings, 'show_search', true);
   const showCart = bool(settings, 'show_cart', true);
   const sticky = bool(settings, 'sticky', true);
