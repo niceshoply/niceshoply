@@ -2,6 +2,7 @@
   "name": "@niceshoply/storefront",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "NiceShoply storefront - restricted DSL theme runtime + built-in default theme",
   "scripts": {
     "dev": "next dev -p 3000",

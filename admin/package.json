@@ -2,6 +2,7 @@
   "name": "@niceshoply/admin",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "NiceShoply 管理后台（商品/订单/发货/退款/特性开关）",
   "scripts": {
     "dev": "next dev -p 3001",
